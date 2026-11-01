@@ -1,0 +1,11 @@
+.next
+node_modules
+pnpm-lock.yaml
+coverage
+playwright-report
+test-results
+supabase/.temp
+public/icons
+src/app/icon.png
+src/app/apple-icon.png
+next-env.d.ts

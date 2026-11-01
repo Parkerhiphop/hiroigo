@@ -1,0 +1,41 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+
+import { describe, expect, test } from "vitest";
+
+const migrationsDir = path.join(process.cwd(), "supabase/migrations");
+
+function migrationSql(): string {
+  return readdirSync(migrationsDir)
+    .filter((name) => name.endsWith(".sql"))
+    .sort()
+    .map((name) => readFileSync(path.join(migrationsDir, name), "utf8"))
+    .join("\n");
+}
+
+function publicTables(sql: string): string[] {
+  return [...sql.matchAll(/create table(?: if not exists)?\s+public\.(\w+)/gi)].map(
+    (match) => match[1]?.toLowerCase() ?? "",
+  );
+}
+
+describe("row level security", () => {
+  test("enables RLS on every public table", () => {
+    const sql = migrationSql().toLowerCase();
+    const tables = publicTables(sql).filter(Boolean);
+    expect(tables).toContain("profiles");
+    for (const table of tables) {
+      expect(sql).toContain(`alter table public.${table} enable row level security`);
+    }
+  });
+
+  test("keeps profile rows on the auth user and creates the signup trigger", () => {
+    const sql = migrationSql().toLowerCase();
+    expect(sql).toContain("id = (select auth.uid())");
+    expect(sql).toContain("revoke all on table public.profiles from anon, authenticated");
+    expect(sql).toContain("after insert on auth.users");
+    expect(sql).toContain("security definer");
+    expect(sql).toContain("set search_path = ''");
+    expect(sql).not.toMatch(/create policy[\s\S]{0,200}\bto anon\b/);
+  });
+});

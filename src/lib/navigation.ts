@@ -1,0 +1,27 @@
+import {
+  BookOpen,
+  Briefcase,
+  House,
+  MessagesSquare,
+  Sparkles,
+  type LucideIcon,
+} from "lucide-react";
+
+export type AppNavItem = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+};
+
+export const APP_NAV: readonly AppNavItem[] = [
+  { href: "/", label: "首頁", icon: House },
+  { href: "/assistant", label: "助手", icon: Sparkles },
+  { href: "/conversation", label: "對話", icon: MessagesSquare },
+  { href: "/review", label: "複習", icon: BookOpen },
+  { href: "/interview", label: "就活", icon: Briefcase },
+];
+
+export function isNavItemActive(pathname: string, href: string): boolean {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
