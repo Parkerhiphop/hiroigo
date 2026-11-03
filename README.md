@@ -32,6 +32,21 @@ The app listens on [http://localhost:3847](http://localhost:3847). An unsigned v
 
 Stop the stack with `pnpm exec supabase stop`.
 
+`pnpm db:start` runs the same start, and on Linux it first corrects a Docker packet-filter bug that otherwise makes schema init time out (see below).
+
+### If `supabase start` fails with DbSetupError
+
+The log looks like a Realtime or Storage migrator timing out after about 15 seconds (`DBConnection.ConnectionError` or `timeout expired` from `node-pg`), then the CLI deletes the stack. Postgres was up. The other containers could not open a TCP connection to it.
+
+On some Linux Docker installs, `iptables-legacy` still has `FORWARD` policy `DROP` and only accepts the `docker0` bridge. Supabase uses its own bridge, so those packets are dropped. Docker Desktop on macOS does not have this table. Fix it, then start again:
+
+```bash
+sudo iptables-legacy -P FORWARD ACCEPT
+pnpm exec supabase start
+```
+
+`pnpm db:start` applies that change when `sudo -n` works and the policy is `DROP`.
+
 ### Local mail
 
 Magic-link messages are not delivered to a real inbox. Open the local mail UI at [http://127.0.0.1:54324](http://127.0.0.1:54324) and follow the link. The sign-in page shows that URL in development.
@@ -53,19 +68,20 @@ The Google button calls Supabase OAuth. The provider is off until you add creden
 
 ## Scripts
 
-| Script                              | What it does                                    |
-| ----------------------------------- | ----------------------------------------------- |
-| `pnpm dev`                          | Dev server on port 3847                         |
-| `pnpm build` / `pnpm start`         | Production build and server                     |
-| `pnpm lint`                         | ESLint                                          |
-| `pnpm format` / `pnpm format:check` | Prettier                                        |
-| `pnpm typecheck`                    | `tsc --noEmit`                                  |
-| `pnpm test`                         | Vitest                                          |
-| `pnpm test:e2e`                     | Playwright smoke                                |
-| `pnpm check`                        | Lint, format, types, unit tests                 |
-| `pnpm db:start` / `pnpm db:stop`    | Local Supabase                                  |
-| `pnpm db:types`                     | Regenerate `src/lib/supabase/database.types.ts` |
-| `pnpm env:local`                    | Write `.env.local` from `supabase status`       |
+| Script                              | What it does                                                   |
+| ----------------------------------- | -------------------------------------------------------------- |
+| `pnpm dev`                          | Dev server on port 3847                                        |
+| `pnpm build` / `pnpm start`         | Production build and server                                    |
+| `pnpm lint`                         | ESLint                                                         |
+| `pnpm format` / `pnpm format:check` | Prettier                                                       |
+| `pnpm typecheck`                    | `tsc --noEmit`                                                 |
+| `pnpm test`                         | Vitest                                                         |
+| `pnpm test:e2e`                     | Playwright smoke                                               |
+| `pnpm check`                        | Lint, format, types, unit tests                                |
+| `pnpm db:start` / `pnpm db:stop`    | Local Supabase (`db:start` also fixes Linux Docker forwarding) |
+| `pnpm db:types`                     | Regenerate `src/lib/supabase/database.types.ts`                |
+| `pnpm env:local`                    | Write `.env.local` from `supabase status`                      |
+| `pnpm test:db`                      | pgTAP against the local database                               |
 
 ## Environment
 
@@ -88,6 +104,8 @@ pnpm test:e2e
 ```
 
 Playwright starts the dev server itself. It does not need a running Supabase: the smoke test checks the redirect, the sign-in controls, and the shell. The shell preview route `/e2e/shell` answers only when `E2E_SHELL_PREVIEW=1` and `NODE_ENV` is not `production`.
+
+With the local stack up, `pnpm test:db` runs the pgTAP checks in `supabase/tests`: the signup trigger inserts a profile, a user can read only their own row, and `anon` has no grant.
 
 ## CI
 

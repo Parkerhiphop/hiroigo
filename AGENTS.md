@@ -26,8 +26,9 @@ NihonGo is a personal Japanese-learning and interview-practice PWA. The owner re
 pnpm dev              # http://localhost:3847
 pnpm check            # lint, format, typecheck, unit tests
 pnpm test:e2e         # Playwright; it starts the dev server
-pnpm exec supabase start
+pnpm db:start         # local Supabase; fixes a Linux iptables forward drop first
 pnpm env:local        # writes .env.local from supabase status
+pnpm test:db          # pgTAP: profile trigger and RLS, requires the stack
 pnpm db:types         # regenerate database types while the stack is up
 ```
 
