@@ -17,6 +17,10 @@ const eslintConfig = defineConfig([
     "test-results/**",
     "supabase/.temp/**",
     "public/sw.js",
+    "dist/**",
+    ".vinext/**",
+    ".wrangler/**",
+    ".cloudflare/**",
   ]),
 ]);
 

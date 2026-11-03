@@ -1,0 +1,27 @@
+import { expect, test } from "@playwright/test";
+
+test("unauthenticated visit redirects to sign-in", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/sign-in$/);
+  await expect(page.getByRole("heading", { name: "登入" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "寄送登入連結" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "使用 Google 繼續" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "使用 Passkey 登入" })).toBeVisible();
+});
+
+test("PWA assets are served and not redirected to sign-in", async ({ request }) => {
+  const worker = await request.get("/sw.js");
+  expect(worker.status()).toBe(200);
+  expect(worker.headers()["content-type"] ?? "").toContain("javascript");
+  expect(await worker.text()).toContain("service worker");
+
+  const manifest = await request.get("/manifest.webmanifest");
+  expect(manifest.status()).toBe(200);
+  const body = (await manifest.json()) as { name?: string; display?: string };
+  expect(body.name).toBe("NihonGo");
+  expect(body.display).toBe("standalone");
+
+  const icon = await request.get("/icons/icon-192.png");
+  expect(icon.status()).toBe(200);
+  expect(icon.headers()["content-type"] ?? "").toContain("image/png");
+});

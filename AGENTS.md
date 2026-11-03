@@ -16,8 +16,10 @@ NihonGo is a personal Japanese-learning and interview-practice PWA. The owner re
 
 - Next.js App Router (this repo is on Next.js 16) + TypeScript strict + Tailwind + shadcn/ui
 - Supabase is the only backend: Postgres, Auth, Storage
-- Server code is Route Handlers, Server Actions, and `src/proxy.ts` (Next.js 16 renamed middleware to proxy)
-- Tests: Vitest for units, Playwright for the browser
+- Server code is Route Handlers, Server Actions, and `src/proxy.ts` (Next.js 16 renamed middleware to proxy). Keep that file. Vinext runs it on Workers. Do not rename it to `middleware.ts` to satisfy OpenNext
+- Workers deploy path is vinext + Wrangler. See `docs/cloudflare.md`. OpenNext does not run this `proxy.ts`
+- Create a Supabase server client inside each request. Never cache one in module scope
+- Tests: Vitest for units, Playwright for the browser and the Workers preview
 - Package manager: pnpm
 
 ## Commands
@@ -30,6 +32,10 @@ pnpm db:start         # local Supabase; fixes a Linux iptables forward drop firs
 pnpm env:local        # writes .env.local from supabase status
 pnpm test:db          # pgTAP: profile trigger and RLS, requires the stack
 pnpm db:types         # regenerate database types while the stack is up
+pnpm build:vinext     # Workers bundle
+pnpm preview:workers  # wrangler dev on http://127.0.0.1:8787
+pnpm test:workers     # rebuilds, then Playwright against workerd
+pnpm deploy:workers   # wrangler deploy, skips when Cloudflare env is missing
 ```
 
 All of `pnpm check` and `pnpm test:e2e` must be green before handing work back. Do not leave a failing lint, typecheck, or test for the owner to notice.
