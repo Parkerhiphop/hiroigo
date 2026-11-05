@@ -29,7 +29,7 @@ pnpm test:workers      # builds, then Playwright against that preview
 
 The magic-link redirect is the browser origin plus `/auth/callback`. Add that exact URL to `additional_redirect_urls` in `supabase/config.toml` (and the cloud project's Auth redirect allow list) before expecting the mail link to return to the preview. The local allow list already includes port 3847. A preview on another port needs its own entry.
 
-Passkeys are bound to the relying party id. The local Supabase config uses `localhost`, so a passkey prompt only works at `http://localhost:<port>`, not `http://127.0.0.1`. A `*.workers.dev` hostname and a custom domain are different relying parties. Pick the production hostname before anyone enrolls, and put that bare hostname in the cloud project's WebAuthn RP id. Changing it later invalidates every passkey.
+Passkeys are bound to the relying party id. The local Supabase config uses `localhost`, so a passkey prompt only works at `http://localhost:<port>`, not `http://127.0.0.1`. A `*.workers.dev` hostname and a custom domain are different relying parties. Parker is not buying a custom domain for the first deploy, so that phase uses the `workers.dev` hostname and that host is the WebAuthn relying party id. Moving to a custom domain later invalidates those passkeys, and they have to be enrolled again.
 
 ## Deploy
 
@@ -53,7 +53,7 @@ The script exits 0 without deploying when `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 5. In the Supabase cloud project, add `https://<your-host>/auth/callback` to the Auth redirect allow list. Google's OAuth client still uses the Supabase callback `https://<project-ref>.supabase.co/auth/v1/callback`. The app origin only has to be allowlisted by Supabase.
-6. Attach a custom domain when you are ready for passkeys. Set the WebAuthn relying party id to that domain's bare host, and the origin to `https://` plus that host. A `workers.dev` subdomain works for HTTPS and installability, and it can be a relying party id, but it is a different id from the custom domain.
+6. Do not buy a custom domain yet. The first deploy target is the `workers.dev` hostname Wrangler assigns. Set the WebAuthn relying party id to that bare host (for example `nihongo.<account>.workers.dev`) and the relying party origin to `https://` plus that host. A later move to a custom domain is a different relying party, so every passkey enrolled on `workers.dev` must be registered again.
 
 ## Worker size
 
