@@ -8,7 +8,9 @@ import { requirePublicSupabaseEnv } from "@/lib/supabase/env";
 
 /**
  * Request-scoped server client. Do not cache the returned client across
- * requests: the cookie store belongs to the current request.
+ * requests: the cookie store belongs to the current request. Workers isolates
+ * reuse the module scope between requests, so a global Supabase client would
+ * leak one user's cookies into the next request.
  */
 export async function createClient() {
   // Touch the cookie store first so a prerender postpones instead of throwing

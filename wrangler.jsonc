@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Source config. `vite build` copies a deployable config to dist/server/wrangler.json.
+  // Account id comes from CLOUDFLARE_ACCOUNT_ID. Do not commit public Supabase
+  // URLs here; set them as Worker variables (they are not secrets).
+  "name": "nihongo",
+  "compatibility_date": "2026-11-03",
+  "compatibility_flags": ["nodejs_compat"],
+  "main": "vinext/server/fetch-handler",
+  "assets": {
+    "directory": "dist/client",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    "binding": "ASSETS",
+    "run_worker_first": ["/*", "!/_next/static/*", "!/*/_next/static/*"],
+  },
+}

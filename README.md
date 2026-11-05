@@ -107,6 +107,19 @@ Playwright starts the dev server itself. It does not need a running Supabase: th
 
 With the local stack up, `pnpm test:db` runs the pgTAP checks in `supabase/tests`: the signup trigger inserts a profile, a user can read only their own row, and `anon` has no grant.
 
+## Cloudflare Workers
+
+The app can run on Cloudflare Workers through vinext, in addition to `next dev`. Comparison, the auth-guard choice, passkey host rules, and the account setup are in [docs/cloudflare.md](docs/cloudflare.md).
+
+```bash
+pnpm build:vinext
+pnpm preview:workers   # workerd on http://127.0.0.1:8787
+pnpm test:workers      # Playwright smoke against that preview
+pnpm deploy:workers    # wrangler deploy, or a no-op when Cloudflare credentials are unset
+```
+
+`pnpm dev` is unchanged. A measured production Worker script is about 597 KiB gzip, under the Workers Free 3 MiB limit.
+
 ## CI
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs lint, format, typecheck, Vitest, and Playwright.
