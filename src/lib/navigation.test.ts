@@ -3,9 +3,11 @@ import { describe, expect, test } from "vitest";
 import { APP_NAV, isNavItemActive } from "@/lib/navigation";
 
 describe("APP_NAV", () => {
-  test("is the five placeholder tabs, in order", () => {
+  test("lists the shell destinations, in order", () => {
     expect(APP_NAV.map((item) => [item.href, item.label])).toEqual([
       ["/", "首頁"],
+      ["/cards", "卡片"],
+      ["/read", "朗讀"],
       ["/assistant", "助手"],
       ["/conversation", "對話"],
       ["/review", "複習"],

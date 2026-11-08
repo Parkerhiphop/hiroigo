@@ -11,11 +11,11 @@ afterEach(() => {
 });
 
 describe("AppNav", () => {
-  test("renders the five tabs and marks the active one", () => {
+  test("renders the tabs and marks the active one", () => {
     render(<AppNav pathname="/review" orientation="horizontal" />);
     const nav = screen.getByRole("navigation", { name: "主要導覽" });
     expect(nav).toBeTruthy();
-    for (const label of ["首頁", "助手", "對話", "複習", "就活"]) {
+    for (const label of ["首頁", "卡片", "朗讀", "助手", "對話", "複習", "就活"]) {
       expect(screen.getByRole("link", { name: label })).toBeTruthy();
     }
     expect(screen.getByRole("link", { name: "複習" }).getAttribute("aria-current")).toBe(

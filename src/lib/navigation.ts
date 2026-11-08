@@ -1,7 +1,9 @@
 import {
+  AudioLines,
   BookOpen,
   Briefcase,
   House,
+  Library,
   MessagesSquare,
   Sparkles,
   type LucideIcon,
@@ -15,6 +17,8 @@ export type AppNavItem = {
 
 export const APP_NAV: readonly AppNavItem[] = [
   { href: "/", label: "首頁", icon: House },
+  { href: "/cards", label: "卡片", icon: Library },
+  { href: "/read", label: "朗讀", icon: AudioLines },
   { href: "/assistant", label: "助手", icon: Sparkles },
   { href: "/conversation", label: "對話", icon: MessagesSquare },
   { href: "/review", label: "複習", icon: BookOpen },

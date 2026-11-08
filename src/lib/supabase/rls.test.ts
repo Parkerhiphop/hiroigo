@@ -29,6 +29,26 @@ describe("row level security", () => {
     }
   });
 
+  test("grants card tables to authenticated only and keys rows by user_id", () => {
+    const sql = migrationSql().toLowerCase();
+    for (const table of ["deck", "card", "card_context"]) {
+      expect(sql).toContain(`create table public.${table}`);
+      expect(sql).toContain(`alter table public.${table} enable row level security`);
+      expect(sql).toContain(
+        `revoke all on table public.${table} from public, anon, authenticated`,
+      );
+      expect(sql).toContain(
+        `grant select, insert, update, delete on table public.${table} to authenticated`,
+      );
+    }
+    expect(sql).toContain("user_id = (select auth.uid())");
+    expect(sql).toContain("unique (user_id, dedupe_key)");
+    expect(sql).toContain("insert into public.deck (user_id, name, is_default)");
+    expect(sql).not.toContain(
+      "grant select, insert, update, delete on table public.card to anon",
+    );
+  });
+
   test("keeps profile rows on the auth user and creates the signup trigger", () => {
     const sql = migrationSql().toLowerCase();
     expect(sql).toContain("id = (select auth.uid())");

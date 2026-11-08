@@ -1,6 +1,6 @@
 # NihonGo
 
-Personal Japanese-learning and interview-practice app. Slice S0 is the skeleton: app shell, installable PWA, local Supabase, and sign-in. Cards, lookup, FSRS, and the interview module come later.
+Personal Japanese-learning and interview-practice app. Slice S0 is the shell and sign-in. Slice S1 adds cards, dedupe, and browser read-aloud. Lookup, FSRS, and the interview module come later.
 
 ## Stack
 
@@ -105,7 +105,7 @@ pnpm test:e2e
 
 Playwright starts the dev server itself. It does not need a running Supabase: the smoke test checks the redirect, the sign-in controls, and the shell. The shell preview route `/e2e/shell` answers only when `E2E_SHELL_PREVIEW=1` and `NODE_ENV` is not `production`.
 
-With the local stack up, `pnpm test:db` runs the pgTAP checks in `supabase/tests`: the signup trigger inserts a profile, a user can read only their own row, and `anon` has no grant.
+With the local stack up, `pnpm test:db` runs the pgTAP checks in `supabase/tests`: the signup trigger inserts a profile and a default deck, a user can read only their own rows, `anon` has no grant, and a duplicate card key is rejected. `pnpm test:e2e` signs in through the local mail UI for the card and read-aloud flows, so the stack has to be running and `pnpm env:local` has to have written `.env.local`.
 
 ## Cloudflare Workers
 
@@ -139,3 +139,9 @@ S0 does not create a cloud project.
 In: app shell, PWA install basics, profiles table with RLS, magic link, Google OAuth, passkeys, protected routes, tests, CI, docs.
 
 Out: cards, dictionary, AI calls, FSRS, TTS, furigana, the interview module, offline review, and creating the Vercel or Supabase cloud projects.
+
+## Slice S1
+
+In: `deck`, `card`, and `card_context` with RLS and explicit grants, a default deck on signup, dedupe keys, the card library and add form, browser speech for cards, and a 朗讀 page that speaks one sentence at a time.
+
+Out: AI suggestions, JMdict lookup, FSRS review, cloud TTS, and per-PR preview deployments.

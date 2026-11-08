@@ -1,0 +1,318 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+import { JapaneseVoiceNotice, JapaneseVoiceSelect } from "@/components/tts/speak-button";
+import { useJapaneseVoices, useTts } from "@/components/tts/tts-provider";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { useReadAloudText, writeReadAloudText } from "@/lib/read-aloud/draft";
+import { splitSentences } from "@/lib/read-aloud/split-sentences";
+
+type Phase = "idle" | "speaking" | "gap" | "paused" | "paused-gap";
+
+export function ReadAloudPlayer() {
+  const text = useReadAloudText();
+  const sentences = splitSentences(text);
+  const tts = useTts();
+  const { voices, ready } = useJapaneseVoices();
+  const [index, setIndex] = useState(0);
+  const [phase, setPhase] = useState<Phase>("idle");
+  const [loop, setLoop] = useState(false);
+  const [rate, setRate] = useState(1);
+  const [gapSec, setGapSec] = useState(1);
+  const [voiceURI, setVoiceURI] = useState("");
+
+  const sentencesRef = useRef(sentences);
+  const indexRef = useRef(index);
+  const loopRef = useRef(loop);
+  const rateRef = useRef(rate);
+  const gapRef = useRef(gapSec);
+  const voiceRef = useRef(voiceURI);
+  const phaseRef = useRef(phase);
+  const runRef = useRef(0);
+  const gapTimer = useRef<number | null>(null);
+  const pendingRef = useRef<(() => void) | null>(null);
+  const itemRefs = useRef<Array<HTMLLIElement | null>>([]);
+
+  useEffect(() => {
+    sentencesRef.current = sentences;
+    indexRef.current = index;
+    loopRef.current = loop;
+    rateRef.current = rate;
+    gapRef.current = gapSec;
+    voiceRef.current = voiceURI;
+    phaseRef.current = phase;
+  }, [sentences, index, loop, rate, gapSec, voiceURI, phase]);
+
+  const current = sentences.length === 0 ? 0 : Math.min(index, sentences.length - 1);
+  const noVoice = ready && voices.length === 0;
+  const activeVoice = voices.some((voice) => voice.voiceURI === voiceURI)
+    ? voiceURI
+    : (voices[0]?.voiceURI ?? "");
+
+  useEffect(() => {
+    itemRefs.current[current]?.scrollIntoView({ block: "center", inline: "nearest" });
+  }, [current]);
+
+  function clearGap() {
+    if (gapTimer.current !== null) {
+      window.clearTimeout(gapTimer.current);
+      gapTimer.current = null;
+    }
+  }
+
+  function stop() {
+    runRef.current += 1;
+    pendingRef.current = null;
+    clearGap();
+    tts.cancel();
+    setPhase("idle");
+  }
+
+  function schedule(run: number, next: () => void) {
+    const wait = Math.max(0, Math.round(gapRef.current * 1000));
+    pendingRef.current = next;
+    if (wait > 0) setPhase("gap");
+    gapTimer.current = window.setTimeout(() => {
+      gapTimer.current = null;
+      pendingRef.current = null;
+      if (runRef.current !== run) return;
+      next();
+    }, wait);
+  }
+
+  function playAt(nextIndex: number) {
+    const list = sentencesRef.current;
+    if (list.length === 0 || noVoice) return;
+    const clamped = Math.max(0, Math.min(nextIndex, list.length - 1));
+    const sentence = list[clamped];
+    if (!sentence) return;
+    const run = ++runRef.current;
+    pendingRef.current = null;
+    clearGap();
+    setIndex(clamped);
+    setPhase("speaking");
+    const voice = voiceRef.current || activeVoice;
+    tts.speak(sentence, {
+      rate: rateRef.current,
+      lang: "ja-JP",
+      voiceURI: voice || undefined,
+      onend: () => {
+        if (runRef.current !== run) return;
+        if (loopRef.current) {
+          schedule(run, () => playAt(clamped));
+          return;
+        }
+        if (clamped + 1 < sentencesRef.current.length) {
+          schedule(run, () => playAt(clamped + 1));
+          return;
+        }
+        setPhase("idle");
+      },
+      onerror: () => {
+        if (runRef.current !== run) return;
+        setPhase("idle");
+      },
+    });
+  }
+
+  function pause() {
+    if (phaseRef.current === "gap") {
+      clearGap();
+      setPhase("paused-gap");
+      return;
+    }
+    if (phaseRef.current === "speaking") {
+      tts.pause();
+      setPhase("paused");
+    }
+  }
+
+  function resume() {
+    if (phaseRef.current === "paused-gap") {
+      const next = pendingRef.current;
+      pendingRef.current = null;
+      setPhase("speaking");
+      next?.();
+      return;
+    }
+    if (phaseRef.current === "paused") {
+      tts.resume();
+      setPhase("speaking");
+    }
+  }
+
+  function move(delta: number) {
+    const list = sentencesRef.current;
+    if (list.length === 0) return;
+    const next = Math.max(0, Math.min(current + delta, list.length - 1));
+    if (phaseRef.current === "idle") {
+      setIndex(next);
+      return;
+    }
+    playAt(next);
+  }
+
+  function onText(value: string) {
+    stop();
+    setIndex(0);
+    writeReadAloudText(value);
+  }
+
+  const playing = phase === "speaking" || phase === "gap";
+  const paused = phase === "paused" || phase === "paused-gap";
+
+  return (
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-5">
+      <header>
+        <h1 className="font-display text-4xl tracking-tight">朗讀</h1>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          貼上筆記或面試稿，一句一句跟著唸。長文會拆成一句一個語音，避免一次念太長被截斷。
+        </p>
+      </header>
+
+      <JapaneseVoiceNotice />
+
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="read-aloud-text">朗讀文字</Label>
+        <Textarea
+          id="read-aloud-text"
+          value={text}
+          onChange={(event) => onText(event.target.value)}
+          rows={8}
+          className="min-h-56 text-base leading-7 md:text-base"
+          placeholder="貼上幾句到幾千字的日文。重新整理後，這段文字還會在。"
+        />
+      </div>
+
+      <div className="sticky bottom-20 z-10 flex flex-col gap-3 rounded-2xl border border-border bg-background/95 p-3 backdrop-blur md:static md:bottom-auto">
+        <div className="flex flex-wrap gap-2">
+          {playing ? (
+            <Button type="button" className="h-11" onClick={pause}>
+              暫停
+            </Button>
+          ) : paused ? (
+            <Button type="button" className="h-11" onClick={resume}>
+              繼續
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              className="h-11"
+              disabled={sentences.length === 0 || noVoice || !ready}
+              onClick={() => playAt(current)}
+            >
+              播放
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11"
+            onClick={stop}
+            disabled={phase === "idle"}
+          >
+            停止
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11"
+            onClick={() => move(-1)}
+            disabled={sentences.length === 0}
+          >
+            上一句
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11"
+            onClick={() => move(1)}
+            disabled={sentences.length === 0}
+          >
+            下一句
+          </Button>
+          <Button
+            type="button"
+            variant={loop ? "default" : "outline"}
+            className="h-11"
+            aria-pressed={loop}
+            onClick={() => setLoop((value) => !value)}
+          >
+            重複這句
+          </Button>
+        </div>
+
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="flex items-center justify-between font-medium">
+            語速
+            <span className="font-normal text-muted-foreground">{rate.toFixed(2)}×</span>
+          </span>
+          <input
+            type="range"
+            min={0.5}
+            max={1.5}
+            step={0.25}
+            value={rate}
+            aria-label="語速"
+            onChange={(event) => setRate(Number(event.target.value))}
+          />
+        </label>
+
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="flex items-center justify-between font-medium">
+            句間停頓
+            <span className="font-normal text-muted-foreground">
+              {gapSec.toFixed(1)} 秒
+            </span>
+          </span>
+          <input
+            type="range"
+            min={0}
+            max={3}
+            step={0.5}
+            value={gapSec}
+            aria-label="句間停頓"
+            onChange={(event) => setGapSec(Number(event.target.value))}
+          />
+        </label>
+
+        <JapaneseVoiceSelect value={voiceURI} onChange={setVoiceURI} />
+        <p className="text-xs text-muted-foreground">
+          {sentences.length === 0
+            ? "還沒有句子"
+            : `第 ${current + 1} / ${sentences.length} 句`}
+        </p>
+      </div>
+
+      <ol aria-label="句子" className="flex flex-col gap-2">
+        {sentences.map((sentence, sentenceIndex) => {
+          const active = sentenceIndex === current && sentences.length > 0;
+          return (
+            <li
+              key={`${sentenceIndex}-${sentence}`}
+              ref={(node) => {
+                itemRefs.current[sentenceIndex] = node;
+              }}
+              data-active={active ? "true" : "false"}
+              aria-current={active ? "true" : undefined}
+              className={`scroll-mb-40 rounded-xl border px-3 py-3 ${
+                active ? "border-primary bg-accent" : "border-transparent bg-card"
+              }`}
+            >
+              <button
+                type="button"
+                className="w-full text-left text-lg leading-8"
+                onClick={() => playAt(sentenceIndex)}
+              >
+                {sentence}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}

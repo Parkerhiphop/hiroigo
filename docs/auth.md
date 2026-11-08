@@ -32,6 +32,6 @@ Verified against the Supabase passkey guide and `@supabase/supabase-js` 2.118 (N
 
 ## Profiles
 
-`public.profiles.id` is `auth.users.id`. A security-definer trigger inserts the row on signup. RLS allows `select` and a column-limited `update` only when `id = auth.uid()`. There is no insert or delete policy for `authenticated`. Later tables that a user owns use a `user_id` column and the same `auth.uid()` check. Storage objects, when they exist, live under `{user_id}/`.
+`public.profiles.id` is `auth.users.id`. A security-definer trigger inserts the row on signup, and the same trigger inserts a default deck (`預設牌組`) for cards. RLS allows `select` and a column-limited `update` only when `id = auth.uid()`. There is no insert or delete policy for `authenticated`. Later tables that a user owns use a `user_id` column and the same `auth.uid()` check. Storage objects, when they exist, live under `{user_id}/`.
 
 `last_active_at` exists so a later job can delete accounts with no sign-in for six months. S0 only records the timestamp.

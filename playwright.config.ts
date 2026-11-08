@@ -1,7 +1,18 @@
+import { existsSync, readFileSync } from "node:fs";
+
 import { defineConfig, devices } from "@playwright/test";
 
 const port = 3847;
 const baseURL = `http://127.0.0.1:${port}`;
+
+function localEnv(name: string): string | undefined {
+  if (process.env[name]) return process.env[name];
+  if (!existsSync(".env.local")) return undefined;
+  const line = readFileSync(".env.local", "utf8")
+    .split("\n")
+    .find((entry) => entry.startsWith(`${name}=`));
+  return line?.slice(name.length + 1);
+}
 
 export default defineConfig({
   testDir: "e2e",
@@ -22,9 +33,9 @@ export default defineConfig({
       ...process.env,
       E2E_SHELL_PREVIEW: "1",
       NEXT_PUBLIC_SUPABASE_URL:
-        process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321",
+        localEnv("NEXT_PUBLIC_SUPABASE_URL") ?? "http://127.0.0.1:54321",
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:
-        process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
+        localEnv("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY") ??
         "sb_publishable_ci_placeholder",
     },
   },
