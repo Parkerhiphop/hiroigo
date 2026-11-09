@@ -1,4 +1,7 @@
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+
+import { readWranglerPublicSupabase } from "./public-supabase-env.mjs";
 
 const token = process.env.CLOUDFLARE_API_TOKEN;
 const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
@@ -14,7 +17,15 @@ if (!token || !accountId) {
   process.exit(0);
 }
 
-const build = spawnSync("pnpm", ["build:vinext"], { stdio: "inherit" });
+const pub = readWranglerPublicSupabase(readFileSync("wrangler.jsonc", "utf8"));
+const build = spawnSync("pnpm", ["build:vinext"], {
+  stdio: "inherit",
+  env: {
+    ...process.env,
+    NEXT_PUBLIC_SUPABASE_URL: pub.url,
+    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: pub.key,
+  },
+});
 if (build.status !== 0) process.exit(build.status ?? 1);
 
 const deploy = spawnSync(

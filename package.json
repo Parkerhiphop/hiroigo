@@ -24,7 +24,7 @@
     "icons": "python3 scripts/generate-icons.py",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test",
     "dev:vinext": "vite dev --port 3848",
-    "build:vinext": "vite build",
+    "build:vinext": "vite build && node scripts/assert-built-supabase-config.mjs",
     "start:vinext": "wrangler dev --config dist/server/wrangler.json",
     "deploy:vinext": "vinext-cloudflare deploy --config dist/server/wrangler.json",
     "preview:workers": "wrangler dev --config dist/server/wrangler.json --port 8787 --ip 127.0.0.1",
