@@ -1,7 +1,8 @@
--- Signup creates a profile, and RLS hides every other user's row.
+-- Signup creates a profile, RLS hides every other user's row, and the
+-- authenticated / anon privileges are the explicit grants (not a local default).
 begin;
 
-select plan(4);
+select plan(20);
 
 insert into auth.users (
   instance_id,
@@ -56,6 +57,68 @@ select results_eq(
   'signup trigger creates one profile per auth user'
 );
 
+select ok(
+  has_table_privilege('authenticated', 'public.profiles', 'SELECT'),
+  'authenticated has SELECT on profiles'
+);
+select ok(
+  not has_table_privilege('authenticated', 'public.profiles', 'INSERT'),
+  'authenticated has no INSERT on profiles'
+);
+select ok(
+  not has_table_privilege('authenticated', 'public.profiles', 'DELETE'),
+  'authenticated has no DELETE on profiles'
+);
+select ok(
+  not has_table_privilege('authenticated', 'public.profiles', 'TRUNCATE'),
+  'authenticated has no TRUNCATE on profiles'
+);
+select ok(
+  has_column_privilege('authenticated', 'public.profiles', 'display_name', 'UPDATE'),
+  'authenticated can update display_name'
+);
+select ok(
+  has_column_privilege('authenticated', 'public.profiles', 'settings', 'UPDATE'),
+  'authenticated can update settings'
+);
+select ok(
+  has_column_privilege('authenticated', 'public.profiles', 'last_active_at', 'UPDATE'),
+  'authenticated can update last_active_at'
+);
+select ok(
+  not has_column_privilege('authenticated', 'public.profiles', 'id', 'UPDATE'),
+  'authenticated cannot update id'
+);
+select ok(
+  not has_column_privilege('authenticated', 'public.profiles', 'created_at', 'UPDATE'),
+  'authenticated cannot update created_at'
+);
+select ok(
+  not has_column_privilege('authenticated', 'public.profiles', 'updated_at', 'UPDATE'),
+  'authenticated cannot update updated_at'
+);
+
+select ok(
+  not has_table_privilege('anon', 'public.profiles', 'SELECT'),
+  'anon has no SELECT on profiles'
+);
+select ok(
+  not has_table_privilege('anon', 'public.profiles', 'INSERT'),
+  'anon has no INSERT on profiles'
+);
+select ok(
+  not has_table_privilege('anon', 'public.profiles', 'UPDATE'),
+  'anon has no UPDATE on profiles'
+);
+select ok(
+  not has_table_privilege('anon', 'public.profiles', 'DELETE'),
+  'anon has no DELETE on profiles'
+);
+select ok(
+  has_table_privilege('service_role', 'public.profiles', 'SELECT'),
+  'service_role keeps table access without auto-expose defaults'
+);
+
 select set_config(
   'request.jwt.claims',
   '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}',
@@ -77,6 +140,17 @@ select is_empty(
     returning id
   $$,
   'a signed-in user cannot update another profile'
+);
+
+select results_eq(
+  $$
+    update public.profiles
+    set display_name = 'Alice Renamed'
+    where id = '11111111-1111-1111-1111-111111111111'
+    returning display_name
+  $$,
+  $$ values ('Alice Renamed'::text) $$,
+  'a signed-in user can update their own display_name'
 );
 
 set local role anon;

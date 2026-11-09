@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  browserOrigin,
   hasSupabaseAuthCookie,
   isE2EShellPreviewEnabled,
   proxyDecision,
@@ -76,6 +77,28 @@ describe("isE2EShellPreviewEnabled", () => {
     expect(
       isE2EShellPreviewEnabled({ e2eShellPreview: "0", nodeEnv: "development" }),
     ).toBe(false);
+  });
+});
+
+describe("browserOrigin", () => {
+  test("replaces the 0.0.0.0 bind address with the host the browser used", () => {
+    expect(
+      browserOrigin({
+        origin: "http://0.0.0.0:3847",
+        host: "127.0.0.1:3847",
+        forwardedProto: null,
+      }),
+    ).toBe("http://127.0.0.1:3847");
+  });
+
+  test("leaves a real origin alone", () => {
+    expect(
+      browserOrigin({
+        origin: "https://nihongo.example",
+        host: "evil.example",
+        forwardedProto: "http",
+      }),
+    ).toBe("https://nihongo.example");
   });
 });
 

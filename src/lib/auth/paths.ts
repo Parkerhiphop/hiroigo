@@ -22,6 +22,30 @@ export function isE2EShellPath(pathname: string): boolean {
  * as `sb-<project-ref>-auth-token.0`. The PKCE verifier uses a related name
  * and may match too; getClaims() then simply finds no session.
  */
+/**
+ * Next dev bound to 0.0.0.0 reports that address as the request origin, so a
+ * redirect would drop the browser onto a different host and lose the session
+ * cookie. Keep the host the browser actually used.
+ */
+export function browserOrigin(input: {
+  origin: string;
+  host: string | null;
+  forwardedProto: string | null;
+}): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(input.origin);
+  } catch {
+    return input.origin;
+  }
+  if (parsed.hostname !== "0.0.0.0") return input.origin;
+  const host = input.host?.split(",")[0]?.trim();
+  if (!host || host.startsWith("0.0.0.0")) return input.origin;
+  const proto =
+    input.forwardedProto?.split(",")[0]?.trim() || parsed.protocol.replace(":", "");
+  return `${proto}://${host}`;
+}
+
 /** Relative in-app paths only. Rejects protocol-relative and backslash tricks. */
 export function safeNextPath(value: string | null): string {
   if (

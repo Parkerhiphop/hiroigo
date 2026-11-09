@@ -20,7 +20,10 @@ export function AppNav({
     <nav
       id={id}
       aria-label="主要導覽"
-      className={cn(horizontal ? "grid grid-cols-5" : "flex flex-col gap-1", className)}
+      className={cn(
+        horizontal ? "grid grid-flow-col auto-cols-fr" : "flex flex-col gap-1",
+        className,
+      )}
     >
       {APP_NAV.map((item) => {
         const active = isNavItemActive(pathname, item.href);
@@ -33,14 +36,14 @@ export function AppNav({
             className={cn(
               "flex items-center text-muted-foreground transition-colors hover:text-foreground",
               horizontal
-                ? "flex-col gap-1 px-1 py-2 text-[11px] leading-none"
+                ? "min-w-0 flex-col gap-1 px-0.5 py-2 text-[10px] leading-none"
                 : "gap-3 rounded-lg px-3 py-2 text-sm",
               active && "text-primary",
               !horizontal && active && "bg-muted font-medium",
             )}
           >
-            <Icon aria-hidden="true" className={horizontal ? "size-5" : "size-4"} />
-            <span>{item.label}</span>
+            <Icon aria-hidden="true" className="size-4" />
+            <span className={horizontal ? "truncate" : undefined}>{item.label}</span>
           </Link>
         );
       })}

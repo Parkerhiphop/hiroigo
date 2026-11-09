@@ -11,6 +11,120 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      deck: {
+        Row: {
+          id: string;
+          user_id: string;
+          name: string;
+          is_default: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          name: string;
+          is_default?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          name?: string;
+          is_default?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      card: {
+        Row: {
+          id: string;
+          user_id: string;
+          type: "vocab" | "grammar" | "sentence";
+          dedupe_key: string;
+          lemma: string | null;
+          reading: string | null;
+          pattern: string | null;
+          text: string | null;
+          meaning_zh: string | null;
+          notes: string | null;
+          tags: string[];
+          deck_id: string;
+          dict_entry_id: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          type: "vocab" | "grammar" | "sentence";
+          dedupe_key: string;
+          lemma?: string | null;
+          reading?: string | null;
+          pattern?: string | null;
+          text?: string | null;
+          meaning_zh?: string | null;
+          notes?: string | null;
+          tags?: string[];
+          deck_id: string;
+          dict_entry_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          type?: "vocab" | "grammar" | "sentence";
+          dedupe_key?: string;
+          lemma?: string | null;
+          reading?: string | null;
+          pattern?: string | null;
+          text?: string | null;
+          meaning_zh?: string | null;
+          notes?: string | null;
+          tags?: string[];
+          deck_id?: string;
+          dict_entry_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      card_context: {
+        Row: {
+          id: string;
+          user_id: string;
+          card_id: string;
+          source_id: string | null;
+          snippet: string;
+          translation: string | null;
+          note: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          card_id: string;
+          source_id?: string | null;
+          snippet: string;
+          translation?: string | null;
+          note?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          card_id?: string;
+          source_id?: string | null;
+          snippet?: string;
+          translation?: string | null;
+          note?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
       profiles: {
         Row: {
           id: string;
