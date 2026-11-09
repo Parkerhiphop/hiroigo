@@ -1,9 +1,22 @@
+export type TtsFallbackReason = "offline" | "unavailable" | "limited" | "error";
+
+export type TtsEngineStatus = {
+  engine: "ai" | "browser";
+  reason: TtsFallbackReason | null;
+};
+
 export type TtsSpeakOptions = {
   rate?: number;
   lang?: string;
   voiceURI?: string;
+  /**
+   * Replace the stored clip. The playback rate is not sent: speed changes
+   * `playbackRate` on the audio element.
+   */
+  regenerate?: boolean;
   onend?: () => void;
   onerror?: (message: string) => void;
+  onfallback?: (reason: TtsFallbackReason) => void;
 };
 
 export type TtsVoice = {
@@ -13,14 +26,16 @@ export type TtsVoice = {
 };
 
 /**
- * Browser speech today. A later slice can implement the same methods with
- * Google Cloud TTS Chirp 3 HD and keep this one as the fallback.
+ * What the cards and the read-aloud page call. `createCloudTts` tries stored
+ * AI audio first and delegates to browser speech when that fails.
  */
 export interface TtsProvider {
   speak(text: string, options?: TtsSpeakOptions): void;
   pause(): void;
   resume(): void;
   cancel(): void;
+  /** AI audio applies this immediately. Browser speech picks it up on the next utterance. */
+  setPlaybackRate?(rate: number): void;
   getVoices(): TtsVoice[];
   onVoicesChanged(listener: () => void): () => void;
 }

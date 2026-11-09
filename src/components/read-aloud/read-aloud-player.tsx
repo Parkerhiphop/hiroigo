@@ -2,7 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { JapaneseVoiceNotice, JapaneseVoiceSelect } from "@/components/tts/speak-button";
+import { BulkGenerate } from "@/components/read-aloud/bulk-generate";
+import { TtsEngineNotice } from "@/components/tts/engine-notice";
+import {
+  JapaneseVoiceNotice,
+  JapaneseVoiceSelect,
+  RegenerateButton,
+} from "@/components/tts/speak-button";
 import { useJapaneseVoices, useTts } from "@/components/tts/tts-provider";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -16,7 +22,7 @@ export function ReadAloudPlayer() {
   const text = useReadAloudText();
   const sentences = splitSentences(text);
   const tts = useTts();
-  const { voices, ready } = useJapaneseVoices();
+  const { voices } = useJapaneseVoices();
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>("idle");
   const [loop, setLoop] = useState(false);
@@ -47,7 +53,6 @@ export function ReadAloudPlayer() {
   }, [sentences, index, loop, rate, gapSec, voiceURI, phase]);
 
   const current = sentences.length === 0 ? 0 : Math.min(index, sentences.length - 1);
-  const noVoice = ready && voices.length === 0;
   const activeVoice = voices.some((voice) => voice.voiceURI === voiceURI)
     ? voiceURI
     : (voices[0]?.voiceURI ?? "");
@@ -55,6 +60,10 @@ export function ReadAloudPlayer() {
   useEffect(() => {
     itemRefs.current[current]?.scrollIntoView({ block: "center", inline: "nearest" });
   }, [current]);
+
+  useEffect(() => {
+    tts.setPlaybackRate?.(rate);
+  }, [rate, tts]);
 
   function clearGap() {
     if (gapTimer.current !== null) {
@@ -85,7 +94,7 @@ export function ReadAloudPlayer() {
 
   function playAt(nextIndex: number) {
     const list = sentencesRef.current;
-    if (list.length === 0 || noVoice) return;
+    if (list.length === 0) return;
     const clamped = Math.max(0, Math.min(nextIndex, list.length - 1));
     const sentence = list[clamped];
     if (!sentence) return;
@@ -169,11 +178,14 @@ export function ReadAloudPlayer() {
       <header>
         <h1 className="font-display text-4xl tracking-tight">朗讀</h1>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          貼上筆記或面試稿，一句一句跟著唸。長文會拆成一句一個語音，避免一次念太長被截斷。
+          貼上筆記或面試稿，一句一句跟著唸。有 AI
+          語音時會把每句存下來，之後直接重播；失敗或離線時改用瀏覽器語音。
         </p>
       </header>
 
       <JapaneseVoiceNotice />
+      <TtsEngineNotice />
+      <BulkGenerate sentences={sentences} />
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="read-aloud-text">朗讀文字</Label>
@@ -201,7 +213,7 @@ export function ReadAloudPlayer() {
             <Button
               type="button"
               className="h-11"
-              disabled={sentences.length === 0 || noVoice || !ready}
+              disabled={sentences.length === 0}
               onClick={() => playAt(current)}
             >
               播放
@@ -279,7 +291,11 @@ export function ReadAloudPlayer() {
           />
         </label>
 
+        <p className="text-xs text-muted-foreground">
+          語速只改變播放速度，不會重新產生 AI 語音。
+        </p>
         <JapaneseVoiceSelect value={voiceURI} onChange={setVoiceURI} />
+        <RegenerateButton text={sentences[current] ?? ""} rate={rate} />
         <p className="text-xs text-muted-foreground">
           {sentences.length === 0
             ? "還沒有句子"

@@ -21,10 +21,9 @@ export function SpeakButton({
   label?: string;
 }) {
   const tts = useTts();
-  const { voices, ready } = useJapaneseVoices();
+  const { voices } = useJapaneseVoices();
   const spoken = text.trim();
   const voice = voiceURI || voices[0]?.voiceURI;
-  const unavailable = ready && voices.length === 0;
 
   return (
     <Button
@@ -33,10 +32,27 @@ export function SpeakButton({
       size="icon"
       className="size-11"
       aria-label={label ?? (spoken ? `朗讀：${spoken}` : "朗讀")}
-      disabled={!spoken || !ready || unavailable}
+      disabled={!spoken}
       onClick={() => tts.speak(spoken, { rate, lang: "ja-JP", voiceURI: voice })}
     >
       <Volume2 aria-hidden="true" />
+    </Button>
+  );
+}
+
+export function RegenerateButton({ text, rate }: { text: string; rate: number }) {
+  const tts = useTts();
+  const spoken = text.trim();
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      className="h-11"
+      disabled={!spoken}
+      aria-label={spoken ? `重新生成：${spoken}` : "重新生成"}
+      onClick={() => tts.speak(spoken, { rate, lang: "ja-JP", regenerate: true })}
+    >
+      重新生成
     </Button>
   );
 }
@@ -77,7 +93,7 @@ export function JapaneseVoiceNotice() {
       role="status"
       className="rounded-xl border border-dashed border-border bg-card px-4 py-3 text-sm leading-6 text-muted-foreground"
     >
-      這台裝置沒有可用的日文語音（ja-JP）。請在系統裡安裝日文語音後再試。瀏覽器語音之後也可以改接雲端語音。
+      這台裝置沒有日文瀏覽器語音。AI 語音仍可播放；離線或雲端失敗時，才需要安裝日文語音。
     </p>
   );
 }
@@ -97,7 +113,7 @@ export function JapaneseVoiceSelect({
 
   return (
     <label className="flex flex-col gap-2 text-sm font-medium">
-      語音
+      瀏覽器語音
       <select
         value={selected}
         onChange={(event) => onChange(event.target.value)}

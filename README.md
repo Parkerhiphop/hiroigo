@@ -152,3 +152,11 @@ Out: cards, dictionary, AI calls, FSRS, TTS, furigana, the interview module, off
 In: `deck`, `card`, and `card_context` with RLS and explicit grants, a default deck on signup, dedupe keys, the card library and add form, browser speech for cards, and a 朗讀 page that speaks one sentence at a time.
 
 Out: AI suggestions, JMdict lookup, FSRS review, cloud TTS, and per-PR preview deployments.
+
+## Slice S1.5
+
+In: Gemini TTS behind `TtsProvider`, private R2 clips (`audio_clip`), replay without generating again, browser-speech fallback, a daily character cap, and a sample script.
+
+Out: making Chirp 3 HD the default, streaming TTS, offline audio in the service worker, and S2's parser. `usage_event` is created only when that table is still missing.
+
+The provider, bucket, and sample command are in [docs/tts.md](docs/tts.md).

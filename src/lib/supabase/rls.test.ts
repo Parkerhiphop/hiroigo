@@ -72,6 +72,26 @@ describe("row level security", () => {
     );
   });
 
+  test("stores audio clips per user and creates usage_event only if it is missing", () => {
+    const sql = migrationSql().toLowerCase();
+    expect(sql).toContain("create table public.audio_clip");
+    expect(sql).toContain("unique (user_id, text_hash, voice, model)");
+    expect(sql).toContain("alter table public.audio_clip enable row level security");
+    expect(sql).toContain(
+      "grant select, insert, update, delete on table public.audio_clip to authenticated",
+    );
+    expect(sql).toContain("constraint audio_clip_r2_key_owner");
+    expect(sql).not.toContain(
+      "grant select, insert, update, delete on table public.audio_clip to anon",
+    );
+    expect(sql).toContain("to_regclass('public.usage_event')");
+    expect(sql).toContain("create table public.usage_event");
+    expect(sql).toContain("alter table public.usage_event enable row level security");
+    expect(sql).toContain(
+      "grant select, insert on table public.usage_event to authenticated",
+    );
+  });
+
   test("keeps profile rows on the auth user and creates the signup trigger", () => {
     const sql = migrationSql().toLowerCase();
     expect(sql).toContain("id = (select auth.uid())");

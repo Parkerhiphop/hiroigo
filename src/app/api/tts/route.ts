@@ -1,0 +1,45 @@
+import { z } from "zod";
+
+import { loadTtsContext, resolveStatus, ttsJson } from "@/lib/tts/request-context";
+import { resolveClip } from "@/lib/tts/resolve-clip";
+
+const bodySchema = z.object({
+  text: z.string().trim().min(1).max(8_000),
+  regenerate: z.boolean().optional(),
+});
+
+export async function POST(request: Request) {
+  let json: unknown;
+  try {
+    json = await request.json();
+  } catch {
+    return ttsJson({ error: "invalid" }, 400);
+  }
+  const parsed = bodySchema.safeParse(json);
+  if (!parsed.success) return ttsJson({ error: "invalid" }, 400);
+
+  const loaded = await loadTtsContext(request);
+  if (!loaded.ok) return loaded.response;
+  const { context } = loaded;
+  const result = await resolveClip({
+    userId: context.userId,
+    text: parsed.data.text,
+    regenerate: parsed.data.regenerate === true,
+    provider: context.provider,
+    lookup: context.lookup,
+    store: context.store,
+    bucket: context.bucket,
+    cap: context.cap,
+  });
+  if (!result.ok) return ttsJson({ error: result.error }, resolveStatus(result.error));
+  return ttsJson(
+    {
+      id: result.id,
+      url: result.url,
+      cached: result.cached,
+      synthesized: result.synthesized,
+    },
+    200,
+    { "x-tts-synthesized": result.synthesized ? "true" : "false" },
+  );
+}

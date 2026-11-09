@@ -95,6 +95,48 @@ export type Database = {
         };
         Relationships: [];
       };
+      audio_clip: {
+        Row: {
+          id: string;
+          user_id: string;
+          text: string;
+          text_hash: string;
+          provider: string;
+          model: string;
+          voice: string;
+          r2_key: string;
+          duration_ms: number | null;
+          bytes: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          text: string;
+          text_hash: string;
+          provider: string;
+          model: string;
+          voice: string;
+          r2_key: string;
+          duration_ms?: number | null;
+          bytes: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          text?: string;
+          text_hash?: string;
+          provider?: string;
+          model?: string;
+          voice?: string;
+          r2_key?: string;
+          duration_ms?: number | null;
+          bytes?: number;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
       card_context: {
         Row: {
           id: string;

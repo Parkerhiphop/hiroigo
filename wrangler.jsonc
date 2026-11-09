@@ -16,6 +16,15 @@
     "binding": "ASSETS",
     "run_worker_first": ["/*", "!/_next/static/*", "!/*/_next/static/*"],
   },
+  // Private clip storage. Create the bucket once before the first deploy that
+  // includes this binding:
+  //   pnpm exec wrangler r2 bucket create hiroigo-audio
+  "r2_buckets": [
+    {
+      "binding": "AUDIO",
+      "bucket_name": "hiroigo-audio",
+    },
+  ],
   "vars": {
     "NEXT_PUBLIC_SUPABASE_URL": "https://qwmirkerbtnabxylqkqv.supabase.co",
     "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_HgNLhtq3nMkRuPfSW_JF7Q_YBNil_Jc",

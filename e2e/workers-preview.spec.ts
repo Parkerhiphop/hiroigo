@@ -28,6 +28,13 @@ test("PWA assets are served and not redirected to sign-in", async ({ request }) 
   expect(body.short_name).toBe("拾い語");
   expect(body.display).toBe("standalone");
 
+  const tts = await request.post("/api/tts", {
+    data: { text: "こんにちは" },
+    maxRedirects: 0,
+  });
+  expect([301, 302, 303, 307, 308]).toContain(tts.status());
+  expect(tts.headers().location ?? "").toContain("/sign-in");
+
   const icon = await request.get("/icons/icon-192.png");
   expect(icon.status()).toBe(200);
   expect(icon.headers()["content-type"] ?? "").toContain("image/png");
