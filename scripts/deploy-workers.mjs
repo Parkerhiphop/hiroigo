@@ -2,11 +2,15 @@ import { spawnSync } from "node:child_process";
 
 const token = process.env.CLOUDFLARE_API_TOKEN;
 const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
+const required = process.env.DEPLOY_REQUIRED === "1";
 
 if (!token || !accountId) {
-  console.log(
-    "Skipping Cloudflare deploy: CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set.",
-  );
+  const message = "CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set.";
+  if (required) {
+    console.error(`Refusing to deploy: ${message}`);
+    process.exit(1);
+  }
+  console.log(`Skipping Cloudflare deploy: ${message}`);
   process.exit(0);
 }
 

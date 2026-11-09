@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "NihonGo",
-    short_name: "NihonGo",
+    name: "拾い語",
+    short_name: "拾い語",
     description: "把生活裡遇到的日文留下來，複習，也練習就活面試。",
     start_url: "/",
     scope: "/",

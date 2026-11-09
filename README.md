@@ -1,6 +1,6 @@
-# NihonGo
+# 拾い語
 
-Personal Japanese-learning and interview-practice app. Slice S0 is the shell and sign-in. Slice S1 adds cards, dedupe, and browser read-aloud. Lookup, FSRS, and the interview module come later.
+Personal Japanese-learning and interview-practice app (code name `hiroigo`). Slice S0 is the shell and sign-in. Slice S1 adds cards, dedupe, and browser read-aloud. Lookup, FSRS, and the interview module come later.
 
 ## Stack
 
@@ -91,7 +91,7 @@ The Google button calls Supabase OAuth. The provider is off until you add creden
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`    | Publishable (or legacy anon) key from `supabase status`. Safe to expose. |
 | `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` | Local GoTrue, only if Google is enabled.                                 |
 | `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`    | Local GoTrue. Never put this in `NEXT_PUBLIC_*`.                         |
-| `E2E_SHELL_PREVIEW`                       | Playwright sets this to `1`. Do not set it on Vercel.                    |
+| `E2E_SHELL_PREVIEW`                       | Playwright sets this to `1`. Do not set it in production.                |
 
 AI and TTS keys, when they exist, stay server-only. Do not prefix them with `NEXT_PUBLIC_`.
 
@@ -103,7 +103,7 @@ pnpm exec playwright install chromium
 pnpm test:e2e
 ```
 
-Playwright starts the dev server itself. It does not need a running Supabase: the smoke test checks the redirect, the sign-in controls, and the shell. The shell preview route `/e2e/shell` answers only when `E2E_SHELL_PREVIEW=1` and `NODE_ENV` is not `production`.
+Playwright starts the dev server itself. The smoke test checks the redirect, the sign-in controls, the 拾い語 wordmark, and the shell. Card and read-aloud tests sign in through local mail, so they need the stack. The shell preview route `/e2e/shell` answers only when `E2E_SHELL_PREVIEW=1` and `NODE_ENV` is not `production`.
 
 With the local stack up, `pnpm test:db` runs the pgTAP checks in `supabase/tests`: the signup trigger inserts a profile and a default deck, a user can read only their own rows, `anon` has no grant, and a duplicate card key is rejected. `pnpm test:e2e` signs in through the local mail UI for the card and read-aloud flows, so the stack has to be running and `pnpm env:local` has to have written `.env.local`.
 
@@ -122,16 +122,20 @@ pnpm deploy:workers    # wrangler deploy, or a no-op when Cloudflare credentials
 
 ## CI
 
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs lint, format, typecheck, Vitest, and Playwright.
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pull requests and on pushes to `main`. Every job uses Node.js 22.
 
-This repository is hosted on Origin. Origin's own runner reads `origin.ci.ts`, and Cursor has not published a schema for that file, so this repo does not invent one. Origin-hosted repos run GitHub Actions workflows through the Depot or Buildkite app (connect either in the repo's Apps tab). A GitHub mirror runs the same workflow on GitHub.
+- Lint, format, typecheck, and Vitest
+- Local Supabase, then pgTAP and Playwright
+- A vinext build and the Workers preview smoke test
+
+A push to `main` deploys only after those three jobs pass. The deploy job applies Supabase migrations with `supabase db push` (already-applied versions are skipped), then builds and runs `wrangler deploy`. Secrets stay in GitHub Actions. The public Supabase URL and publishable key are in `wrangler.jsonc`. Token types and the variable list are in [docs/cloudflare.md](docs/cloudflare.md).
 
 ## What you set up by hand
 
-S0 does not create a cloud project.
+The cloud Supabase project is `qwmirkerbtnabxylqkqv`. CI applies `supabase/migrations` on push to `main`. It does not change Auth settings.
 
-- **Supabase cloud:** new project, run the migrations, set the same Auth redirect URLs for the deployed origin, enable passkeys with a stable relying-party id (see [docs/auth.md](docs/auth.md)), and turn on Google with the production callback `https://<project-ref>.supabase.co/auth/v1/callback`.
-- **Vercel:** import the repo, set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` for production and preview. Per-PR previews need those env vars too. Do not set `E2E_SHELL_PREVIEW`.
+- **GitHub Actions:** secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, and `CLOUDFLARE_API_TOKEN`, plus variable `CLOUDFLARE_ACCOUNT_ID`. See [docs/cloudflare.md](docs/cloudflare.md) for the token type and permissions.
+- **Supabase Auth:** allow `https://hiroigo.parkerhiphop027.workers.dev/auth/callback`, enable passkeys with relying-party id `hiroigo.parkerhiphop027.workers.dev` (see [docs/auth.md](docs/auth.md)), and turn on Google with callback `https://qwmirkerbtnabxylqkqv.supabase.co/auth/v1/callback`.
 - **Google Cloud:** separate OAuth clients for local and production if the redirect URIs differ.
 
 ## Slice S0

@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
-export const READ_ALOUD_STORAGE_KEY = "nihongo.read-aloud.text";
+export const READ_ALOUD_STORAGE_KEY = "hiroigo.read-aloud.text";
 
 const listeners = new Set<() => void>();
 let cached: string | null = null;

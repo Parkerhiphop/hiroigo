@@ -2,7 +2,7 @@
 # https://supabase.com/docs/guides/local-development/cli/config
 # A string used to distinguish different Supabase projects on the same host. Defaults to the
 # working directory name when running `supabase init`.
-project_id = "nihongo"
+project_id = "hiroigo"
 
 [api]
 enabled = true
@@ -197,7 +197,7 @@ enabled = true
 
 # Configure WebAuthn relying party settings (required when passkey is enabled).
 [auth.webauthn]
-rp_display_name = "NihonGo"
+rp_display_name = "拾い語"
 rp_id = "localhost"
 rp_origins = ["http://localhost:3847"]
 
