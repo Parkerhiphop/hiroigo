@@ -3,6 +3,10 @@ export type SupabasePublicEnv = {
   key: string;
 };
 
+// vinext inlines these from process.env at build time. Wrangler runtime vars
+// never reach the browser. Production builds copy wrangler.jsonc into the
+// environment first (scripts/public-supabase-env.mjs). Local .env* still wins.
+
 export function getPublicSupabaseEnv(): SupabasePublicEnv | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;

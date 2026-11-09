@@ -47,12 +47,14 @@ Locally the script exits 0 without deploying when `CLOUDFLARE_API_TOKEN` or `CLO
 
 Public values stay in `wrangler.jsonc`. Do not put them in GitHub secrets.
 
+`NEXT_PUBLIC_*` is compiled into the client and server bundles. vinext reads `process.env` while running `vite build` and replaces `process.env.NEXT_PUBLIC_SUPABASE_URL` with a string literal. A Worker `vars` entry is available only after the isolate starts, so a CI build that leaves those variables unset ships a client that reads them off `{}` and the sign-in form reports that Supabase is not configured. `vite.config.ts` fills any missing pair from `wrangler.jsonc` before that replacement. `pnpm deploy:workers` sets the same pair in the build environment so a developer's `.env.local` cannot publish the local API URL. `pnpm build:vinext` then refuses to finish unless `dist/client` contains both strings.
+
 | Name                                   | Where                                                         | Value                                                     |
 | -------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------- |
 | Worker `name`                          | `wrangler.jsonc`                                              | `hiroigo` (`https://hiroigo.parkerhiphop027.workers.dev`) |
 | `account_id`                           | `wrangler.jsonc`, and GitHub variable `CLOUDFLARE_ACCOUNT_ID` | `6436b844d6618e551264f85f8df9b03d`                        |
-| `NEXT_PUBLIC_SUPABASE_URL`             | `wrangler.jsonc` `vars`                                       | `https://qwmirkerbtnabxylqkqv.supabase.co`                |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `wrangler.jsonc` `vars`                                       | the publishable key (`sb_publishable_…`)                  |
+| `NEXT_PUBLIC_SUPABASE_URL`             | `wrangler.jsonc` `vars`, inlined at `vite build`              | `https://qwmirkerbtnabxylqkqv.supabase.co`                |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `wrangler.jsonc` `vars`, inlined at `vite build`              | the publishable key (`sb_publishable_…`)                  |
 | Project ref                            | workflow env `SUPABASE_PROJECT_ID`                            | `qwmirkerbtnabxylqkqv`                                    |
 
 GitHub Actions configuration Parker adds by hand:
