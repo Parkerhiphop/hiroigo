@@ -1,6 +1,6 @@
 # Cloudflare Workers
 
-NihonGo's Workers target is [vinext](https://vinext.dev), Cloudflare's recommended Next.js path as of August 2026. OpenNext stays documented for apps that are already on it. This repo is not.
+拾い語 (Worker name `hiroigo`) runs on [vinext](https://vinext.dev), Cloudflare's recommended Next.js path as of August 2026. OpenNext stays documented for apps that are already on it. This repo is not.
 
 ## Why vinext
 
@@ -33,27 +33,39 @@ Passkeys are bound to the relying party id. The local Supabase config uses `loca
 
 ## Deploy
 
-Workers Builds only connects to GitHub and GitLab. This repo is on Cursor Origin, so deploys go through Wrangler in CI (`.github/workflows/ci.yml`, job `deploy-workers`).
+GitHub Actions deploys on a push to `main`, and only after lint, types, Vitest, pgTAP, Playwright, and the Workers smoke test pass (`.github/workflows/ci.yml`, job `deploy`). That job links the cloud project and runs `supabase db push` before `pnpm deploy:workers`. Node.js 22 is required for vinext and Wrangler.
 
 ```bash
 pnpm deploy:workers
 ```
 
-The script exits 0 without deploying when `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_ACCOUNT_ID` is missing. There is no Cloudflare account wired up in this repo yet.
+Locally the script exits 0 without deploying when `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_ACCOUNT_ID` is missing. CI sets `DEPLOY_REQUIRED=1`, so a push to `main` fails instead of skipping when those values are absent.
 
-### Account setup
+`db push` writes applied versions to `supabase_migrations.schema_migrations` and skips them the next time. Running the job again does not re-execute migrations that already landed. The command does not load `supabase/seed.sql` (that needs `--include-seed`). `--skip-vault` keeps the step to SQL migrations.
 
-1. Create a Cloudflare account and copy the account id into `CLOUDFLARE_ACCOUNT_ID` (dashboard overview, or `wrangler whoami` after login).
-2. Create an API token, stored as `CLOUDFLARE_API_TOKEN`:
-   - Account / Workers Scripts / Edit
-   - Account / Account Settings / Read
-   - Zone / Workers Routes / Edit, only if you attach a route on a zone you already have
-3. Put the same token and account id in the CI secret store that runs `.github/workflows/ci.yml` (GitHub Actions secrets, or the Origin CI app once one is connected). Do not commit them.
-4. Set Worker variables, not encrypted secrets, for the public Supabase values:
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
-5. In the Supabase cloud project, add `https://<your-host>/auth/callback` to the Auth redirect allow list. Google's OAuth client still uses the Supabase callback `https://<project-ref>.supabase.co/auth/v1/callback`. The app origin only has to be allowlisted by Supabase.
-6. Do not buy a custom domain yet. The first deploy target is the `workers.dev` hostname Wrangler assigns. Set the WebAuthn relying party id to that bare host (for example `nihongo.<account>.workers.dev`) and the relying party origin to `https://` plus that host. A later move to a custom domain is a different relying party, so every passkey enrolled on `workers.dev` must be registered again.
+### What CI reads
+
+Public values stay in `wrangler.jsonc`. Do not put them in GitHub secrets.
+
+| Name                                   | Where                                                         | Value                                                     |
+| -------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------- |
+| Worker `name`                          | `wrangler.jsonc`                                              | `hiroigo` (`https://hiroigo.parkerhiphop027.workers.dev`) |
+| `account_id`                           | `wrangler.jsonc`, and GitHub variable `CLOUDFLARE_ACCOUNT_ID` | `6436b844d6618e551264f85f8df9b03d`                        |
+| `NEXT_PUBLIC_SUPABASE_URL`             | `wrangler.jsonc` `vars`                                       | `https://qwmirkerbtnabxylqkqv.supabase.co`                |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `wrangler.jsonc` `vars`                                       | the publishable key (`sb_publishable_…`)                  |
+| Project ref                            | workflow env `SUPABASE_PROJECT_ID`                            | `qwmirkerbtnabxylqkqv`                                    |
+
+GitHub Actions configuration Parker adds by hand:
+
+1. Secret `SUPABASE_ACCESS_TOKEN`. A scoped personal access token (dashboard Access Tokens; scoped tokens start with `sbp_fc`), limited to project `qwmirkerbtnabxylqkqv`. `supabase link` on CLI 2.122.0 calls `getProject` and `getProjectApiKeys` with reveal, and its `--help` lists these as required: Project Settings Read (`project_admin_read`), API Keys Read (`api_gateway_keys_read`), and API Key Secrets Read (`api_gateway_keys_secret_read`). Do not use a legacy full-access token. `link` only stores the ref; it does not push `config.toml`.
+2. Secret `SUPABASE_DB_PASSWORD`. The hosted project's database password (Project Settings → Database), the `postgres` role password. The CLI reads the env var `SUPABASE_DB_PASSWORD`. This is not an access token. With the password set, `db push` connects as that role; the CLI help says the token's `database_write` permission is for the path that does not pass a password.
+3. Secret `CLOUDFLARE_API_TOKEN`. An account API token, not the Global API Key. Create it from Account API tokens, scoped to account `6436b844d6618e551264f85f8df9b03d` only. The Worker `hiroigo` does not exist yet, so the first `wrangler deploy` creates it. The Workers roles doc says creating a Worker requires **Admin** at the Workers product scope; **Editor** can deploy a Worker that already exists and cannot create one. The legacy template "Edit Cloudflare Workers" grants Workers Scripts Write, which that page maps to Editor and says still works until a deprecation notice, plus KV, R2, Tail, zone Workers Routes, Account Settings Read, User Details Read, and User Memberships Read. This Worker has no KV, R2, or zone route, and Wrangler skips the account lookup when `account_id` is set, so those extra template permissions are not what this deploy uses. Create a custom token with Workers **Admin** (Workers product scope, this account only) and Account Settings Read. After `hiroigo` exists, a replacement token can drop to Editor on that Worker.
+4. Variable `CLOUDFLARE_ACCOUNT_ID` (a variable, not a secret): `6436b844d6618e551264f85f8df9b03d`. Wrangler reads `CLOUDFLARE_ACCOUNT_ID`. The same id is already `account_id` in `wrangler.jsonc`. Cloudflare's GitHub Actions guide stores it as a secret; the value is an account id, not a credential.
+
+### After the first deploy
+
+1. In the Supabase cloud project, add `https://hiroigo.parkerhiphop027.workers.dev/auth/callback` to the Auth redirect allow list. Google's OAuth client still uses `https://qwmirkerbtnabxylqkqv.supabase.co/auth/v1/callback`.
+2. Do not buy a custom domain yet. Set the WebAuthn relying party id to `hiroigo.parkerhiphop027.workers.dev` and the relying party origin to `https://hiroigo.parkerhiphop027.workers.dev`. Local `supabase/config.toml` keeps `rp_id = "localhost"`; changing that invalidates local passkeys. A later custom domain is a different relying party, so passkeys enrolled on `workers.dev` have to be registered again. The passkey display name users see is 拾い語.
 
 ## Worker size
 

@@ -94,11 +94,11 @@ describe("browserOrigin", () => {
   test("leaves a real origin alone", () => {
     expect(
       browserOrigin({
-        origin: "https://nihongo.example",
+        origin: "https://hiroigo.example",
         host: "evil.example",
         forwardedProto: "http",
       }),
-    ).toBe("https://nihongo.example");
+    ).toBe("https://hiroigo.example");
   });
 });
 
@@ -114,8 +114,8 @@ describe("safeNextPath", () => {
 
 describe("hasSupabaseAuthCookie", () => {
   test("matches the session cookie and its chunks", () => {
-    expect(hasSupabaseAuthCookie(["sb-nihongo-auth-token"])).toBe(true);
-    expect(hasSupabaseAuthCookie(["sb-nihongo-auth-token.0"])).toBe(true);
+    expect(hasSupabaseAuthCookie(["sb-hiroigo-auth-token"])).toBe(true);
+    expect(hasSupabaseAuthCookie(["sb-hiroigo-auth-token.0"])).toBe(true);
     expect(hasSupabaseAuthCookie(["other", "theme"])).toBe(false);
   });
 });
