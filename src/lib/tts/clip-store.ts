@@ -126,7 +126,7 @@ export function createSupabaseClipStore(supabase: AppClient): ClipStore {
         provider: event.provider,
         model: event.model,
         input_tokens: event.inputTokens,
-        output_tokens: event.outputTokens,
+        output_tokens: event.outputTokens ?? 0,
         est_cost: event.estCost,
       });
       if (error) {

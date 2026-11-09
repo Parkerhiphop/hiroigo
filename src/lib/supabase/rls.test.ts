@@ -72,7 +72,7 @@ describe("row level security", () => {
     );
   });
 
-  test("stores audio clips per user and creates usage_event only if it is missing", () => {
+  test("stores audio clips per user and lets usage_event accept analyze and tts", () => {
     const sql = migrationSql().toLowerCase();
     expect(sql).toContain("create table public.audio_clip");
     expect(sql).toContain("unique (user_id, text_hash, voice, model)");
@@ -84,8 +84,9 @@ describe("row level security", () => {
     expect(sql).not.toContain(
       "grant select, insert, update, delete on table public.audio_clip to anon",
     );
-    expect(sql).toContain("to_regclass('public.usage_event')");
-    expect(sql).toContain("create table public.usage_event");
+    expect(sql).toContain("create table if not exists public.usage_event");
+    expect(sql).toContain("kind in ('analyze', 'tts')");
+    expect(sql).toContain("provider in ('gemini', 'fake', 'chirp3')");
     expect(sql).toContain("alter table public.usage_event enable row level security");
     expect(sql).toContain(
       "grant select, insert on table public.usage_event to authenticated",

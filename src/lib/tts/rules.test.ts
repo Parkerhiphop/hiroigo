@@ -29,12 +29,12 @@ describe("tts cost and fallback", () => {
     expect(capAllows(100, 51, 150)).toBe(false);
   });
 
-  test("resets the cap at midnight in Taiwan", () => {
-    expect(studyDayStart(new Date("2026-11-09T15:30:00.000Z"))).toBe(
-      "2026-11-08T16:00:00.000Z",
+  test("resets the cap at midnight in Japan", () => {
+    expect(studyDayStart(new Date("2026-11-09T14:30:00.000Z"))).toBe(
+      "2026-11-08T15:00:00.000Z",
     );
-    expect(studyDayStart(new Date("2026-11-09T16:00:00.000Z"))).toBe(
-      "2026-11-09T16:00:00.000Z",
+    expect(studyDayStart(new Date("2026-11-09T15:00:00.000Z"))).toBe(
+      "2026-11-09T15:00:00.000Z",
     );
   });
 

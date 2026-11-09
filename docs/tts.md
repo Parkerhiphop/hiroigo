@@ -15,7 +15,9 @@ Default: **Gemini 3.8 Flash-Lite TTS** (`gemini-3.8-flash-lite-tts`), voice `Kor
 - Unary output is WAV (`audio/wav`, 24 kHz, mono, 16-bit PCM) with a RIFF header
 - Japanese and English are both listed languages. The model reads the transcript verbatim, so one sentence can mix them (a 就活 line that says “Kafka”). The docs do not add a separate code-switching flag. Style goes in `speech_metadata`, not in the sentence, or it would be spoken aloud.
 
-If the response is headerless PCM (`audio/l16`, the streaming default), the server prepends a 44-byte RIFF/WAVE header at 24 kHz, 16-bit, mono, and stores `audio/wav`. Workers do not run ffmpeg, so the file stays WAV rather than Opus. WAV is what the browser plays. A 24 kHz 16-bit mono clip is 48 KB per second.
+If the response is headerless PCM (`audio/l16`, the streaming default), the server prepends a 44-byte RIFF/WAVE header at 24 kHz, 16-bit, mono, and stores `audio/wav`. A WASM Opus or MP3 encoder is not used. Encoding a sentence costs more CPU than the [Workers Free limit of 10 ms per request](https://developers.cloudflare.com/workers/platform/limits/), and the usual WASM builds are large next to this Worker. WAV is what the browser plays.
+
+At 24 kHz, 16-bit, mono the audio is `24,000 × 2 = 48,000` bytes per second (about 48 KB/s), plus a 44-byte header. [R2's free tier](https://developers.cloudflare.com/r2/pricing/) includes 10 GB-month of Standard storage. That holds about 58 hours of these clips: `10,000,000,000 / 48,000 / 3,600 ≈ 57.9`.
 
 `TTS_MODEL` and `TTS_VOICE` override the Gemini model id and voice. The stored `audio_clip.model` is that id, so a model change does not reuse old clips. Changing `GEMINI_TTS_STYLE` in code without changing the model id would reuse clips spoken in the old style.
 
@@ -58,9 +60,9 @@ Generate once. The next play returns `synthesized: false`. **重新生成** send
 
 ## Cost
 
-Each successful generation inserts `usage_event` when that table accepts the shared columns (`id`, `user_id`, `kind`, `provider`, `model`, `input_tokens`, `output_tokens`, `est_cost`, `created_at`). For `kind = 'tts'`, `input_tokens` is the Unicode character count of the normalized sentence. The S1.5 migration creates the table only if it is missing, so an S2 migration that creates it first is left alone. A failed insert is logged and does not fail the clip.
+Each successful generation inserts `usage_event` (`id`, `user_id`, `kind`, `provider`, `model`, `input_tokens`, `output_tokens`, `est_cost`, `created_at`). For `kind = 'tts'`, `input_tokens` is the Unicode character count of the normalized sentence, and a missing duration is stored as `output_tokens = 0`. S2 creates the same table with checks that only allow `kind = 'analyze'` and providers `gemini` and `fake`. This slice's migration creates that shape when the table is missing, then replaces those checks so `tts` and `chirp3` are allowed too. Either migration order can append both kinds of rows. A failed insert is logged and does not fail the clip.
 
-`DAILY_TTS_CHAR_CAP` in `src/lib/tts/limits.ts` is 20,000 characters per user per Taiwan calendar day (midnight Asia/Taipei). `TTS_DAILY_CHAR_CAP` overrides it. The cap is checked before the provider is called. Playback of a stored clip does not count. If today's usage cannot be read, generation stops.
+`DAILY_TTS_CHAR_CAP` in `src/lib/tts/limits.ts` is 20,000 characters per user per Japan calendar day (midnight Asia/Tokyo, UTC+9, no daylight saving). `TTS_DAILY_CHAR_CAP` overrides it. The cap is checked before the provider is called. Playback of a stored clip does not count. If today's usage cannot be read, generation stops.
 
 朗讀 shows the character count and asks for **開始生成** before **全部生成 AI 語音** runs.
 
