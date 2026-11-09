@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { SessionBeacon } from "@/components/auth/session-beacon";
 import { SettingsLink } from "@/components/settings-link";
 import { SideNav } from "@/components/side-nav";
 import { TabBar } from "@/components/tab-bar";
@@ -9,6 +10,7 @@ import { Wordmark } from "@/components/wordmark";
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <TtsProvider>
+      <SessionBeacon />
       <div className="min-h-dvh bg-background text-foreground">
         <div className="mx-auto grid min-h-dvh w-full max-w-6xl md:grid-cols-[220px_minmax(0,1fr)]">
           <aside className="hidden border-r border-border md:flex md:flex-col md:px-4 md:py-6">

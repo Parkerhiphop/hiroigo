@@ -81,6 +81,6 @@ Do not start the next slice's tables, screens, or API calls "while you're here."
 Planned slices, for context only:
 
 - S1 Card table + dedupe
-- S2 Lookup, suggested cards, save
+- S2 AI analyze (`/analyze`), suggested cards, `source`, `usage_event`
 - S3 FSRS daily review, including offline review
 - S4+ registers, reading, TTS, shadowing, N1 sprint, 就活

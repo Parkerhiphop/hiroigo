@@ -6,6 +6,7 @@ describe("APP_NAV", () => {
   test("lists the shell destinations, in order", () => {
     expect(APP_NAV.map((item) => [item.href, item.label])).toEqual([
       ["/", "首頁"],
+      ["/analyze", "解析"],
       ["/cards", "卡片"],
       ["/read", "朗讀"],
       ["/assistant", "助手"],

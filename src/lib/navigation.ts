@@ -5,6 +5,7 @@ import {
   House,
   Library,
   MessagesSquare,
+  ScanSearch,
   Sparkles,
   type LucideIcon,
 } from "lucide-react";
@@ -17,6 +18,7 @@ export type AppNavItem = {
 
 export const APP_NAV: readonly AppNavItem[] = [
   { href: "/", label: "首頁", icon: House },
+  { href: "/analyze", label: "解析", icon: ScanSearch },
   { href: "/cards", label: "卡片", icon: Library },
   { href: "/read", label: "朗讀", icon: AudioLines },
   { href: "/assistant", label: "助手", icon: Sparkles },

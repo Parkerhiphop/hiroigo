@@ -1,6 +1,6 @@
 # 拾い語
 
-Personal Japanese-learning and interview-practice app (code name `hiroigo`). Slice S0 is the shell and sign-in. Slice S1 adds cards, dedupe, and browser read-aloud. Lookup, FSRS, and the interview module come later.
+Personal Japanese-learning and interview-practice app (code name `hiroigo`). Slice S0 is the shell and sign-in. Slice S1 adds cards, dedupe, and browser read-aloud. Slice S2 adds `/analyze`: paste Japanese, get a Traditional Chinese breakdown and suggested cards, then save the ones you check. FSRS and the interview module come later.
 
 ## Stack
 
@@ -82,6 +82,7 @@ The Google button calls Supabase OAuth. The provider is off until you add creden
 | `pnpm db:types`                     | Regenerate `src/lib/supabase/database.types.ts`                |
 | `pnpm env:local`                    | Write `.env.local` from `supabase status`                      |
 | `pnpm test:db`                      | pgTAP against the local database                               |
+| `pnpm ai:fixtures`                  | Run the analyze fixtures against Gemini when the key is set    |
 
 ## Environment
 
@@ -92,8 +93,10 @@ The Google button calls Supabase OAuth. The provider is off until you add creden
 | `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` | Local GoTrue, only if Google is enabled.                                 |
 | `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`    | Local GoTrue. Never put this in `NEXT_PUBLIC_*`.                         |
 | `E2E_SHELL_PREVIEW`                       | Playwright sets this to `1`. Do not set it in production.                |
+| `E2E_AI_FAKE`                             | Playwright sets this to `1`. Ignored when `NODE_ENV` is `production`.    |
+| `GEMINI_API_KEY`                          | Server only. Worker secret in production. See [docs/ai.md](docs/ai.md).  |
 
-AI and TTS keys, when they exist, stay server-only. Do not prefix them with `NEXT_PUBLIC_`.
+AI and TTS keys stay server-only. Do not prefix them with `NEXT_PUBLIC_`.
 
 ## Tests
 

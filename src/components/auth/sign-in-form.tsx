@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
@@ -108,6 +108,44 @@ export function SignInForm() {
     }
   }
 
+  useEffect(() => {
+    if (!sent || !configured) return;
+    let stopped = false;
+    const supabase = createClient();
+
+    async function followSignedInTab() {
+      if (stopped) return;
+      const { data } = await supabase.auth.getSession();
+      if (stopped || !data.session) return;
+      stopped = true;
+      try {
+        await recordSignIn();
+      } catch {
+        // The tab that opened the link already stamped last_active_at.
+      }
+      router.replace("/");
+      router.refresh();
+    }
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" && session) void followSignedInTab();
+    });
+    const timer = window.setInterval(() => void followSignedInTab(), 1500);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void followSignedInTab();
+    };
+    window.addEventListener("focus", onVisible);
+    document.addEventListener("visibilitychange", onVisible);
+
+    return () => {
+      stopped = true;
+      authListener.subscription.unsubscribe();
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onVisible);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [configured, router, sent]);
+
   return (
     <div className="flex flex-col gap-6">
       <form className="flex flex-col gap-3" onSubmit={onEmail}>
@@ -160,7 +198,7 @@ export function SignInForm() {
 
       {sent ? (
         <p className="rounded-xl bg-muted px-4 py-3 text-sm leading-6" role="status">
-          登入連結已寄出。請到信箱開啟。本機開發時，信會進 Supabase 收件匣。
+          登入連結已寄出。請到信箱開啟。在同一個瀏覽器的另一個分頁完成登入後，這個分頁會自動回到首頁。換一台裝置或另一個瀏覽器時，這裡不會知道，請回到這個分頁重新整理。
         </p>
       ) : null}
       {message ? (

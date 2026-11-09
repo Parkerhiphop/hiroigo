@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const tabs = ["首頁", "卡片", "朗讀", "助手", "對話", "複習", "就活"] as const;
+const tabs = ["首頁", "解析", "卡片", "朗讀", "助手", "對話", "複習", "就活"] as const;
 
 test("unauthenticated visit redirects to sign-in", async ({ page }) => {
   await page.goto("/");
