@@ -1,4 +1,4 @@
-/* NihonGo service worker, slice S0.
+/* hiroigo service worker, slice S0.
  *
  * This file exists so the app is installable. It does not cache anything.
  * S3 offline review should add a cache strategy in the fetch listener below,

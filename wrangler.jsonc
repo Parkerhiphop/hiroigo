@@ -2,7 +2,8 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   // Source config. `vite build` copies a deployable config to dist/server/wrangler.json.
   // The Supabase URL and publishable key are public. The service role key never goes here.
-  "name": "nihongo",
+  // `name` is the workers.dev label: https://hiroigo.parkerhiphop027.workers.dev
+  "name": "hiroigo",
   "account_id": "6436b844d6618e551264f85f8df9b03d",
   "compatibility_date": "2026-11-03",
   "workers_dev": true,

@@ -8,9 +8,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-# NihonGo agent guide
+# 拾い語 agent guide
 
-NihonGo is a personal Japanese-learning and interview-practice PWA. The owner reviews the diff. Write code, comments, and docs in English. UI copy is Traditional Chinese (zh-Hant).
+拾い語 (code name `hiroigo`) is a personal Japanese-learning and interview-practice PWA. The owner reviews the diff. Write code, comments, and docs in English. UI copy is Traditional Chinese (zh-Hant).
 
 ## Stack
 

@@ -14,7 +14,9 @@ export function Wordmark({ className }: { className?: string }) {
       >
         日
       </span>
-      <span className="font-display text-xl leading-none tracking-tight">NihonGo</span>
+      <span className="font-sans text-xl leading-none font-medium tracking-tight">
+        拾い語
+      </span>
     </Link>
   );
 }
