@@ -23,14 +23,14 @@ const newsreader = Newsreader({
 
 export const metadata: Metadata = {
   title: {
-    default: "NihonGo",
-    template: "%s · NihonGo",
+    default: "拾い語",
+    template: "%s · 拾い語",
   },
   description: "把生活裡遇到的日文留下來，複習，也練習就活面試。",
-  applicationName: "NihonGo",
+  applicationName: "拾い語",
   appleWebApp: {
     capable: true,
-    title: "NihonGo",
+    title: "拾い語",
     statusBarStyle: "default",
   },
   icons: {

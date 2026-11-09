@@ -5,6 +5,8 @@ const tabs = ["首頁", "卡片", "朗讀", "助手", "對話", "複習", "就�
 test("unauthenticated visit redirects to sign-in", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/sign-in$/);
+  await expect(page).toHaveTitle("登入 · 拾い語");
+  await expect(page.getByRole("link", { name: "拾い語" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "登入" })).toBeVisible();
   await expect(page.getByRole("button", { name: "寄送登入連結" })).toBeVisible();
   await expect(page.getByRole("button", { name: "使用 Google 繼續" })).toBeVisible();
@@ -20,6 +22,9 @@ test("mobile tab bar renders", async ({ page }) => {
     await expect(nav.getByRole("link", { name: label })).toBeVisible();
   }
   await expect(page.getByRole("link", { name: "設定" })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "拾い語" }).filter({ visible: true }),
+  ).toHaveCount(1);
 });
 
 test("desktop uses the sidebar instead of the bottom tab bar", async ({ page }) => {
@@ -28,6 +33,9 @@ test("desktop uses the sidebar instead of the bottom tab bar", async ({ page }) 
   const nav = page.getByRole("navigation", { name: "主要導覽" });
   await expect(nav).toBeVisible();
   await expect(page.getByRole("link", { name: "設定" })).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "拾い語" }).filter({ visible: true }),
+  ).toHaveCount(1);
   const box = await nav.boundingBox();
   expect(box?.width ?? 0).toBeLessThan(320);
 });

@@ -1,6 +1,6 @@
 # Auth
 
-NihonGo has no passwords. Sign-in is a passkey, Google, or an email magic link. Supabase Auth is the session authority. The Next.js proxy (`src/proxy.ts`) refreshes the session and sends anonymous requests to `/sign-in`.
+拾い語 has no passwords. Sign-in is a passkey, Google, or an email magic link. Supabase Auth is the session authority. The Next.js proxy (`src/proxy.ts`) refreshes the session and sends anonymous requests to `/sign-in`.
 
 On Next.js 16 the file is `proxy.ts` and the export is `proxy`. That is the renamed middleware. The proxy runtime is Node.js, which is what `@supabase/ssr` needs.
 
