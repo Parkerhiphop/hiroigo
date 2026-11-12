@@ -62,7 +62,7 @@ Generate once. The next play returns `synthesized: false`. **重新生成** send
 
 Each successful generation inserts `usage_event` (`id`, `user_id`, `kind`, `provider`, `model`, `input_tokens`, `output_tokens`, `est_cost`, `created_at`). For `kind = 'tts'`, `input_tokens` is the Unicode character count of the normalized sentence, and a missing duration is stored as `output_tokens = 0`. S2 creates the same table with checks that only allow `kind = 'analyze'` and providers `gemini` and `fake`. This slice's migration creates that shape when the table is missing, then replaces those checks so `tts` and `chirp3` are allowed too. Either migration order can append both kinds of rows. A failed insert is logged and does not fail the clip.
 
-`DAILY_TTS_CHAR_CAP` in `src/lib/tts/limits.ts` is 20,000 characters per user per Japan calendar day (midnight Asia/Tokyo, UTC+9, no daylight saving). `TTS_DAILY_CHAR_CAP` overrides it. The cap is checked before the provider is called. Playback of a stored clip does not count. If today's usage cannot be read, generation stops.
+`DAILY_TTS_CHAR_CAP` in `src/lib/tts/limits.ts` is 20,000 characters per user per calendar day in `APP_TIME_ZONE` (`Asia/Tokyo`, defined once in `src/lib/time.ts`). The same constant formats the settings and passkey clocks. `TTS_DAILY_CHAR_CAP` overrides the character cap. The cap is checked before the provider is called. Playback of a stored clip does not count. If today's usage cannot be read, generation stops.
 
 朗讀 shows the character count and asks for **開始生成** before **全部生成 AI 語音** runs.
 

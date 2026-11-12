@@ -3,12 +3,7 @@ import { describe, expect, test } from "vitest";
 import { estimateGeminiTtsCost } from "@/lib/tts/cost";
 import { engineMessage } from "@/lib/tts/engine-message";
 import { fallbackReason } from "@/lib/tts/fallback";
-import {
-  capAllows,
-  dailyTtsCharCap,
-  DAILY_TTS_CHAR_CAP,
-  studyDayStart,
-} from "@/lib/tts/limits";
+import { capAllows, dailyTtsCharCap, DAILY_TTS_CHAR_CAP } from "@/lib/tts/limits";
 import { buildTtsPlan } from "@/lib/tts/plan";
 
 describe("tts cost and fallback", () => {
@@ -27,15 +22,6 @@ describe("tts cost and fallback", () => {
     expect(dailyTtsCharCap({ TTS_DAILY_CHAR_CAP: "nope" })).toBe(DAILY_TTS_CHAR_CAP);
     expect(capAllows(100, 50, 150)).toBe(true);
     expect(capAllows(100, 51, 150)).toBe(false);
-  });
-
-  test("resets the cap at midnight in Japan", () => {
-    expect(studyDayStart(new Date("2026-11-09T14:30:00.000Z"))).toBe(
-      "2026-11-08T15:00:00.000Z",
-    );
-    expect(studyDayStart(new Date("2026-11-09T15:00:00.000Z"))).toBe(
-      "2026-11-09T15:00:00.000Z",
-    );
   });
 
   test("maps transport failures onto a visible fallback", () => {

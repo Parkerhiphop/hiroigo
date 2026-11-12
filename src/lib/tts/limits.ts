@@ -1,6 +1,6 @@
 /**
  * Source characters one user may send to Cloud TTS per Japan day
- * (Asia/Tokyo, midnight to midnight, no daylight saving). Playback of a
+ * (`APP_TIME_ZONE` in `src/lib/time.ts`, midnight to midnight). Playback of a
  * stored clip does not count. Override with the server env
  * `TTS_DAILY_CHAR_CAP` (a non-negative integer).
  */
@@ -15,8 +15,6 @@ export const MAX_TTS_CHARS = 2_000;
  */
 export const SYNTHESIS_SPEED = 1;
 
-const TOKYO_OFFSET_MS = 9 * 60 * 60 * 1000;
-
 export function dailyTtsCharCap(
   env: { TTS_DAILY_CHAR_CAP?: string } = {
     TTS_DAILY_CHAR_CAP: process.env.TTS_DAILY_CHAR_CAP,
@@ -28,17 +26,6 @@ export function dailyTtsCharCap(
   const parsed = Number(raw.trim());
   if (!Number.isSafeInteger(parsed)) return DAILY_TTS_CHAR_CAP;
   return parsed;
-}
-
-/** Inclusive start of the current Japan calendar day, as a UTC timestamp. */
-export function studyDayStart(now = new Date()): string {
-  const tokyo = new Date(now.getTime() + TOKYO_OFFSET_MS);
-  const midnightTokyoAsUtc = Date.UTC(
-    tokyo.getUTCFullYear(),
-    tokyo.getUTCMonth(),
-    tokyo.getUTCDate(),
-  );
-  return new Date(midnightTokyoAsUtc - TOKYO_OFFSET_MS).toISOString();
 }
 
 export function capAllows(used: number, incoming: number, cap: number): boolean {

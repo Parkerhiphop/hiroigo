@@ -3,7 +3,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { DuplicateClipError } from "@/lib/tts/clip-error";
-import { studyDayStart } from "@/lib/tts/limits";
+import { studyDayStart } from "@/lib/time";
 import { audioCharCount } from "@/lib/tts/normalize";
 import type { ClipRecord, ClipStore, UsageEvent } from "@/lib/tts/resolve-clip";
 import type { Database } from "@/lib/supabase/database.types";

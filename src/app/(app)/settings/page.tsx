@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { DisplayNameForm } from "@/components/auth/display-name-form";
 import { PasskeyManager } from "@/components/auth/passkey-manager";
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { formatAppDateTime } from "@/lib/time";
 import { createClient } from "@/lib/supabase/server";
 import { getUserId } from "@/lib/supabase/session";
 
@@ -40,7 +41,7 @@ async function SettingsContent() {
         <p className="mt-2 text-sm text-muted-foreground">
           {email ?? "已登入"}
           {profile?.last_active_at
-            ? ` · 上次登入 ${formatTaipei(profile.last_active_at)}`
+            ? ` · 上次登入 ${formatAppDateTime(profile.last_active_at)}`
             : null}
         </p>
       </header>
@@ -69,14 +70,4 @@ function SettingsFallback() {
       <p className="mt-4 text-sm text-muted-foreground">正在讀取帳號…</p>
     </div>
   );
-}
-
-function formatTaipei(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat("zh-Hant", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Asia/Taipei",
-  }).format(date);
 }

@@ -30,7 +30,7 @@ Verified against the Supabase passkey guide and `@supabase/supabase-js` 2.118 (N
 - HTTPS is required except for `localhost`, `127.0.0.1`, and `[::1]`. Production must set the RP id to the bare registrable domain (no scheme, port, or path) and list at most five origins. Each origin's host must be that domain or a subdomain.
 - On the cloud project, turn the same switch on under Authentication → Passkeys and set the RP id before anyone enrolls. Preview URLs on `*.vercel.app` are a different site from the production domain; do not point the production RP id at them.
 
-`last_active_at` is updated after a successful passkey sign-in via the `recordSignIn` server action. Ordinary navigation does not touch it.
+`last_active_at` is updated after a successful passkey sign-in via the `recordSignIn` server action. Ordinary navigation does not touch it. The settings screen and the passkey list format that timestamp, and a passkey's `created_at`, with `APP_TIME_ZONE` in `src/lib/time.ts` (`Asia/Tokyo`).
 
 ## Profiles
 
