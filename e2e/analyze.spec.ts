@@ -45,8 +45,10 @@ test("paste, keep the new cards, and leave the saved one unchecked", async ({ pa
   await expect(page.getByText("已儲存 1 張。")).toBeVisible();
 
   await page.goto("/cards");
-  await expect(page.getByRole("heading", { name: "〜わけにはいかない" })).toBeVisible();
-  await expect(page.getByText("今さら断るわけにはいかない。")).toBeVisible();
+  const grammarCard = page.getByRole("article").filter({
+    has: page.getByRole("heading", { name: "〜わけにはいかない" }),
+  });
+  await expect(grammarCard.getByText("今さら断るわけにはいかない。")).toBeVisible();
   await expect(page.getByRole("heading", { name: "生物", exact: true })).toHaveCount(1);
   await expect(page.getByRole("heading", { name: "昨日、映画を見ました。" })).toHaveCount(
     0,
