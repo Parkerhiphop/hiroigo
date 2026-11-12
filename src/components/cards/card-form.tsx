@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useActionState } from "react";
 
 import {
@@ -31,13 +31,42 @@ const initial = {
 };
 
 export function CardForm() {
+  const [formKey, setFormKey] = useState(0);
+  const resetForm = useCallback(() => setFormKey((key) => key + 1), []);
+  return <CardFormFields key={formKey} onSaved={resetForm} />;
+}
+
+function CardFormFields({ onSaved }: { onSaved: () => void }) {
   const [type, setType] = useState<CardType>("vocab");
   const [fields, setFields] = useState(initial);
   const [rate, setRate] = useState(1);
+  const shouldReset = useRef(false);
   const [state, action, pending] = useActionState<CardActionState, FormData>(
-    submitCard,
+    async (previous, formData) => {
+      // redirect() throws, so a returned state means we stayed on this page.
+      shouldReset.current = true;
+      try {
+        const result = await submitCard(previous, formData);
+        shouldReset.current = false;
+        return result;
+      } catch (error) {
+        if (!isNextRedirect(error)) shouldReset.current = false;
+        throw error;
+      }
+    },
     null,
   );
+
+  // Cache Components keeps this route mounted after redirect(). Drop the draft
+  // only once the save actually leaves the page, so a half-finished card survives
+  // a trip to the library and back.
+  useLayoutEffect(() => {
+    return () => {
+      if (!shouldReset.current) return;
+      shouldReset.current = false;
+      onSaved();
+    };
+  }, [onSaved]);
 
   const spoken = cardSpokenText({ type, ...fields });
   const dedupeKey = useMemo(() => {
@@ -247,6 +276,16 @@ export function CardForm() {
         </p>
       ) : null}
     </form>
+  );
+}
+
+function isNextRedirect(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "digest" in error &&
+    typeof error.digest === "string" &&
+    error.digest.startsWith("NEXT_REDIRECT")
   );
 }
 

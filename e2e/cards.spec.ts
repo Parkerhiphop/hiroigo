@@ -16,12 +16,19 @@ test("adding the same card offers a merge and keeps both contexts", async ({ pag
   await page.getByRole("button", { name: "儲存" }).click();
 
   await expect(page).toHaveURL(/\/cards$/);
-  await expect(page.getByRole("heading", { name: "生物", exact: true })).toBeVisible();
-  await expect(page.getByText("生物、生命")).toBeVisible();
-  await expect(page.getByText("生物学は面白い。")).toBeVisible();
+  const card = page.getByRole("article").filter({
+    has: page.getByRole("heading", { name: "生物", exact: true }),
+  });
+  await expect(card.getByText("生物、生命")).toBeVisible();
+  await expect(card.getByText("生物学は面白い。")).toBeVisible();
   await maybeShot(page, "s1-cards-mobile");
 
-  await page.goto("/cards/new");
+  // Client navigation, so the preserved new-card route is what comes back.
+  await page.getByRole("link", { name: "新增卡片" }).click();
+  await expect(page).toHaveURL(/\/cards\/new$/);
+  await expect(page.getByLabel("字典形")).toHaveValue("");
+  await expect(page.getByLabel("例句", { exact: true })).toHaveValue("");
+
   await page.getByLabel("字典形").fill("生物");
   await page.getByLabel("讀音").fill("セイブツ");
   await page.getByLabel("中文意思").fill("這不該蓋掉原本的意思");
@@ -38,9 +45,9 @@ test("adding the same card offers a merge and keeps both contexts", async ({ pag
   await page.getByRole("button", { name: "把這個例句加到已收藏的卡片" }).click();
 
   await expect(page).toHaveURL(/\/cards$/);
-  await expect(page.getByRole("heading", { name: "生物", exact: true })).toHaveCount(1);
-  await expect(page.getByText("生物学は面白い。")).toBeVisible();
-  await expect(page.getByText("生物の授業がある。")).toBeVisible();
-  await expect(page.getByText("生物、生命")).toBeVisible();
-  await expect(page.getByText("這不該蓋掉原本的意思")).toHaveCount(0);
+  await expect(card.getByRole("heading", { name: "生物", exact: true })).toHaveCount(1);
+  await expect(card.getByText("生物学は面白い。")).toBeVisible();
+  await expect(card.getByText("生物の授業がある。")).toBeVisible();
+  await expect(card.getByText("生物、生命")).toBeVisible();
+  await expect(card.getByText("這不該蓋掉原本的意思")).toHaveCount(0);
 });
