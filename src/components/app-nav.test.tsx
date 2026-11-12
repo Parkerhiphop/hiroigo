@@ -15,7 +15,16 @@ describe("AppNav", () => {
     render(<AppNav pathname="/review" orientation="horizontal" />);
     const nav = screen.getByRole("navigation", { name: "主要導覽" });
     expect(nav).toBeTruthy();
-    for (const label of ["首頁", "卡片", "朗讀", "助手", "對話", "複習", "就活"]) {
+    for (const label of [
+      "首頁",
+      "解析",
+      "卡片",
+      "朗讀",
+      "助手",
+      "對話",
+      "複習",
+      "就活",
+    ]) {
       expect(screen.getByRole("link", { name: label })).toBeTruthy();
     }
     expect(screen.getByRole("link", { name: "複習" }).getAttribute("aria-current")).toBe(

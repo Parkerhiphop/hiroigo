@@ -38,6 +38,26 @@ export function normalizePattern(input: string): string {
   return compact(input).replace(TILDE_VARIANTS, CANONICAL_TILDE);
 }
 
+/**
+ * Folds the わけにはいかない family onto one textbook headword.
+ * わけにもいかない, わけにはいきません, and the ぬ / ん forms share a key.
+ * A leading 〜 is kept, so a bare pattern stays distinct from the tilde form.
+ */
+export function canonicalizeGrammarPattern(input: string): string {
+  let value = normalizePattern(input);
+  const cousins: readonly [string, string][] = [
+    ["わけにもいきません", "わけにはいかない"],
+    ["わけにはいきません", "わけにはいかない"],
+    ["わけにもいかない", "わけにはいかない"],
+    ["わけにもいかぬ", "わけにはいかない"],
+    ["わけにはいかぬ", "わけにはいかない"],
+    ["わけにもいかん", "わけにはいかない"],
+    ["わけにはいかん", "わけにはいかない"],
+  ];
+  for (const [from, to] of cousins) value = value.replaceAll(from, to);
+  return value;
+}
+
 export function normalizeSentence(input: string): string {
   return compact(input).replace(TRAILING_PUNCTUATION, "");
 }
@@ -45,9 +65,9 @@ export function normalizeSentence(input: string): string {
 /**
  * Identity of a card for one user.
  * Vocab is dictionary form plus hiragana reading.
- * Grammar is a whitespace-stripped pattern with one tilde character.
+ * Grammar is a whitespace-stripped pattern with one tilde character,
+ * and the わけにはいかない cousins share that key.
  * Sentence is NFKC, no whitespace, no trailing punctuation.
- * Canonical pattern *meaning* (わけにもいかない and its cousins) is S2.
  */
 export function dedupeKey(input: DedupeInput): string {
   switch (input.type) {
@@ -56,7 +76,7 @@ export function dedupeKey(input: DedupeInput): string {
         SEPARATOR,
       );
     case "grammar":
-      return ["grammar", normalizePattern(input.pattern)].join(SEPARATOR);
+      return ["grammar", canonicalizeGrammarPattern(input.pattern)].join(SEPARATOR);
     case "sentence":
       return ["sentence", normalizeSentence(input.text)].join(SEPARATOR);
   }

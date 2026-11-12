@@ -10,6 +10,8 @@ On Next.js 16 the file is `proxy.ts` and the export is `proxy`. That is the rena
 
 `additional_redirect_urls` in `supabase/config.toml` must include the callback. The callback only accepts a relative `next` path.
 
+After the link is sent, the original tab polls `getSession()` and also listens for the Supabase client's cross-tab `SIGNED_IN` event. Cookies are shared, so a link opened in another tab of the same browser makes this tab navigate home. A different browser or device does not share that cookie or that event; the sign-in copy says to refresh this tab. The server still decides access with `getClaims()` in the proxy.
+
 ## Google
 
 The button calls `signInWithOAuth({ provider: "google" })` and returns through the same callback. The provider is disabled in local config until `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` exist. The client secret stays in GoTrue's env, not in the Next.js bundle.

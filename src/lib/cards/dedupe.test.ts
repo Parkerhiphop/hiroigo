@@ -101,6 +101,24 @@ const cases: {
     same: false,
   },
   {
+    name: "わけにもいかない and わけにはいかない are one grammar card",
+    left: { type: "grammar", pattern: "〜わけにもいかない" },
+    right: { type: "grammar", pattern: "〜わけにはいかない" },
+    same: true,
+  },
+  {
+    name: "the polite わけにはいきません form shares the ない headword",
+    left: { type: "grammar", pattern: "〜わけにもいきません" },
+    right: { type: "grammar", pattern: "〜わけにはいかない" },
+    same: true,
+  },
+  {
+    name: "a different grammar pattern stays different",
+    left: { type: "grammar", pattern: "〜わけにはいかない" },
+    right: { type: "grammar", pattern: "〜なければならない" },
+    same: false,
+  },
+  {
     name: "swung dash matches the wave dash",
     left: { type: "grammar", pattern: "∼わけにもいかない" },
     right: { type: "grammar", pattern: "〜わけにもいかない" },

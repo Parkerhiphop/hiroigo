@@ -53,6 +53,7 @@ export type Database = {
           tags: string[];
           deck_id: string;
           dict_entry_id: string | null;
+          source_id: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -70,6 +71,7 @@ export type Database = {
           tags?: string[];
           deck_id: string;
           dict_entry_id?: string | null;
+          source_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -87,6 +89,7 @@ export type Database = {
           tags?: string[];
           deck_id?: string;
           dict_entry_id?: string | null;
+          source_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -121,6 +124,69 @@ export type Database = {
           snippet?: string;
           translation?: string | null;
           note?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      source: {
+        Row: {
+          id: string;
+          user_id: string;
+          kind: string;
+          raw_input: string;
+          ai_output: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          kind: string;
+          raw_input: string;
+          ai_output: Json;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          kind?: string;
+          raw_input?: string;
+          ai_output?: Json;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      usage_event: {
+        Row: {
+          id: string;
+          user_id: string;
+          kind: string;
+          provider: string;
+          model: string;
+          input_tokens: number;
+          output_tokens: number;
+          est_cost: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          kind: string;
+          provider: string;
+          model: string;
+          input_tokens?: number;
+          output_tokens?: number;
+          est_cost?: number | string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          kind?: string;
+          provider?: string;
+          model?: string;
+          input_tokens?: number;
+          output_tokens?: number;
+          est_cost?: number | string;
           created_at?: string;
         };
         Relationships: [];

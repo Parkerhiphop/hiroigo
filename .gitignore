@@ -38,6 +38,9 @@ yarn-error.log*
 .env*
 !.env.example
 
+# Live Gemini fixture reviews. Not part of CI.
+/tests/ai/outputs/
+
 # vercel
 .vercel
 
