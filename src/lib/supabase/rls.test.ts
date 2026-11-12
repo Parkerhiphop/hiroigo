@@ -122,6 +122,19 @@ describe("row level security", () => {
     expect(sql).toContain("interview_answer_one_current");
     expect(sql).toContain("where is_current");
     expect(sql).toContain("constraint reading_session_char_count_matches");
+    expect(sql).toContain("reading_session_user_text_hash_idx");
+    expect(sql).toContain("constraint reading_session_text_hash_format");
+    expect(sql).toContain("reading_session_set_text_hash");
+    const passageHash = readFileSync(
+      path.join(migrationsDir, "20261112120300_reading_session_text_hash.sql"),
+      "utf8",
+    ).toLowerCase();
+    expect(passageHash).not.toContain("create table");
+    expect(passageHash).toContain("row_number()");
+    expect(passageHash).toContain("last_played_at desc, created_at desc, id desc");
+    expect(passageHash).toContain(
+      "grant select, insert, update, delete on table public.reading_session to authenticated",
+    );
     const kinds = readFileSync(
       path.join(migrationsDir, "20261112120200_widen_ai_kinds.sql"),
       "utf8",

@@ -28,6 +28,23 @@ export function dailyTtsCharCap(
   return parsed;
 }
 
+/**
+ * Playwright can send `x-tts-char-cap` so a test can fill the daily cap
+ * without generating 20,000 characters. The header is ignored unless the
+ * fake provider is allowed, which is never production.
+ */
+export function dailyTtsCharCapForRequest(
+  env: { TTS_DAILY_CHAR_CAP?: string; TTS_ALLOW_FAKE?: string; NODE_ENV?: string },
+  header: string | null,
+): number {
+  const fakeAllowed = env.TTS_ALLOW_FAKE === "1" && env.NODE_ENV !== "production";
+  if (fakeAllowed && header != null && /^\d+$/.test(header.trim())) {
+    const parsed = Number(header.trim());
+    if (Number.isSafeInteger(parsed)) return parsed;
+  }
+  return dailyTtsCharCap(env);
+}
+
 export function capAllows(used: number, incoming: number, cap: number): boolean {
   return used + incoming <= cap;
 }

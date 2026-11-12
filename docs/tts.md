@@ -31,7 +31,7 @@ At 24 kHz, 16-bit, mono the audio is `24,000 × 2 = 48,000` bytes per second (ab
 - Chirp 3 HD does not accept a speaking rate, SSML, or A-law. A voice is one locale. The docs do not say a `ja-JP` voice will pronounce embedded English, so mixed 就活 scripts stay on Gemini.
 - Select it with `TTS_PROVIDER=chirp3`. That setting does not fall through to Gemini.
 
-`TTS_PROVIDER=fake` or the request header `x-tts-provider: fake` returns a tiny WAV and never calls a network. Both require `TTS_ALLOW_FAKE=1` and `NODE_ENV` other than `production`. Playwright sets that. CI does not have a real key.
+`TTS_PROVIDER=fake` or the request header `x-tts-provider: fake` returns a tiny WAV and never calls a network. Both require `TTS_ALLOW_FAKE=1` and `NODE_ENV` other than `production`. Playwright sets that. CI does not have a real key. The same gate accepts `x-tts-char-cap` (a non-negative integer) so a test can pretend the daily cap is already small. Production ignores that header.
 
 ## Storage
 
