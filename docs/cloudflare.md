@@ -61,9 +61,28 @@ GitHub Actions configuration Parker adds by hand:
 
 1. Secret `SUPABASE_ACCESS_TOKEN`. A scoped personal access token (dashboard Access Tokens; scoped tokens start with `sbp_fc`), limited to project `qwmirkerbtnabxylqkqv`. `supabase link` on CLI 2.122.0 calls `getProject` and `getProjectApiKeys` with reveal, and its `--help` lists these as required: Project Settings Read (`project_admin_read`), API Keys Read (`api_gateway_keys_read`), and API Key Secrets Read (`api_gateway_keys_secret_read`). Do not use a legacy full-access token. `link` only stores the ref; it does not push `config.toml`.
 2. Secret `SUPABASE_DB_PASSWORD`. The hosted project's database password (Project Settings → Database), the `postgres` role password. The CLI reads the env var `SUPABASE_DB_PASSWORD`. This is not an access token. With the password set, `db push` connects as that role; the CLI help says the token's `database_write` permission is for the path that does not pass a password.
-3. Secret `CLOUDFLARE_API_TOKEN`. An account API token, not the Global API Key. Create it from Account API tokens, scoped to account `6436b844d6618e551264f85f8df9b03d` only. The Worker `hiroigo` does not exist yet, so the first `wrangler deploy` creates it. The Workers roles doc says creating a Worker requires **Admin** at the Workers product scope; **Editor** can deploy a Worker that already exists and cannot create one. The legacy template "Edit Cloudflare Workers" grants Workers Scripts Write, which that page maps to Editor and says still works until a deprecation notice, plus KV, R2, Tail, zone Workers Routes, Account Settings Read, User Details Read, and User Memberships Read. This Worker has no KV, R2, or zone route, and Wrangler skips the account lookup when `account_id` is set, so those extra template permissions are not what this deploy uses. Create a custom token with Workers **Admin** (Workers product scope, this account only) and Account Settings Read. After `hiroigo` exists, a replacement token can drop to Editor on that Worker.
+3. Secret `CLOUDFLARE_API_TOKEN`. An account API token, not the Global API Key. Create it from Account API tokens, scoped to account `6436b844d6618e551264f85f8df9b03d` only. The Worker `hiroigo` does not exist yet, so the first `wrangler deploy` creates it. The Workers roles doc says creating a Worker requires **Admin** at the Workers product scope; **Editor** can deploy a Worker that already exists and cannot create one. The legacy template "Edit Cloudflare Workers" grants Workers Scripts Write, which that page maps to Editor and says still works until a deprecation notice, plus KV, R2, Tail, zone Workers Routes, Account Settings Read, User Details Read, and User Memberships Read. This Worker has no KV and no zone route. It does bind the private R2 bucket `hiroigo-audio` (binding `AUDIO`). Wrangler skips the account lookup when `account_id` is set. Create a custom token with Workers **Admin** (Workers product scope, this account only), Account Settings Read, and R2 permission for this account so deploy can attach the bucket. After `hiroigo` exists, a replacement token can drop to Editor on that Worker and keep the R2 permission.
 4. Variable `CLOUDFLARE_ACCOUNT_ID` (a variable, not a secret): `6436b844d6618e551264f85f8df9b03d`. Wrangler reads `CLOUDFLARE_ACCOUNT_ID`. The same id is already `account_id` in `wrangler.jsonc`. Cloudflare's GitHub Actions guide stores it as a secret; the value is an account id, not a credential.
-5. Worker secret `GEMINI_API_KEY` (Cloudflare dashboard → Workers → `hiroigo` → Settings → Variables and Secrets, or `wrangler secret put`). This is the paid Gemini API key. It is not a GitHub secret and it is not in `wrangler.jsonc`. It is also not listed under `secrets.required`: that check fails `wrangler deploy` when the secret is absent, which would fail the main-branch deploy before the key is saved. `wrangler dev` would only warn. See [ai.md](ai.md).
+5. Worker secret `GEMINI_API_KEY` (Cloudflare dashboard → Workers → `hiroigo` → Settings → Variables and Secrets, or `wrangler secret put`). This is the paid Gemini API key, shared by AI 解析 and Cloud TTS. It is not a GitHub secret and it is not in `wrangler.jsonc`. It is also not listed under `secrets.required`: that check fails `wrangler deploy` when the secret is absent, which would fail the main-branch deploy before the key is saved. `wrangler dev` would only warn. See [ai.md](ai.md) and [tts.md](tts.md).
+
+### Audio bucket
+
+Create the private bucket once, before the deploy that first ships the `AUDIO` binding. `wrangler dev` simulates the bucket locally; `wrangler deploy` does not create it.
+
+```bash
+pnpm exec wrangler r2 bucket create hiroigo-audio
+```
+
+The bucket stays private. The browser never receives an R2 URL. `GET /api/tts/audio/:id` checks the signed-in user against `audio_clip` and only then reads the object. Object keys start with `{user_id}/`.
+
+For a local Workers preview that should call Gemini, put the key in `.dev.vars` (gitignored):
+
+```bash
+printf '%s\n' 'GEMINI_API_KEY=replace-me' >> .dev.vars
+pnpm exec wrangler secret put GEMINI_API_KEY
+```
+
+`wrangler secret put` is the production step. `.dev.vars` is only for `wrangler dev`.
 
 ### After the first deploy
 

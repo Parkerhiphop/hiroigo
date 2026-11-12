@@ -33,6 +33,11 @@ export default defineConfig({
       ...process.env,
       E2E_SHELL_PREVIEW: "1",
       E2E_AI_FAKE: "1",
+      TTS_ALLOW_FAKE: "1",
+      GEMINI_API_KEY: "",
+      GOOGLE_TTS_ACCESS_TOKEN: "",
+      GOOGLE_TTS_API_KEY: "",
+      TTS_PROVIDER: "",
       NEXT_PUBLIC_SUPABASE_URL:
         localEnv("NEXT_PUBLIC_SUPABASE_URL") ?? "http://127.0.0.1:54321",
       NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:

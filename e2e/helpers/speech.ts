@@ -41,6 +41,7 @@ export async function installSpeechMock(page: Page) {
         current = utterance;
         synth.speaking = true;
         synth.paused = false;
+        (window as unknown as { __utteranceStarted?: boolean }).__utteranceStarted = true;
       },
       cancel() {
         if (current?.onerror) current.onerror({ error: "canceled" });

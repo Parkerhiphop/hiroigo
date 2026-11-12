@@ -30,7 +30,8 @@
     "preview:workers": "wrangler dev --config dist/server/wrangler.json --port 8787 --ip 127.0.0.1",
     "test:workers": "playwright test -c playwright.workers.config.ts",
     "deploy:workers": "node scripts/deploy-workers.mjs",
-    "ai:fixtures": "node --experimental-strip-types scripts/review-analyze-fixtures.ts"
+    "ai:fixtures": "node --experimental-strip-types scripts/review-analyze-fixtures.ts",
+    "tts:samples": "node scripts/tts-samples.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

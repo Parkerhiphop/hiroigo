@@ -3,10 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 
+import { TtsEngineNotice } from "@/components/tts/engine-notice";
 import {
   JapaneseVoiceNotice,
   JapaneseVoiceSelect,
   RateControl,
+  RegenerateButton,
   SpeakButton,
 } from "@/components/tts/speak-button";
 import { cardSpokenText } from "@/lib/cards/spoken";
@@ -71,8 +73,12 @@ export function CardLibrary({
 
       <div className="flex flex-col gap-3">
         <RateControl value={rate} onChange={setRate} />
+        <p className="text-xs text-muted-foreground">
+          語速只改變播放速度，不會重新產生 AI 語音。
+        </p>
         <JapaneseVoiceSelect value={voiceURI} onChange={setVoiceURI} />
         <JapaneseVoiceNotice />
+        <TtsEngineNotice />
       </div>
 
       {error ? (
@@ -123,7 +129,10 @@ function CardRow({
             <p className="mt-1 text-sm text-muted-foreground">{card.reading}</p>
           ) : null}
         </div>
-        <SpeakButton text={spoken} rate={rate} voiceURI={voiceURI || undefined} />
+        <div className="flex shrink-0 flex-col items-end gap-2">
+          <SpeakButton text={spoken} rate={rate} voiceURI={voiceURI || undefined} />
+          <RegenerateButton text={spoken} rate={rate} />
+        </div>
       </div>
       {card.meaningZh ? <p className="mt-3 text-sm leading-6">{card.meaningZh}</p> : null}
       {card.tags.length > 0 ? (

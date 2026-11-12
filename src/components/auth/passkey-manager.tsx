@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
+import { formatAppDate } from "@/lib/time";
 
 type PasskeyRow = {
   id: string;
@@ -95,7 +96,7 @@ export function PasskeyManager() {
               <div>
                 <p className="text-sm font-medium">{passkey.friendlyName}</p>
                 <p className="text-xs text-muted-foreground">
-                  {formatWhen(passkey.createdAt)}
+                  {formatAppDate(passkey.createdAt)}
                 </p>
               </div>
               <Button
@@ -128,13 +129,4 @@ export function PasskeyManager() {
       ) : null}
     </section>
   );
-}
-
-function formatWhen(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat("zh-Hant", {
-    dateStyle: "medium",
-    timeZone: "Asia/Taipei",
-  }).format(date);
 }

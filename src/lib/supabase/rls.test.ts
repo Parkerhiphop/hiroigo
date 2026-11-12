@@ -72,6 +72,34 @@ describe("row level security", () => {
     );
   });
 
+  test("stores audio clips per user and widens usage_event checks after S2", () => {
+    const sql = migrationSql().toLowerCase();
+    expect(sql).toContain("create table public.audio_clip");
+    expect(sql).toContain("unique (user_id, text_hash, voice, model)");
+    expect(sql).toContain("alter table public.audio_clip enable row level security");
+    expect(sql).toContain(
+      "grant select, insert, update, delete on table public.audio_clip to authenticated",
+    );
+    expect(sql).toContain("constraint audio_clip_r2_key_owner");
+    expect(sql).not.toContain(
+      "grant select, insert, update, delete on table public.audio_clip to anon",
+    );
+    expect(sql).toContain("create table if not exists public.usage_event");
+    expect(sql).toContain("kind in ('analyze', 'tts')");
+    expect(sql).toContain("provider in ('gemini', 'fake', 'chirp3')");
+    expect(sql).toContain("alter table public.usage_event enable row level security");
+    expect(sql).toContain(
+      "grant select, insert on table public.usage_event to authenticated",
+    );
+    const widen = readFileSync(
+      path.join(migrationsDir, "20261109130100_usage_event_if_absent.sql"),
+      "utf8",
+    ).toLowerCase();
+    expect(widen).not.toContain("create table");
+    expect(widen).toContain("drop constraint if exists usage_event_kind_valid");
+    expect(widen).toContain("drop constraint if exists usage_event_provider_valid");
+  });
+
   test("keeps profile rows on the auth user and creates the signup trigger", () => {
     const sql = migrationSql().toLowerCase();
     expect(sql).toContain("id = (select auth.uid())");

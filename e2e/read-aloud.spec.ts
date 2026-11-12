@@ -23,6 +23,10 @@ test("read-aloud keeps the draft and advances the highlighted sentence", async (
 
   const items = page.getByRole("listitem");
   await expect(items.nth(0)).toHaveAttribute("data-active", "true");
+  await page.waitForFunction(
+    () =>
+      (window as unknown as { __utteranceStarted?: boolean }).__utteranceStarted === true,
+  );
   await finishUtterance(page);
   await expect(items.nth(1)).toHaveAttribute("data-active", "true");
   await expect(items.nth(0)).toHaveAttribute("data-active", "false");
