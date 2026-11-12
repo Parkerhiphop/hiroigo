@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
@@ -58,6 +59,12 @@ async function SettingsContent() {
       )}
 
       <PasskeyManager />
+      <Link
+        href="/shukatsu/import"
+        className="inline-flex h-11 items-center text-sm font-medium underline underline-offset-4"
+      >
+        匯入就活題庫
+      </Link>
       <SignOutButton />
     </div>
   );

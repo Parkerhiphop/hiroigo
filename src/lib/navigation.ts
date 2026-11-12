@@ -24,7 +24,7 @@ export const APP_NAV: readonly AppNavItem[] = [
   { href: "/assistant", label: "助手", icon: Sparkles },
   { href: "/conversation", label: "對話", icon: MessagesSquare },
   { href: "/review", label: "複習", icon: BookOpen },
-  { href: "/interview", label: "就活", icon: Briefcase },
+  { href: "/shukatsu", label: "就活", icon: Briefcase },
 ];
 
 export function isNavItemActive(pathname: string, href: string): boolean {

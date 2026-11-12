@@ -233,6 +233,111 @@ export type Database = {
         };
         Relationships: [];
       };
+      interview_question: {
+        Row: {
+          id: string;
+          user_id: string;
+          category: string;
+          text_ja: string;
+          text_zh: string;
+          keywords: string;
+          sort_order: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          category: string;
+          text_ja: string;
+          text_zh?: string;
+          keywords?: string;
+          sort_order?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          category?: string;
+          text_ja?: string;
+          text_zh?: string;
+          keywords?: string;
+          sort_order?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      interview_answer_version: {
+        Row: {
+          id: string;
+          question_id: string;
+          user_id: string;
+          lang: string;
+          script: string;
+          keywords: string;
+          note: string;
+          is_current: boolean;
+          created_by: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          question_id: string;
+          user_id: string;
+          lang: string;
+          script: string;
+          keywords?: string;
+          note?: string;
+          is_current?: boolean;
+          created_by: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          question_id?: string;
+          user_id?: string;
+          lang?: string;
+          script?: string;
+          keywords?: string;
+          note?: string;
+          is_current?: boolean;
+          created_by?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      reading_session: {
+        Row: {
+          id: string;
+          user_id: string;
+          title: string;
+          text: string;
+          char_count: number;
+          created_at: string;
+          last_played_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          title: string;
+          text: string;
+          char_count: number;
+          created_at?: string;
+          last_played_at?: string;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          title?: string;
+          text?: string;
+          char_count?: number;
+          created_at?: string;
+          last_played_at?: string;
+        };
+        Relationships: [];
+      };
       profiles: {
         Row: {
           id: string;

@@ -36,3 +36,17 @@ GEMINI_API_KEY=... pnpm ai:fixtures
 ```
 
 The script writes `tests/ai/outputs/` (gitignored). It exits 0 without a key. It exits 1 when a live response fails Zod, and still saves the raw body for review.
+
+## 就活 rewrite and transcription
+
+`/shukatsu` stores the interview bank in Postgres. AI 話稿修正 uses the same model, the same `generateContent` JSON schema plus Zod check, and the same envelope (`result` + `suggestedCards`). `suggestedCards` is always empty for this feature. A `source` row with `kind = 'interview'` is written only after Zod accepts the JSON. Nothing is saved onto the question until Parker edits the script and presses 填入.
+
+Each rewrite logs `usage_event.kind = 'interview_rewrite'`. A validation retry logs a second row, same as analyze.
+
+Voice input records in the browser with `MediaRecorder`, then `POST /api/interview/transcribe` sends the bytes to the same model. The model page lists audio as an input and text as the output: [gemini-3.5-flash-lite](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite). The generateContent audio guide accepts `audio/webm`, `audio/ogg`, `audio/wav`, `audio/mp3`, `audio/mpeg`, `audio/m4a`, `audio/aac`, `audio/flac`, `audio/opus`, and `audio/aiff`: [audio understanding](https://ai.google.dev/gemini-api/docs/generate-content/audio). Chrome's recorder emits `audio/webm`; Safari's `audio/mp4` is sent as the documented `audio/m4a`. Inline audio stays under the 20MB request limit; the route refuses anything over 8MB. Transcription is plain text, not the JSON envelope, and it logs `usage_event.kind = 'transcribe'`. It does not write a `source` row and it does not save a script.
+
+Standard paid rates on the [pricing page](https://ai.google.dev/gemini-api/docs/pricing#gemini-3.5-flash-lite) are the same for text and audio input: **$0.30 / 1M input tokens**, **$2.50 / 1M output tokens**. The response's token counts are what `est_cost` uses. The audio guide counts input audio as 32 tokens per second.
+
+`E2E_AI_FAKE=1` outside production returns a fixed rewrite and a fixed transcript. Playwright sets that. No Gemini key is required in CI.
+
+The key Parker already stores as the Worker secret `GEMINI_API_KEY` covers rewrite and transcription. No new secret.

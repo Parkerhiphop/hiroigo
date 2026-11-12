@@ -10,6 +10,15 @@ export type AiCompletionRequest = {
   user: string;
   jsonSchema: Record<string, unknown>;
   model: string;
+  task?: "analyze" | "interview_rewrite";
+};
+
+export type AiAudioRequest = {
+  system: string;
+  user: string;
+  mimeType: string;
+  audioBase64: string;
+  model: string;
 };
 
 export type AiCompletion =
@@ -20,4 +29,5 @@ export interface AiProvider {
   readonly id: string;
   readonly model: string;
   complete(request: AiCompletionRequest): Promise<AiCompletion>;
+  transcribe(request: AiAudioRequest): Promise<AiCompletion>;
 }

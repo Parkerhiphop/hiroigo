@@ -1,5 +1,6 @@
 import { estimateGeminiCostUsd, GEMINI_MODEL, GEMINI_PROVIDER } from "./model.ts";
 import type {
+  AiAudioRequest,
   AiCompletion,
   AiCompletionRequest,
   AiProvider,
@@ -37,6 +38,39 @@ export class GeminiAiProvider implements AiProvider {
 
   async complete(request: AiCompletionRequest): Promise<AiCompletion> {
     const model = request.model || this.model;
+    return this.post(
+      model,
+      geminiGenerateBody({
+        system: request.system,
+        parts: [{ text: request.user }],
+        jsonSchema: request.jsonSchema,
+        maxOutputTokens: 8192,
+      }),
+      20_000,
+    );
+  }
+
+  async transcribe(request: AiAudioRequest): Promise<AiCompletion> {
+    const model = request.model || this.model;
+    return this.post(
+      model,
+      geminiGenerateBody({
+        system: request.system,
+        parts: [
+          { text: request.user },
+          { inlineData: { mimeType: request.mimeType, data: request.audioBase64 } },
+        ],
+        maxOutputTokens: 4096,
+      }),
+      30_000,
+    );
+  }
+
+  private async post(
+    model: string,
+    payload: ReturnType<typeof geminiGenerateBody>,
+    timeoutMs: number,
+  ): Promise<AiCompletion> {
     const url = `${ENDPOINT}/${encodeURIComponent(model)}:generateContent`;
     try {
       const response = await this.fetchImpl(url, {
@@ -45,18 +79,8 @@ export class GeminiAiProvider implements AiProvider {
           "content-type": "application/json",
           "x-goog-api-key": this.apiKey,
         },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: request.system }] },
-          contents: [{ role: "user", parts: [{ text: request.user }] }],
-          generationConfig: {
-            temperature: 0.2,
-            maxOutputTokens: 8192,
-            responseMimeType: "application/json",
-            responseJsonSchema: request.jsonSchema,
-            thinkingConfig: { thinkingLevel: "MINIMAL" },
-          },
-        }),
-        signal: AbortSignal.timeout(20_000),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       const body = await response.text();
       return parseGeminiHttp({
@@ -74,6 +98,32 @@ export class GeminiAiProvider implements AiProvider {
       };
     }
   }
+}
+
+type GeminiRequestPart =
+  { text: string } | { inlineData: { mimeType: string; data: string } };
+
+export function geminiGenerateBody(input: {
+  system: string;
+  parts: GeminiRequestPart[];
+  jsonSchema?: Record<string, unknown>;
+  maxOutputTokens: number;
+}) {
+  return {
+    systemInstruction: { parts: [{ text: input.system }] },
+    contents: [{ role: "user", parts: input.parts }],
+    generationConfig: {
+      temperature: 0.2,
+      maxOutputTokens: input.maxOutputTokens,
+      ...(input.jsonSchema
+        ? {
+            responseMimeType: "application/json",
+            responseJsonSchema: input.jsonSchema,
+          }
+        : {}),
+      thinkingConfig: { thinkingLevel: "MINIMAL" },
+    },
+  };
 }
 
 export function parseGeminiHttp(input: {

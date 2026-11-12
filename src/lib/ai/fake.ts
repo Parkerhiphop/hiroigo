@@ -1,11 +1,27 @@
+import { FAKE_TRANSCRIPT, fakeInterviewRewrite } from "@/lib/interview/fake-rewrite";
+
 import type { AnalyzeResponse } from "./schema";
-import type { AiCompletion, AiCompletionRequest, AiProvider } from "./provider";
+import type {
+  AiAudioRequest,
+  AiCompletion,
+  AiCompletionRequest,
+  AiProvider,
+} from "./provider";
 
 export class FakeAiProvider implements AiProvider {
   readonly id = "fake";
   readonly model = "fake";
 
   async complete(request: AiCompletionRequest): Promise<AiCompletion> {
+    if (request.task === "interview_rewrite") {
+      const draft = draftFromRewritePrompt(request.user);
+      const seconds = secondsFromRewritePrompt(request.user);
+      return {
+        ok: true,
+        text: JSON.stringify(fakeInterviewRewrite(draft, seconds)),
+        usage: { provider: "fake", model: "fake", inputTokens: 0, outputTokens: 0 },
+      };
+    }
     const input = request.user.replace(/^Analyze this input:\n\n/, "");
     return {
       ok: true,
@@ -13,6 +29,26 @@ export class FakeAiProvider implements AiProvider {
       usage: { provider: "fake", model: "fake", inputTokens: 0, outputTokens: 0 },
     };
   }
+
+  async transcribe(request: AiAudioRequest): Promise<AiCompletion> {
+    void request.mimeType;
+    return {
+      ok: true,
+      text: FAKE_TRANSCRIPT,
+      usage: { provider: "fake", model: "fake", inputTokens: 0, outputTokens: 0 },
+    };
+  }
+}
+
+function draftFromRewritePrompt(user: string): string {
+  const marker = "Draft to rewrite:\n";
+  const index = user.lastIndexOf(marker);
+  return index >= 0 ? user.slice(index + marker.length) : user;
+}
+
+function secondsFromRewritePrompt(user: string): number {
+  const match = /^Target seconds:\s*(\d+)/.exec(user);
+  return match ? Number(match[1]) : 60;
 }
 
 export function fakeAnalyzeOutput(input: string): AnalyzeResponse {

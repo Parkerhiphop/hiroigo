@@ -12,7 +12,7 @@ describe("APP_NAV", () => {
       ["/assistant", "助手"],
       ["/conversation", "對話"],
       ["/review", "複習"],
-      ["/interview", "就活"],
+      ["/shukatsu", "就活"],
     ]);
   });
 });
