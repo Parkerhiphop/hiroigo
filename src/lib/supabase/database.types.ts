@@ -314,6 +314,7 @@ export type Database = {
           user_id: string;
           title: string;
           text: string;
+          text_hash: string;
           char_count: number;
           created_at: string;
           last_played_at: string;
@@ -323,6 +324,7 @@ export type Database = {
           user_id: string;
           title: string;
           text: string;
+          text_hash: string;
           char_count: number;
           created_at?: string;
           last_played_at?: string;
@@ -332,6 +334,7 @@ export type Database = {
           user_id?: string;
           title?: string;
           text?: string;
+          text_hash?: string;
           char_count?: number;
           created_at?: string;
           last_played_at?: string;

@@ -3,7 +3,12 @@ import { describe, expect, test } from "vitest";
 import { estimateGeminiTtsCost } from "@/lib/tts/cost";
 import { engineMessage } from "@/lib/tts/engine-message";
 import { fallbackReason } from "@/lib/tts/fallback";
-import { capAllows, dailyTtsCharCap, DAILY_TTS_CHAR_CAP } from "@/lib/tts/limits";
+import {
+  capAllows,
+  dailyTtsCharCap,
+  dailyTtsCharCapForRequest,
+  DAILY_TTS_CHAR_CAP,
+} from "@/lib/tts/limits";
 import { buildTtsPlan } from "@/lib/tts/plan";
 
 describe("tts cost and fallback", () => {
@@ -20,6 +25,18 @@ describe("tts cost and fallback", () => {
     expect(dailyTtsCharCap({ TTS_DAILY_CHAR_CAP: "500" })).toBe(500);
     expect(dailyTtsCharCap({ TTS_DAILY_CHAR_CAP: "0" })).toBe(0);
     expect(dailyTtsCharCap({ TTS_DAILY_CHAR_CAP: "nope" })).toBe(DAILY_TTS_CHAR_CAP);
+    expect(
+      dailyTtsCharCapForRequest(
+        { TTS_ALLOW_FAKE: "1", NODE_ENV: "development", TTS_DAILY_CHAR_CAP: "100" },
+        "10",
+      ),
+    ).toBe(10);
+    expect(
+      dailyTtsCharCapForRequest({ TTS_ALLOW_FAKE: "1", NODE_ENV: "production" }, "10"),
+    ).toBe(DAILY_TTS_CHAR_CAP);
+    expect(
+      dailyTtsCharCapForRequest({ TTS_ALLOW_FAKE: "1", NODE_ENV: "development" }, "nope"),
+    ).toBe(DAILY_TTS_CHAR_CAP);
     expect(capAllows(100, 50, 150)).toBe(true);
     expect(capAllows(100, 51, 150)).toBe(false);
   });

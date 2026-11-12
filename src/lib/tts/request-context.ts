@@ -2,7 +2,7 @@ import "server-only";
 
 import { openAudioBucket } from "@/lib/tts/audio-bucket";
 import { createSupabaseClipStore } from "@/lib/tts/clip-store";
-import { dailyTtsCharCap } from "@/lib/tts/limits";
+import { dailyTtsCharCapForRequest } from "@/lib/tts/limits";
 import { defaultClipLookup, selectCloudTts } from "@/lib/tts/providers/select";
 import type { CloudTtsProvider } from "@/lib/tts/providers/types";
 import type { ClipStore } from "@/lib/tts/resolve-clip";
@@ -37,7 +37,7 @@ export async function loadTtsContext(
         : defaultClipLookup(),
       bucket,
       store: createSupabaseClipStore(supabase),
-      cap: dailyTtsCharCap(),
+      cap: dailyTtsCharCapForRequest(process.env, request.headers.get("x-tts-char-cap")),
     },
   };
 }

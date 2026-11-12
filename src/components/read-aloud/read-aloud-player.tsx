@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { BulkGenerate } from "@/components/read-aloud/bulk-generate";
 import { ReadingHistory } from "@/components/read-aloud/reading-history";
+import { ReadingLengthGuide } from "@/components/read-aloud/reading-length-guide";
 import { TtsEngineNotice } from "@/components/tts/engine-notice";
 import {
   JapaneseVoiceNotice,
@@ -12,6 +13,7 @@ import {
 } from "@/components/tts/speak-button";
 import { useJapaneseVoices, useTts } from "@/components/tts/tts-provider";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useReadAloudText, writeReadAloudText } from "@/lib/read-aloud/draft";
@@ -21,6 +23,12 @@ import {
   type ReadingSessionView,
 } from "@/lib/read-aloud/actions";
 import { splitSentences } from "@/lib/read-aloud/split-sentences";
+import {
+  normalizeReadingText,
+  READING_SOFT_CHAR_LIMIT,
+  READING_TITLE_MAX,
+  sortReadingSessions,
+} from "@/lib/read-aloud/session";
 
 type Phase = "idle" | "speaking" | "gap" | "paused" | "paused-gap";
 
@@ -36,8 +44,11 @@ export function ReadAloudPlayer() {
   const [gapSec, setGapSec] = useState(1);
   const [voiceURI, setVoiceURI] = useState("");
   const [sessions, setSessions] = useState<ReadingSessionView[]>([]);
+  const [title, setTitle] = useState("");
   const pendingPlay = useRef(false);
   const textRef = useRef(text);
+  const titleRef = useRef("");
+  const loadedRef = useRef<{ id: string; text: string } | null>(null);
   const playAtRef = useRef<(index: number) => void>(() => {});
 
   const sentencesRef = useRef(sentences);
@@ -67,13 +78,14 @@ export function ReadAloudPlayer() {
   useEffect(() => {
     sentencesRef.current = sentences;
     textRef.current = text;
+    titleRef.current = title;
     indexRef.current = index;
     loopRef.current = loop;
     rateRef.current = rate;
     gapRef.current = gapSec;
     voiceRef.current = voiceURI;
     phaseRef.current = phase;
-  }, [sentences, index, loop, rate, gapSec, voiceURI, phase, text]);
+  }, [sentences, index, loop, rate, gapSec, voiceURI, phase, text, title]);
 
   useEffect(() => {
     if (!pendingPlay.current) return;
@@ -110,20 +122,38 @@ export function ReadAloudPlayer() {
   }
 
   async function remember(value: string) {
-    const result = await startReadingSession(value);
+    const result = await startReadingSession(value, titleRef.current);
     if (!result.ok) return;
+    loadedRef.current = { id: result.session.id, text: result.session.text };
     setSessions((current) => mergeSessions(current, [result.session]));
   }
 
-  function reopen(value: string) {
+  function reopen(session: ReadingSessionView) {
     stop();
     phaseRef.current = "idle";
-    if (textRef.current === value) {
+    titleRef.current = session.title;
+    setTitle(session.title);
+    loadedRef.current = { id: session.id, text: session.text };
+    if (textRef.current === session.text) {
       playAt(0);
       return;
     }
     pendingPlay.current = true;
-    writeReadAloudText(value);
+    writeReadAloudText(session.text);
+  }
+
+  function onUpdated(previous: ReadingSessionView, session: ReadingSessionView) {
+    if (loadedRef.current?.id !== session.id) return;
+    if (normalizeReadingText(textRef.current) !== normalizeReadingText(previous.text))
+      return;
+    loadedRef.current = { id: session.id, text: session.text };
+    titleRef.current = session.title;
+    setTitle(session.title);
+    if (textRef.current === session.text) return;
+    stop();
+    phaseRef.current = "idle";
+    setIndex(0);
+    writeReadAloudText(session.text);
   }
 
   function schedule(run: number, next: () => void) {
@@ -216,7 +246,18 @@ export function ReadAloudPlayer() {
   function onText(value: string) {
     stop();
     setIndex(0);
+    if (
+      loadedRef.current &&
+      normalizeReadingText(value) !== normalizeReadingText(loadedRef.current.text)
+    ) {
+      loadedRef.current = null;
+    }
     writeReadAloudText(value);
+  }
+
+  function onTitle(value: string) {
+    titleRef.current = value;
+    setTitle(value);
   }
 
   const playing = phase === "speaking" || phase === "gap";
@@ -237,6 +278,19 @@ export function ReadAloudPlayer() {
       <BulkGenerate sentences={sentences} />
 
       <div className="flex flex-col gap-2">
+        <Label htmlFor="read-aloud-title">標題（選填）</Label>
+        <Input
+          id="read-aloud-title"
+          type="text"
+          value={title}
+          maxLength={READING_TITLE_MAX}
+          placeholder="標題（選填）"
+          className="h-11"
+          onChange={(event) => onTitle(event.target.value)}
+        />
+      </div>
+
+      <div className="flex flex-col gap-2">
         <Label htmlFor="read-aloud-text">朗讀文字</Label>
         <Textarea
           id="read-aloud-text"
@@ -244,8 +298,9 @@ export function ReadAloudPlayer() {
           onChange={(event) => onText(event.target.value)}
           rows={8}
           className="min-h-56 text-base leading-7 md:text-base"
-          placeholder="貼上幾句到幾千字的日文。重新整理後，這段文字還會在。"
+          placeholder={`貼上要朗讀的話稿（一分半約 ${READING_SOFT_CHAR_LIMIT} 字以內）`}
         />
+        <ReadingLengthGuide value={text} />
       </div>
 
       <div className="sticky bottom-20 z-10 flex flex-col gap-3 rounded-2xl border border-border bg-background/95 p-3 backdrop-blur md:static md:bottom-auto">
@@ -379,7 +434,12 @@ export function ReadAloudPlayer() {
         })}
       </ol>
 
-      <ReadingHistory sessions={sessions} onChange={setSessions} onReopen={reopen} />
+      <ReadingHistory
+        sessions={sessions}
+        onChange={setSessions}
+        onReopen={reopen}
+        onUpdated={onUpdated}
+      />
     </div>
   );
 }
@@ -393,5 +453,5 @@ function mergeSessions(
     const previous = map.get(item.id);
     if (!previous || previous.lastPlayedAt < item.lastPlayedAt) map.set(item.id, item);
   }
-  return [...map.values()].sort((a, b) => (a.lastPlayedAt < b.lastPlayedAt ? 1 : -1));
+  return sortReadingSessions([...map.values()]);
 }
