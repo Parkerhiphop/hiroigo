@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vitest";
 
-import { costForUsage, parseGeminiHttp, redactSecret } from "@/lib/ai/gemini";
+import {
+  costForUsage,
+  geminiGenerateBody,
+  parseGeminiHttp,
+  redactSecret,
+} from "@/lib/ai/gemini";
 
 const model = "gemini-3.5-flash-lite";
 
@@ -57,6 +62,22 @@ describe("parseGeminiHttp", () => {
       expect(parsed.message).toContain("429");
       expect(parsed.usage?.inputTokens).toBe(2);
     }
+  });
+
+  test("sends inline audio without forcing a JSON schema", () => {
+    const body = geminiGenerateBody({
+      system: "Transcribe.",
+      parts: [
+        { text: "Transcribe this recording." },
+        { inlineData: { mimeType: "audio/webm", data: "AAAA" } },
+      ],
+      maxOutputTokens: 4096,
+    });
+    expect(body.contents[0]?.parts[1]).toEqual({
+      inlineData: { mimeType: "audio/webm", data: "AAAA" },
+    });
+    expect(body.generationConfig).not.toHaveProperty("responseMimeType");
+    expect(body.generationConfig).not.toHaveProperty("responseJsonSchema");
   });
 
   test("redacts the API key from logged text", () => {

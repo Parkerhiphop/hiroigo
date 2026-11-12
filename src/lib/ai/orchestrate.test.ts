@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import { fakeAnalyzeOutput } from "@/lib/ai/fake";
 import { orchestrateAnalyze } from "@/lib/ai/orchestrate";
 import type {
+  AiAudioRequest,
   AiCompletion,
   AiCompletionRequest,
   AiProvider,
@@ -21,6 +22,11 @@ class ScriptedProvider implements AiProvider {
     const next = this.results[this.requests.length - 1];
     if (!next) throw new Error("no scripted result");
     return next;
+  }
+
+  async transcribe(request: AiAudioRequest): Promise<AiCompletion> {
+    void request.mimeType;
+    return { ok: false, message: "not used", usage: null };
   }
 }
 

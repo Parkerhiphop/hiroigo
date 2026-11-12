@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { BulkGenerate } from "@/components/read-aloud/bulk-generate";
+import { ReadingHistory } from "@/components/read-aloud/reading-history";
 import { TtsEngineNotice } from "@/components/tts/engine-notice";
 import {
   JapaneseVoiceNotice,
@@ -14,6 +15,11 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useReadAloudText, writeReadAloudText } from "@/lib/read-aloud/draft";
+import {
+  listReadingSessions,
+  startReadingSession,
+  type ReadingSessionView,
+} from "@/lib/read-aloud/actions";
 import { splitSentences } from "@/lib/read-aloud/split-sentences";
 
 type Phase = "idle" | "speaking" | "gap" | "paused" | "paused-gap";
@@ -29,6 +35,10 @@ export function ReadAloudPlayer() {
   const [rate, setRate] = useState(1);
   const [gapSec, setGapSec] = useState(1);
   const [voiceURI, setVoiceURI] = useState("");
+  const [sessions, setSessions] = useState<ReadingSessionView[]>([]);
+  const pendingPlay = useRef(false);
+  const textRef = useRef(text);
+  const playAtRef = useRef<(index: number) => void>(() => {});
 
   const sentencesRef = useRef(sentences);
   const indexRef = useRef(index);
@@ -43,14 +53,33 @@ export function ReadAloudPlayer() {
   const itemRefs = useRef<Array<HTMLLIElement | null>>([]);
 
   useEffect(() => {
+    let cancelled = false;
+    void listReadingSessions()
+      .then((rows) => {
+        if (!cancelled) setSessions((current) => mergeSessions(current, rows));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
     sentencesRef.current = sentences;
+    textRef.current = text;
     indexRef.current = index;
     loopRef.current = loop;
     rateRef.current = rate;
     gapRef.current = gapSec;
     voiceRef.current = voiceURI;
     phaseRef.current = phase;
-  }, [sentences, index, loop, rate, gapSec, voiceURI, phase]);
+  }, [sentences, index, loop, rate, gapSec, voiceURI, phase, text]);
+
+  useEffect(() => {
+    if (!pendingPlay.current) return;
+    pendingPlay.current = false;
+    playAtRef.current(0);
+  }, [text, sentences]);
 
   const current = sentences.length === 0 ? 0 : Math.min(index, sentences.length - 1);
   const activeVoice = voices.some((voice) => voice.voiceURI === voiceURI)
@@ -80,6 +109,23 @@ export function ReadAloudPlayer() {
     setPhase("idle");
   }
 
+  async function remember(value: string) {
+    const result = await startReadingSession(value);
+    if (!result.ok) return;
+    setSessions((current) => mergeSessions(current, [result.session]));
+  }
+
+  function reopen(value: string) {
+    stop();
+    phaseRef.current = "idle";
+    if (textRef.current === value) {
+      playAt(0);
+      return;
+    }
+    pendingPlay.current = true;
+    writeReadAloudText(value);
+  }
+
   function schedule(run: number, next: () => void) {
     const wait = Math.max(0, Math.round(gapRef.current * 1000));
     pendingRef.current = next;
@@ -95,6 +141,7 @@ export function ReadAloudPlayer() {
   function playAt(nextIndex: number) {
     const list = sentencesRef.current;
     if (list.length === 0) return;
+    if (phaseRef.current === "idle") void remember(textRef.current);
     const clamped = Math.max(0, Math.min(nextIndex, list.length - 1));
     const sentence = list[clamped];
     if (!sentence) return;
@@ -126,6 +173,8 @@ export function ReadAloudPlayer() {
       },
     });
   }
+
+  playAtRef.current = playAt;
 
   function pause() {
     if (phaseRef.current === "gap") {
@@ -329,6 +378,20 @@ export function ReadAloudPlayer() {
           );
         })}
       </ol>
+
+      <ReadingHistory sessions={sessions} onChange={setSessions} onReopen={reopen} />
     </div>
   );
+}
+
+function mergeSessions(
+  current: ReadingSessionView[],
+  incoming: ReadingSessionView[],
+): ReadingSessionView[] {
+  const map = new Map(incoming.map((item) => [item.id, item]));
+  for (const item of current) {
+    const previous = map.get(item.id);
+    if (!previous || previous.lastPlayedAt < item.lastPlayedAt) map.set(item.id, item);
+  }
+  return [...map.values()].sort((a, b) => (a.lastPlayedAt < b.lastPlayedAt ? 1 : -1));
 }
