@@ -109,7 +109,6 @@ export function createSupabaseClipStore(supabase: AppClient): ClipStore {
       if (!usage.error && usage.data) {
         return usage.data.reduce((sum, row) => sum + (row.input_tokens ?? 0), 0);
       }
-      // TODO: S2 may own usage_event. If its columns differ, count stored clips instead.
       console.error("usage_event read failed", usage.error?.code ?? "unknown");
       const clips = await supabase
         .from("audio_clip")
@@ -130,7 +129,6 @@ export function createSupabaseClipStore(supabase: AppClient): ClipStore {
         est_cost: event.estCost,
       });
       if (error) {
-        // TODO: S2 may own usage_event. Generation still succeeds when this insert does not.
         console.error("usage_event insert failed", error.code);
       }
     },

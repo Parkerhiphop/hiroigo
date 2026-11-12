@@ -72,7 +72,7 @@ describe("row level security", () => {
     );
   });
 
-  test("stores audio clips per user and lets usage_event accept analyze and tts", () => {
+  test("stores audio clips per user and widens usage_event checks after S2", () => {
     const sql = migrationSql().toLowerCase();
     expect(sql).toContain("create table public.audio_clip");
     expect(sql).toContain("unique (user_id, text_hash, voice, model)");
@@ -91,6 +91,13 @@ describe("row level security", () => {
     expect(sql).toContain(
       "grant select, insert on table public.usage_event to authenticated",
     );
+    const widen = readFileSync(
+      path.join(migrationsDir, "20261109130100_usage_event_if_absent.sql"),
+      "utf8",
+    ).toLowerCase();
+    expect(widen).not.toContain("create table");
+    expect(widen).toContain("drop constraint if exists usage_event_kind_valid");
+    expect(widen).toContain("drop constraint if exists usage_event_provider_valid");
   });
 
   test("keeps profile rows on the auth user and creates the signup trigger", () => {
