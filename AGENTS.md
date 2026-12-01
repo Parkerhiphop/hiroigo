@@ -10,7 +10,13 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # 拾い語 agent guide
 
-拾い語 (code name `hiroigo`) is a personal Japanese-learning and interview-practice PWA. The owner reviews the diff. Write code, comments, and docs in English. UI copy is Traditional Chinese (zh-Hant).
+拾い語 (code name `hiroigo`) is a personal Japanese-learning and interview-practice PWA. The owner reviews and merges every pull request. Write code, comments, and technical docs in English. UI copy and product docs under `docs/product/` are Traditional Chinese (zh-Hant). In product copy and product docs, say 就活, never 求職.
+
+## Product docs and shared skills
+
+- Product spec (source of truth): `docs/product/spec.md`
+- Slice index and slice docs: `docs/product/slices/`
+- Shared skills: `.agents/skills/` is the canonical copy. `.claude/skills/<name>` is a symlink to `.agents/skills/<name>` so both skill loaders can use the same files.
 
 ## Stack
 
@@ -71,17 +77,27 @@ Read `docs/auth.md` before changing sign-in. Identity checks on the server use `
 
 ## Slice workflow
 
-One vertical slice per PR. The PR description states:
+One vertical slice per PR. Before implementation, write or update a slice doc at `docs/product/slices/<id>.md` with: goal, scope, out of scope, acceptance criteria, data and migration notes, test plan, and a wireframe link when the slice has new UI. See the `write-slice` skill.
+
+Any slice with new UI needs a low-fi clickable wireframe, using fake data, at mobile (390px) and desktop widths. The owner must approve the wireframe before implementation starts.
+
+The PR description states:
 
 1. Acceptance criteria a reviewer can check.
 2. An explicit out-of-scope list.
 
-Do not start the next slice's tables, screens, or API calls "while you're here." S0's out of scope is cards, dictionary, AI calls, FSRS, TTS, furigana, the interview module, offline review, and creating the cloud projects.
+Do not start the next slice's tables, screens, or API calls "while you're here."
 
-Planned slices, for context only:
+The owner reviews and merges every pull request. Do not merge.
 
-- S1 Card table + dedupe
-- S1.5 Cloud TTS clips in R2 (`audio_clip`). `usage_event` already exists from S2; this slice only widens its checks.
-- S2 AI analyze (`/analyze`), suggested cards, `source`, `usage_event`
-- S3 FSRS daily review, including offline review
-- S4+ registers, reading, TTS, shadowing, N1 sprint, 就活
+A push to `main` deploys automatically after CI passes: apply Supabase migrations with `supabase db push` (already-applied versions are skipped), then `wrangler deploy`.
+
+## Product rules
+
+- App time zone is Asia/Tokyo. `APP_TIME_ZONE` in `src/lib/time.ts` is the only time-zone declaration. `formatAppDateTime` shows Tokyo time with no "JST" label.
+- Use only AI APIs that do not train on user data. Do not use free tiers that use content to improve the product.
+- The monthly budget for AI plus TTS is US$100. Never invent prices or facts; when stating a price, cite a verification date and a source link.
+
+## Slices
+
+For status, PR links, and slice docs, see `docs/product/slices/README.md`. Implementation follows the `implement-slice` skill.
