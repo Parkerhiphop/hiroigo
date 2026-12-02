@@ -39,6 +39,8 @@ export async function installSpeechMock(page: Page) {
       removeEventListener: () => {},
       speak(utterance: FakeUtterance) {
         current = utterance;
+        const history = window as unknown as { __spokenTexts?: string[] };
+        (history.__spokenTexts ??= []).push(utterance.text);
         synth.speaking = true;
         synth.paused = false;
         (window as unknown as { __utteranceStarted?: boolean }).__utteranceStarted = true;

@@ -17,7 +17,11 @@ import { createClient } from "@/lib/supabase/server";
 import { getUserId } from "@/lib/supabase/session";
 
 const questionFields = z.object({
-  category: z.string().trim().min(1).max(80),
+  category: z
+    .string()
+    .trim()
+    .max(80)
+    .transform((value) => value || "未分類"),
   textJa: z.string().trim().min(1).max(2000),
   textZh: z.string().trim().max(2000),
   keywords: z.string().trim().max(4000),
@@ -41,7 +45,8 @@ export async function createQuestion(
   formData: FormData,
 ): Promise<FormState> {
   const parsed = questionFields.safeParse(readQuestion(formData));
-  if (!parsed.success) return { status: "error", message: "請寫上分類和日文題目。" };
+  if (!parsed.success)
+    return { status: "error", message: "請填寫日文題目，並確認欄位長度。" };
   const supabase = await createClient();
   const userId = await getUserId(supabase);
   if (!userId) return { status: "error", message: "請先登入。" };
@@ -73,7 +78,7 @@ export async function updateQuestion(
   const id = String(formData.get("id") ?? "");
   const parsed = questionFields.safeParse(readQuestion(formData));
   if (!id || !parsed.success)
-    return { status: "error", message: "請寫上分類和日文題目。" };
+    return { status: "error", message: "請填寫日文題目，並確認欄位長度。" };
   const supabase = await createClient();
   const userId = await getUserId(supabase);
   if (!userId) return { status: "error", message: "請先登入。" };
@@ -465,7 +470,7 @@ async function storeInterviewSource(
 
 function readQuestion(formData: FormData) {
   return {
-    category: formData.get("category"),
+    category: formData.get("category") ?? "",
     textJa: formData.get("textJa"),
     textZh: formData.get("textZh") ?? "",
     keywords: formData.get("keywords") ?? "",

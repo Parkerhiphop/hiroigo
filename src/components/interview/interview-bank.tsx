@@ -156,8 +156,14 @@ function NewQuestionForm({ onDone }: { onDone: () => void }) {
   const [state, action, pending] = useActionState(createQuestion, null);
   return (
     <form action={action} className="flex flex-col gap-3 rounded-2xl border p-3">
-      <Label htmlFor="new-category">分類</Label>
-      <Input id="new-category" name="category" required maxLength={80} className="h-11" />
+      <Label htmlFor="new-category">分類（選填）</Label>
+      <Input
+        id="new-category"
+        name="category"
+        maxLength={80}
+        className="h-11"
+        placeholder="留白時歸入未分類"
+      />
       <Label htmlFor="new-ja">日文題目</Label>
       <Textarea id="new-ja" name="textJa" required rows={2} maxLength={2000} />
       <Label htmlFor="new-zh">中文</Label>

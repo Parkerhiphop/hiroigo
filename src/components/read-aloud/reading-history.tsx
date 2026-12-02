@@ -108,8 +108,11 @@ function HistoryRow({
   }
 
   async function saveTitle() {
+    if (busy) return;
+    setBusy(true);
     setError(null);
     const result = await renameReadingSession(session.id, title);
+    setBusy(false);
     if (!result.ok) {
       setError(result.message);
       return;
@@ -171,7 +174,17 @@ function HistoryRow({
       {renaming ? (
         <div onClick={stopControl} onKeyDown={stopControl}>
           <Input
+            autoFocus
             aria-label="朗讀標題"
+            onFocus={(event) => event.target.select()}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === "Enter") {
+                event.preventDefault();
+                void saveTitle();
+              }
+              if (event.key === "Escape") cancelRename();
+            }}
             value={title}
             maxLength={READING_TITLE_MAX}
             disabled={busy}
@@ -179,9 +192,27 @@ function HistoryRow({
             onChange={(event) => setTitle(event.target.value)}
           />
         </div>
-      ) : null}
+      ) : (
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={busy}
+          aria-label={`編輯標題：${session.title}`}
+          className="h-auto min-h-11 w-full justify-start px-0 text-left text-base leading-7 break-words whitespace-normal"
+          onClick={() => {
+            setTitle(session.title);
+            setRenaming(true);
+            setEditing(false);
+            setConfirming(false);
+            setError(null);
+          }}
+        >
+          {session.title}
+        </Button>
+      )}
       <button
         type="button"
+        aria-label={expanded ? "收合話稿" : "展開話稿"}
         aria-expanded={expanded}
         disabled={busy}
         className="flex w-full min-w-0 flex-col items-start gap-1 rounded-lg border-0 bg-transparent p-0 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
@@ -190,7 +221,6 @@ function HistoryRow({
           toggle();
         }}
       >
-        {renaming ? null : <span className="text-base leading-7">{session.title}</span>}
         {expanded ? null : (
           <span
             data-reading-preview=""
@@ -316,51 +346,6 @@ function HistoryRow({
                 >
                   重播
                 </Button>
-                {renaming ? (
-                  <>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="h-11"
-                      disabled={busy}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        void saveTitle();
-                      }}
-                    >
-                      儲存標題
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="h-11"
-                      disabled={busy}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        cancelRename();
-                      }}
-                    >
-                      取消
-                    </Button>
-                  </>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-11"
-                    disabled={busy}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setTitle(session.title);
-                      setRenaming(true);
-                      setEditing(false);
-                      setConfirming(false);
-                      setError(null);
-                    }}
-                  >
-                    重新命名
-                  </Button>
-                )}
                 {expanded && !renaming ? (
                   <Button
                     type="button"

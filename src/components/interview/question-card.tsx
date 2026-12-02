@@ -267,12 +267,12 @@ function QuestionEditor({ question }: { question: InterviewQuestionView }) {
   return (
     <form action={action} className="flex flex-col gap-3">
       <input type="hidden" name="id" value={question.id} />
-      <Label htmlFor={`category-${question.id}`}>分類</Label>
+      <Label htmlFor={`category-${question.id}`}>分類（選填）</Label>
       <Input
         id={`category-${question.id}`}
         name="category"
-        required
         maxLength={80}
+        placeholder="留白時歸入未分類"
         className="h-11"
         defaultValue={question.category}
       />

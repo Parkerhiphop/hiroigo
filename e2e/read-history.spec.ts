@@ -37,20 +37,20 @@ test("saves a passage, replays stored audio, then renames and confirms delete", 
   await expect(page.getByLabel("標題（選填）")).toHaveValue("未命名朗讀");
   await expect.poll(() => synthesized).toEqual([true, false]);
 
-  await history.getByRole("button", { name: "重新命名" }).click();
+  await history.getByRole("button", { name: "編輯標題：未命名朗讀" }).click();
   await page.getByLabel("朗讀標題").fill("朝の挨拶");
-  await page.getByRole("button", { name: "儲存標題" }).click();
+  await page.getByLabel("朗讀標題").press("Enter");
   await expect(history.getByText("朝の挨拶")).toBeVisible();
 
-  await history.getByRole("button", { name: "重新命名" }).click();
+  await history.getByRole("button", { name: "編輯標題：朝の挨拶" }).click();
   await page.getByLabel("朗讀標題").fill("不會留下");
-  await page.getByRole("button", { name: "取消" }).click();
+  await page.getByLabel("朗讀標題").press("Escape");
   await expect(history.getByText("朝の挨拶")).toBeVisible();
   await expect(history.getByText("不會留下")).toHaveCount(0);
 
-  await history.getByRole("button", { name: "重新命名" }).click();
+  await history.getByRole("button", { name: "編輯標題：朝の挨拶" }).click();
   await page.getByLabel("朗讀標題").fill("   ");
-  await page.getByRole("button", { name: "儲存標題" }).click();
+  await page.getByLabel("朗讀標題").press("Enter");
   await expect(history.getByText("未命名朗讀")).toBeVisible();
   await expect(history.getByText("朝の挨拶")).toHaveCount(0);
 
@@ -167,9 +167,9 @@ test("expands cards independently and edits the passage in place", async ({ page
   await morning.getByRole("button", { name: "重播" }).click();
   await expect(morning.locator("[data-reading-body]")).toBeVisible();
   await stopPlayback(page);
-  await morning.getByRole("button", { name: "重新命名" }).click();
+  await morning.getByRole("button", { name: "編輯標題：朝" }).click();
   await expect(morning.locator("[data-reading-body]")).toBeVisible();
-  await morning.getByRole("button", { name: "取消" }).click();
+  await morning.getByLabel("朗讀標題").press("Escape");
 
   const toggle = morning.locator("button[aria-expanded]");
   await toggle.focus();
@@ -240,8 +240,8 @@ test("refuses an edit that copies another passage", async ({ page }) => {
   const history = page.getByRole("region", { name: "朗讀紀錄" });
   await expect(history.getByText("甲", { exact: true })).toBeVisible();
 
-  await page.getByLabel("標題（選填）").fill("乙");
   await page.getByLabel("朗讀文字").fill("乙の文章です。");
+  await page.getByLabel("標題（選填）").fill("乙");
   await page.getByRole("button", { name: "播放", exact: true }).click();
   const other = history.getByRole("listitem").filter({ hasText: "乙" });
   await expect(other).toBeVisible();
@@ -333,3 +333,25 @@ async function shot(page: Page, name: string) {
     });
   }
 }
+
+test("a new passage does not inherit the reopened record title", async ({ page }) => {
+  await page.setExtraHTTPHeaders({ "x-tts-provider": "fake" });
+  await signIn(page, `fresh-title-${Date.now()}@example.com`);
+  await page.goto("/read");
+  await page.getByLabel("朗讀文字").fill("最初の文章です。");
+  await page.getByLabel("標題（選填）").fill("前のタイトル");
+  await page.getByRole("button", { name: "播放", exact: true }).click();
+  const history = page.getByRole("region", { name: "朗讀紀錄" });
+  await expect(history.getByText("前のタイトル", { exact: true })).toBeVisible();
+  await history.getByRole("button", { name: "重播" }).click();
+  await page.getByLabel("朗讀文字").fill("新しい文章です。");
+  await expect(page.getByLabel("標題（選填）")).toHaveValue("");
+  await page.getByRole("button", { name: "播放", exact: true }).click();
+  await expect(history.locator('[data-reading-title="未命名朗讀"]')).toContainText(
+    "新しい文章です。",
+  );
+  await page.reload();
+  await expect(history.locator('[data-reading-title="前のタイトル"]')).toContainText(
+    "最初の文章です。",
+  );
+});

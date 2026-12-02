@@ -40,6 +40,12 @@ export function ReadAloudPlayer() {
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>("idle");
   const [loop, setLoop] = useState(false);
+  const [mode, setMode] = useState<"whole" | "segments">("segments");
+  const [selectedText, setSelectedText] = useState("");
+  const passageRef = useRef<HTMLDivElement>(null);
+  const modeRef = useRef(mode);
+  const practiceRef = useRef<string | null>(null);
+  const spokenRef = useRef("");
   const [rate, setRate] = useState(1);
   const [gapSec, setGapSec] = useState(1);
   const [voiceURI, setVoiceURI] = useState("");
@@ -61,7 +67,6 @@ export function ReadAloudPlayer() {
   const runRef = useRef(0);
   const gapTimer = useRef<number | null>(null);
   const pendingRef = useRef<(() => void) | null>(null);
-  const itemRefs = useRef<Array<HTMLLIElement | null>>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -85,7 +90,8 @@ export function ReadAloudPlayer() {
     gapRef.current = gapSec;
     voiceRef.current = voiceURI;
     phaseRef.current = phase;
-  }, [sentences, index, loop, rate, gapSec, voiceURI, phase, text, title]);
+    modeRef.current = mode;
+  }, [sentences, index, loop, rate, gapSec, voiceURI, phase, text, title, mode]);
 
   useEffect(() => {
     if (!pendingPlay.current) return;
@@ -99,8 +105,30 @@ export function ReadAloudPlayer() {
     : (voices[0]?.voiceURI ?? "");
 
   useEffect(() => {
-    itemRefs.current[current]?.scrollIntoView({ block: "center", inline: "nearest" });
-  }, [current]);
+    const update = () => {
+      const selection = window.getSelection();
+      const passage = passageRef.current;
+      setSelectedText(
+        passage &&
+          selection &&
+          passage.contains(selection.anchorNode) &&
+          passage.contains(selection.focusNode)
+          ? selection.toString().trim()
+          : "",
+      );
+    };
+    document.addEventListener("selectionchange", update);
+    return () => document.removeEventListener("selectionchange", update);
+  }, []);
+
+  useEffect(
+    () => () => {
+      runRef.current += 1;
+      if (gapTimer.current !== null) window.clearTimeout(gapTimer.current);
+      tts.cancel();
+    },
+    [tts],
+  );
 
   useEffect(() => {
     tts.setPlaybackRate?.(rate);
@@ -118,13 +146,17 @@ export function ReadAloudPlayer() {
     pendingRef.current = null;
     clearGap();
     tts.cancel();
+    phaseRef.current = "idle";
     setPhase("idle");
   }
 
   async function remember(value: string) {
-    const result = await startReadingSession(value, titleRef.current);
+    const requestedTitle = titleRef.current;
+    const result = await startReadingSession(value, requestedTitle);
     if (!result.ok) return;
-    loadedRef.current = { id: result.session.id, text: result.session.text };
+    if (normalizeReadingText(textRef.current) === normalizeReadingText(value)) {
+      loadedRef.current = { id: result.session.id, text: result.session.text };
+    }
     setSessions((current) => mergeSessions(current, [result.session]));
   }
 
@@ -157,7 +189,10 @@ export function ReadAloudPlayer() {
   }
 
   function schedule(run: number, next: () => void) {
-    const wait = Math.max(0, Math.round(gapRef.current * 1000));
+    const wait =
+      modeRef.current === "whole" && !practiceRef.current
+        ? 0
+        : Math.max(0, Math.round(gapRef.current * 1000));
     pendingRef.current = next;
     if (wait > 0) setPhase("gap");
     gapTimer.current = window.setTimeout(() => {
@@ -168,18 +203,22 @@ export function ReadAloudPlayer() {
     }, wait);
   }
 
-  function playAt(nextIndex: number) {
+  function playAt(nextIndex: number, practice: string | null = null) {
     const list = sentencesRef.current;
     if (list.length === 0) return;
     if (phaseRef.current === "idle") void remember(textRef.current);
     const clamped = Math.max(0, Math.min(nextIndex, list.length - 1));
-    const sentence = list[clamped];
+    practiceRef.current = practice;
+    const sentence =
+      practice ?? (modeRef.current === "whole" ? textRef.current : list[clamped]);
     if (!sentence) return;
     const run = ++runRef.current;
     pendingRef.current = null;
     clearGap();
     setIndex(clamped);
+    phaseRef.current = "speaking";
     setPhase("speaking");
+    spokenRef.current = sentence;
     const voice = voiceRef.current || activeVoice;
     tts.speak(sentence, {
       rate: rateRef.current,
@@ -188,17 +227,23 @@ export function ReadAloudPlayer() {
       onend: () => {
         if (runRef.current !== run) return;
         if (loopRef.current) {
-          schedule(run, () => playAt(clamped));
+          schedule(run, () => playAt(clamped, practice));
           return;
         }
-        if (clamped + 1 < sentencesRef.current.length) {
+        if (
+          !practice &&
+          modeRef.current === "segments" &&
+          clamped + 1 < sentencesRef.current.length
+        ) {
           schedule(run, () => playAt(clamped + 1));
           return;
         }
+        phaseRef.current = "idle";
         setPhase("idle");
       },
       onerror: () => {
         if (runRef.current !== run) return;
+        phaseRef.current = "idle";
         setPhase("idle");
       },
     });
@@ -232,17 +277,6 @@ export function ReadAloudPlayer() {
     }
   }
 
-  function move(delta: number) {
-    const list = sentencesRef.current;
-    if (list.length === 0) return;
-    const next = Math.max(0, Math.min(current + delta, list.length - 1));
-    if (phaseRef.current === "idle") {
-      setIndex(next);
-      return;
-    }
-    playAt(next);
-  }
-
   function onText(value: string) {
     stop();
     setIndex(0);
@@ -251,7 +285,11 @@ export function ReadAloudPlayer() {
       normalizeReadingText(value) !== normalizeReadingText(loadedRef.current.text)
     ) {
       loadedRef.current = null;
+      onTitle("");
     }
+    textRef.current = value;
+    setSelectedText("");
+    practiceRef.current = null;
     writeReadAloudText(value);
   }
 
@@ -268,14 +306,12 @@ export function ReadAloudPlayer() {
       <header>
         <h1 className="font-display text-4xl tracking-tight">朗讀</h1>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          貼上筆記或面試稿，一句一句跟著唸。有 AI
-          語音時會把每句存下來，之後直接重播；失敗或離線時改用瀏覽器語音。
+          貼上筆記或面試稿，選擇連續朗讀或分段跟唸。也可以在文章裡點一句，或反白單字練發音。
         </p>
       </header>
 
       <JapaneseVoiceNotice />
       <TtsEngineNotice />
-      <BulkGenerate sentences={sentences} />
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="read-aloud-title">標題（選填）</Label>
@@ -303,7 +339,25 @@ export function ReadAloudPlayer() {
         <ReadingLengthGuide value={text} />
       </div>
 
-      <div className="sticky bottom-20 z-10 flex flex-col gap-3 rounded-2xl border border-border bg-background/95 p-3 backdrop-blur md:static md:bottom-auto">
+      <section aria-label="朗讀設定" className="flex flex-col gap-3 border-y py-4">
+        <div role="group" aria-label="朗讀模式" className="flex gap-2">
+          {(["whole", "segments"] as const).map((value) => (
+            <Button
+              key={value}
+              variant={mode === value ? "default" : "outline"}
+              aria-pressed={mode === value}
+              onClick={() => {
+                stop();
+                practiceRef.current = null;
+                setIndex(0);
+                modeRef.current = value;
+                setMode(value);
+              }}
+            >
+              {value === "whole" ? "唸整段" : "分段唸"}
+            </Button>
+          ))}
+        </div>
         <div className="flex flex-wrap gap-2">
           {playing ? (
             <Button type="button" className="h-11" onClick={pause}>
@@ -318,7 +372,7 @@ export function ReadAloudPlayer() {
               type="button"
               className="h-11"
               disabled={sentences.length === 0}
-              onClick={() => playAt(current)}
+              onClick={() => playAt(mode === "whole" ? 0 : current)}
             >
               播放
             </Button>
@@ -334,30 +388,12 @@ export function ReadAloudPlayer() {
           </Button>
           <Button
             type="button"
-            variant="outline"
-            className="h-11"
-            onClick={() => move(-1)}
-            disabled={sentences.length === 0}
-          >
-            上一句
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-11"
-            onClick={() => move(1)}
-            disabled={sentences.length === 0}
-          >
-            下一句
-          </Button>
-          <Button
-            type="button"
             variant={loop ? "default" : "outline"}
             className="h-11"
             aria-pressed={loop}
             onClick={() => setLoop((value) => !value)}
           >
-            重複這句
+            {mode === "whole" && !practiceRef.current ? "重複整段" : "重複這句"}
           </Button>
         </div>
 
@@ -377,62 +413,109 @@ export function ReadAloudPlayer() {
           />
         </label>
 
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="flex items-center justify-between font-medium">
-            句間停頓
-            <span className="font-normal text-muted-foreground">
-              {gapSec.toFixed(1)} 秒
+        {mode === "segments" ? (
+          <label className="flex flex-col gap-1 text-sm">
+            <span className="flex items-center justify-between font-medium">
+              句間停頓
+              <span className="font-normal text-muted-foreground">
+                {gapSec.toFixed(1)} 秒
+              </span>
             </span>
-          </span>
-          <input
-            type="range"
-            min={0}
-            max={3}
-            step={0.5}
-            value={gapSec}
-            aria-label="句間停頓"
-            onChange={(event) => setGapSec(Number(event.target.value))}
-          />
-        </label>
+            <input
+              type="range"
+              min={0}
+              max={3}
+              step={0.5}
+              value={gapSec}
+              aria-label="句間停頓"
+              onChange={(event) => setGapSec(Number(event.target.value))}
+            />
+          </label>
+        ) : null}
 
         <p className="text-xs text-muted-foreground">
           語速只改變播放速度，不會重新產生 AI 語音。
         </p>
         <JapaneseVoiceSelect value={voiceURI} onChange={setVoiceURI} />
-        <RegenerateButton text={sentences[current] ?? ""} rate={rate} />
+        <RegenerateButton
+          text={
+            phase !== "idle"
+              ? spokenRef.current
+              : mode === "whole"
+                ? text
+                : (sentences[current] ?? "")
+          }
+          rate={rate}
+        />
         <p className="text-xs text-muted-foreground">
           {sentences.length === 0
             ? "還沒有句子"
-            : `第 ${current + 1} / ${sentences.length} 句`}
+            : mode === "whole"
+              ? "整段連續朗讀"
+              : `第 ${current + 1} / ${sentences.length} 句`}
         </p>
-      </div>
+      </section>
 
-      <ol aria-label="句子" className="flex flex-col gap-2">
-        {sentences.map((sentence, sentenceIndex) => {
-          const active = sentenceIndex === current && sentences.length > 0;
-          return (
-            <li
-              key={`${sentenceIndex}-${sentence}`}
-              ref={(node) => {
-                itemRefs.current[sentenceIndex] = node;
+      {sentences.length > 0 ? (
+        <section aria-label="朗讀文章" className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-medium">點句子，練發音</h2>
+            <Button
+              variant="outline"
+              disabled={!selectedText}
+              onPointerDown={(event) => event.preventDefault()}
+              onClick={() => {
+                if (selectedText) playAt(current, selectedText);
               }}
-              data-active={active ? "true" : "false"}
-              aria-current={active ? "true" : undefined}
-              className={`scroll-mb-40 rounded-xl border px-3 py-3 ${
-                active ? "border-primary bg-accent" : "border-transparent bg-card"
-              }`}
             >
-              <button
-                type="button"
-                className="w-full text-left text-lg leading-8"
-                onClick={() => playAt(sentenceIndex)}
+              朗讀選取文字
+            </Button>
+          </div>
+          <div
+            ref={passageRef}
+            data-reading-passage=""
+            lang="ja"
+            className="text-lg leading-loose break-words whitespace-pre-wrap select-text"
+          >
+            {sentences.map((sentence, sentenceIndex) => (
+              <span
+                key={`${sentenceIndex}-${sentence}`}
+                data-reading-sentence=""
+                data-active={
+                  mode === "segments" && !practiceRef.current && sentenceIndex === current
+                    ? "true"
+                    : "false"
+                }
+                role="button"
+                tabIndex={0}
+                className="cursor-pointer rounded-sm transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring data-[active=true]:bg-accent"
+                onClick={() => {
+                  if (window.getSelection()?.toString().trim()) return;
+                  playAt(sentenceIndex, sentence);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    playAt(sentenceIndex, sentence);
+                  }
+                }}
               >
                 {sentence}
-              </button>
-            </li>
-          );
-        })}
-      </ol>
+              </span>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      <details className="text-sm">
+        <summary className="cursor-pointer py-2 text-muted-foreground">
+          預先產生 AI 語音
+        </summary>
+        <BulkGenerate
+          key={mode + text}
+          sentences={mode === "whole" ? (text.trim() ? [text] : []) : sentences}
+        />
+      </details>
 
       <ReadingHistory
         sessions={sessions}
