@@ -2,6 +2,13 @@
 
 Personal Japanese-learning and interview-practice app (code name `hiroigo`). Slice S0 is the shell and sign-in. Slice S1 adds cards, dedupe, and browser read-aloud. Slice S2 adds `/analyze`: paste Japanese, get a Traditional Chinese breakdown and suggested cards, then save the ones you check. S2.5 adds the 就活 bank, AI answer rewrites, and reading history. FSRS comes later.
 
+## Documentation
+
+- Product spec (source of truth): [docs/product/spec.md](docs/product/spec.md)
+- Slice index: [docs/product/slices/README.md](docs/product/slices/README.md)
+- Agent instructions: [AGENTS.md](AGENTS.md)
+- Auth, AI, TTS, and Workers: [docs/auth.md](docs/auth.md), [docs/ai.md](docs/ai.md), [docs/tts.md](docs/tts.md), [docs/cloudflare.md](docs/cloudflare.md)
+
 ## Stack
 
 - Next.js App Router, TypeScript (strict), Tailwind CSS, shadcn/ui
