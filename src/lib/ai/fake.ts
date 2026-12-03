@@ -1,4 +1,5 @@
 import { FAKE_TRANSCRIPT, fakeInterviewRewrite } from "@/lib/interview/fake-rewrite";
+import { isLookupQuery } from "@/lib/lookup/rank";
 
 import type { AnalyzeResponse } from "./schema";
 import type {
@@ -7,6 +8,16 @@ import type {
   AiCompletionRequest,
   AiProvider,
 } from "./provider";
+
+const fakeCallState = globalThis as { __hiroigoFakeAnalyzeCalls?: number };
+
+export function fakeAnalyzeCallCount(): number {
+  return fakeCallState.__hiroigoFakeAnalyzeCalls ?? 0;
+}
+
+export function resetFakeAnalyzeCalls(): void {
+  fakeCallState.__hiroigoFakeAnalyzeCalls = 0;
+}
 
 export class FakeAiProvider implements AiProvider {
   readonly id = "fake";
@@ -22,7 +33,15 @@ export class FakeAiProvider implements AiProvider {
         usage: { provider: "fake", model: "fake", inputTokens: 0, outputTokens: 0 },
       };
     }
+    fakeCallState.__hiroigoFakeAnalyzeCalls = fakeAnalyzeCallCount() + 1;
     const input = request.user.replace(/^Analyze this input:\n\n/, "");
+    if (input.trim() === "失敗測試") {
+      return {
+        ok: false,
+        message: "解析沒有成功。",
+        usage: { provider: "fake", model: "fake", inputTokens: 0, outputTokens: 0 },
+      };
+    }
     return {
       ok: true,
       text: JSON.stringify(fakeAnalyzeOutput(input)),
@@ -52,7 +71,14 @@ function secondsFromRewritePrompt(user: string): number {
 }
 
 export function fakeAnalyzeOutput(input: string): AnalyzeResponse {
-  const summary = `解析完成：${input.trim().slice(0, 80)}`;
+  const trimmed = input.trim();
+  if (
+    isLookupQuery(trimmed) &&
+    /^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u.test(trimmed)
+  ) {
+    return fakeWordLookup(trimmed);
+  }
+  const summary = `解析完成：${trimmed.slice(0, 80)}`;
   return {
     result: {
       summaryZh: summary || "解析完成。",
@@ -63,6 +89,14 @@ export function fakeAnalyzeOutput(input: string): AnalyzeResponse {
           partOfSpeech: "名詞",
           meaningZh: "生物",
           baseForm: "生物",
+          inflection: "",
+        },
+        {
+          surface: "は",
+          reading: "は",
+          partOfSpeech: "助詞",
+          meaningZh: "提示主題",
+          baseForm: "は",
           inflection: "",
         },
       ],
@@ -117,6 +151,53 @@ export function fakeAnalyzeOutput(input: string): AnalyzeResponse {
         pattern: "",
         text: "昨日、映画を見ました。",
         meaningZh: "昨天看了電影。",
+        notes: "",
+        tags: [],
+        snippet: "",
+        translation: "",
+        contextNote: "",
+      },
+    ],
+  };
+}
+
+function fakeWordLookup(word: string): AnalyzeResponse {
+  const reading = /^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u.test(word)
+    ? word
+    : "よみ";
+  return {
+    result: {
+      summaryZh: `解析完成：${word}`,
+      words: [
+        {
+          surface: word,
+          reading,
+          partOfSpeech: "副詞",
+          meaningZh: "拖拖拉拉、不乾脆",
+          baseForm: word,
+          inflection: "",
+        },
+        {
+          surface: "は",
+          reading: "は",
+          partOfSpeech: "助詞",
+          meaningZh: "提示主題",
+          baseForm: "は",
+          inflection: "",
+        },
+      ],
+      grammarPoints: [],
+      corrections: [],
+      register: { label: "不適用", noteZh: "" },
+    },
+    suggestedCards: [
+      {
+        type: "vocab",
+        lemma: word,
+        reading,
+        pattern: "",
+        text: "",
+        meaningZh: "拖拖拉拉、不乾脆",
         notes: "",
         tags: [],
         snippet: "",

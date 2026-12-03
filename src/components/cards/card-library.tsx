@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 
+import { LookupBadge, LookupLegend } from "@/components/lookup-badge";
 import { TtsEngineNotice } from "@/components/tts/engine-notice";
 import {
   JapaneseVoiceNotice,
@@ -81,6 +82,8 @@ export function CardLibrary({
         <TtsEngineNotice />
       </div>
 
+      {cards.some((card) => card.lookupCount > 0) ? <LookupLegend /> : null}
+
       {error ? (
         <p
           className="rounded-xl border border-destructive/30 bg-card px-4 py-3 text-sm"
@@ -122,9 +125,12 @@ function CardRow({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-medium text-primary">{CARD_TYPE_LABEL[card.type]}</p>
-          <h2 className="mt-1 text-2xl leading-snug tracking-tight break-words">
-            {headline(card)}
-          </h2>
+          <div className="mt-1 flex items-center gap-2">
+            <h2 className="text-2xl leading-snug tracking-tight break-words">
+              {headline(card)}
+            </h2>
+            <LookupBadge count={card.lookupCount} />
+          </div>
           {card.type === "vocab" && card.reading ? (
             <p className="mt-1 text-sm text-muted-foreground">{card.reading}</p>
           ) : null}

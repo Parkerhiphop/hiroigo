@@ -14,6 +14,8 @@ export type TtsSpeakOptions = {
    * `playbackRate` on the audio element.
    */
   regenerate?: boolean;
+  /** When false, play a stored clip or fall back to the browser. Do not synthesize. */
+  synthesize?: boolean;
   onend?: () => void;
   onerror?: (message: string) => void;
   onfallback?: (reason: TtsFallbackReason) => void;

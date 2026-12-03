@@ -8,7 +8,13 @@ import type { AiUsage } from "@/lib/ai/provider";
 import { resolveAiProvider } from "@/lib/ai/resolve-provider";
 import { analyzeResponseSchema, type AnalyzeResponse } from "@/lib/ai/schema";
 import { prepareSuggestion, type PreparedSuggestion } from "@/lib/ai/suggestion";
-import type { AnalyzeActionState, SaveActionState } from "@/lib/ai/view";
+import {
+  withLookupCounts,
+  type AnalyzeActionState,
+  type SaveActionState,
+} from "@/lib/ai/view";
+import { lookupKeysAfterAnalyze } from "@/lib/lookup/keys";
+import { bumpLookupKeys } from "@/lib/lookup/bump";
 import type { Json } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { getUserId } from "@/lib/supabase/session";
@@ -43,7 +49,13 @@ export async function analyzeInput(
     store: (output) => storeSource(supabase, userId, text, output),
   });
   if (!result.ok) return { status: "error", message: result.message };
-  return { status: "ok", view: result.view };
+  const keys = lookupKeysAfterAnalyze({
+    ok: true,
+    text,
+    words: result.view.words,
+  });
+  const counts = await bumpLookupKeys(supabase, keys);
+  return { status: "ok", view: withLookupCounts(result.view, counts) };
 }
 
 export async function saveSuggestedCards(

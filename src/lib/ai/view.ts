@@ -1,4 +1,8 @@
-import { canonicalizeGrammarPattern } from "@/lib/cards/dedupe";
+import {
+  canonicalizeGrammarPattern,
+  normalizeLemma,
+  normalizeReading,
+} from "@/lib/cards/dedupe";
 import type { CardType } from "@/lib/cards/types";
 
 import type { AnalyzeResponse } from "./schema";
@@ -11,6 +15,7 @@ export type WordView = {
   meaningZh: string;
   baseForm: string;
   inflection: string;
+  lookupCount: number;
 };
 
 export type GrammarView = {
@@ -69,7 +74,7 @@ export function toAnalyzeView(
   return {
     sourceId,
     summaryZh: response.result.summaryZh,
-    words: response.result.words,
+    words: response.result.words.map((word) => ({ ...word, lookupCount: 0 })),
     grammarPoints: response.result.grammarPoints.map((point) => ({
       ...point,
       pattern: canonicalizeGrammarPattern(point.pattern),
@@ -89,6 +94,22 @@ export function toAnalyzeView(
       notes: suggestion.notes,
       spoken: suggestion.spoken,
       saved: suggestion.saved,
+    })),
+  };
+}
+
+export function withLookupCounts(
+  view: AnalyzeView,
+  counts: ReadonlyMap<string, number>,
+): AnalyzeView {
+  return {
+    ...view,
+    words: view.words.map((word) => ({
+      ...word,
+      lookupCount:
+        counts.get(
+          `${normalizeLemma(word.baseForm)}\u001f${normalizeReading(word.reading)}`,
+        ) ?? 0,
     })),
   };
 }

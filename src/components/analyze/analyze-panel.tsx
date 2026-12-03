@@ -1,18 +1,60 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 
+import { LookupBadge, LookupLegend } from "@/components/lookup-badge";
 import { RateControl, SpeakButton } from "@/components/tts/speak-button";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { analyzeInput, saveSuggestedCards } from "@/lib/ai/actions";
 import type { AnalyzeView, SaveActionState, SuggestionView } from "@/lib/ai/view";
+import {
+  openLookupCard,
+  searchLookup,
+  type LookupMatch,
+  type OpenedLookup,
+} from "@/lib/lookup/actions";
+import { isLookupQuery } from "@/lib/lookup/rank";
 
 export function AnalyzePanel() {
   const [input, setInput] = useState("");
   const [state, action, pending] = useActionState(analyzeInput, null);
+  const [matches, setMatches] = useState<LookupMatch[] | null>(null);
+  const [opened, setOpened] = useState<OpenedLookup | null>(null);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const allowAi = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const view = state?.status === "ok" ? state.view : null;
+  const lookupQuery = isLookupQuery(input);
+  const visibleMatches = lookupQuery ? matches : null;
+
+  useEffect(() => {
+    if (!lookupQuery) return;
+    const handle = window.setTimeout(() => {
+      void searchLookup(input.trim()).then((found) => {
+        setMatches(found);
+        setActiveIndex(0);
+      });
+    }, 200);
+    return () => window.clearTimeout(handle);
+  }, [input, lookupQuery]);
+
+  function requestAi() {
+    allowAi.current = true;
+    formRef.current?.requestSubmit();
+  }
+
+  async function choose(match: LookupMatch) {
+    const result = await openLookupCard(match.cardId);
+    if (!result.ok) {
+      setLookupError(result.message);
+      return;
+    }
+    setLookupError(null);
+    setOpened(result.card);
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-8">
@@ -21,29 +63,126 @@ export function AnalyzePanel() {
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
           貼上單字、句子或一段話，中文或英文夾在裡面也行。說明用繁體中文。建議卡片要勾了才會存，不會自動收藏。
         </p>
+        <LookupLegend />
       </header>
 
-      <form action={action} className="flex flex-col gap-3">
+      <form
+        ref={formRef}
+        action={action}
+        className="flex flex-col gap-3"
+        onSubmit={(event) => {
+          if (lookupQuery && !allowAi.current) event.preventDefault();
+          allowAi.current = false;
+        }}
+      >
         <Label htmlFor="analyze-input">日文</Label>
         <Textarea
           id="analyze-input"
           name="input"
           required
-          rows={8}
+          rows={lookupQuery ? 2 : 8}
           value={input}
           maxLength={8000}
           disabled={pending}
-          placeholder="例如：今さら断るわけにもいかない。"
-          onChange={(event) => setInput(event.target.value)}
+          placeholder="一行 20 字以內先找已有卡片。較長的句子直接解析。"
+          aria-autocomplete={lookupQuery ? "list" : undefined}
+          aria-controls={lookupQuery ? "lookup-matches" : undefined}
+          onChange={(event) => {
+            setInput(event.target.value);
+            setOpened(null);
+            if (isLookupQuery(event.target.value)) setMatches(null);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey && lookupQuery) {
+              event.preventDefault();
+              const found = visibleMatches ?? [];
+              if (activeIndex < found.length) {
+                const match = found[activeIndex];
+                if (match) void choose(match);
+              } else requestAi();
+            }
+            if (event.key === "ArrowDown" && lookupQuery) {
+              event.preventDefault();
+              setActiveIndex((current) =>
+                Math.min(visibleMatches?.length ?? 0, current + 1),
+              );
+            }
+            if (event.key === "ArrowUp" && lookupQuery) {
+              event.preventDefault();
+              setActiveIndex((current) => Math.max(0, current - 1));
+            }
+          }}
         />
-        <Button
-          type="submit"
-          className="h-11"
-          disabled={pending || input.trim().length === 0}
-        >
-          {pending ? "解析中…" : "解析"}
-        </Button>
+        {lookupQuery ? (
+          <div
+            id="lookup-matches"
+            role="listbox"
+            aria-label="已有的卡片"
+            className="rounded-2xl border"
+          >
+            {visibleMatches === null ? (
+              <p className="px-3 py-3 text-sm text-muted-foreground">尋找已有的卡片…</p>
+            ) : null}
+            {visibleMatches && visibleMatches.length === 0 ? (
+              <p className="px-3 py-3 text-sm">沒有符合的單字</p>
+            ) : null}
+            {visibleMatches?.map((match, index) => (
+              <button
+                key={match.cardId}
+                type="button"
+                role="option"
+                aria-selected={index === activeIndex}
+                className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left ${
+                  index === activeIndex ? "bg-muted" : ""
+                }`}
+                onClick={() => void choose(match)}
+              >
+                <span>
+                  <span className="font-medium">{match.headline}</span>
+                  {match.reading ? (
+                    <span className="ml-2 text-sm text-muted-foreground">
+                      {match.reading}
+                    </span>
+                  ) : null}
+                  {match.meaning ? (
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      {match.meaning}
+                    </span>
+                  ) : null}
+                </span>
+                <LookupBadge count={match.lookupCount} />
+              </button>
+            ))}
+            <button
+              type="button"
+              className="w-full border-t px-3 py-3 text-left text-sm font-medium"
+              disabled={pending}
+              onClick={requestAi}
+            >
+              {pending
+                ? "解析中…"
+                : visibleMatches && visibleMatches.length > 0
+                  ? `沒有想要的？用 AI 解析「${input.trim()}」`
+                  : "用 AI 解析（會呼叫 AI，計入用量）"}
+            </button>
+          </div>
+        ) : (
+          <Button
+            type="submit"
+            className="h-11"
+            disabled={pending || input.trim().length === 0}
+          >
+            {pending ? "解析中…" : "解析"}
+          </Button>
+        )}
       </form>
+
+      {lookupError ? (
+        <p className="text-sm text-destructive" role="alert">
+          {lookupError}
+        </p>
+      ) : null}
+      {opened ? <OpenedCard card={opened} /> : null}
 
       {state?.status === "error" ? (
         <p className="text-sm leading-6 text-destructive" role="alert">
@@ -53,6 +192,34 @@ export function AnalyzePanel() {
 
       {view ? <AnalyzeResult key={view.sourceId} view={view} /> : null}
     </div>
+  );
+}
+
+function OpenedCard({ card }: { card: OpenedLookup }) {
+  return (
+    <article className="rounded-2xl border px-4 py-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-2xl">{card.headline}</h2>
+          {card.reading ? (
+            <p className="text-sm text-muted-foreground">{card.reading}</p>
+          ) : null}
+        </div>
+        <div className="flex items-center gap-2">
+          <LookupBadge count={card.lookupCount} />
+          <SpeakButton text={card.spoken} rate={1} />
+        </div>
+      </div>
+      {card.meaning ? <p className="mt-3 text-sm leading-6">{card.meaning}</p> : null}
+      {card.example ? (
+        <p className="mt-2 text-sm leading-6">
+          {card.example}
+          {card.translation ? (
+            <span className="mt-1 block text-muted-foreground">{card.translation}</span>
+          ) : null}
+        </p>
+      ) : null}
+    </article>
   );
 }
 
@@ -73,12 +240,15 @@ function AnalyzeResult({ view }: { view: AnalyzeView }) {
                 key={`${word.surface}-${word.reading}`}
                 className="rounded-2xl border px-4 py-3"
               >
-                <p className="text-lg">
-                  {word.surface}
-                  <span className="ml-2 text-sm text-muted-foreground">
-                    {word.reading}
-                  </span>
-                </p>
+                <div className="flex items-start justify-between gap-3">
+                  <p className="text-lg">
+                    {word.surface}
+                    <span className="ml-2 text-sm text-muted-foreground">
+                      {word.reading}
+                    </span>
+                  </p>
+                  <LookupBadge count={word.lookupCount} />
+                </div>
                 <p className="mt-1 text-sm leading-6">
                   {word.partOfSpeech}・{word.meaningZh}
                 </p>
