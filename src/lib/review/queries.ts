@@ -63,7 +63,7 @@ export async function loadReview(now = new Date()): Promise<ReviewPayload> {
       ),
     supabase
       .from("word_lookup")
-      .select("card_id, lemma_key, reading_key, lookup_count, last_looked_up_at"),
+      .select("card_id, kind, lemma_key, reading_key, lookup_count, last_looked_up_at"),
     supabase
       .from("review_log")
       .select("card_id, rating, state_before, reviewed_at, duration_ms")
@@ -89,6 +89,7 @@ export async function loadReview(now = new Date()): Promise<ReviewPayload> {
   for (const state of states.data ?? []) stateByCard.set(state.card_id, state);
   const weightRows: LookupWeightRow[] = (lookups.data ?? []).map((row) => ({
     cardId: row.card_id,
+    kind: row.kind === "grammar" ? "grammar" : "vocab",
     lemmaKey: row.lemma_key,
     readingKey: row.reading_key,
     lookupCount: row.lookup_count,

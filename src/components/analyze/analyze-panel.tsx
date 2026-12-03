@@ -3,12 +3,15 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 
 import { LookupBadge, LookupLegend } from "@/components/lookup-badge";
+import { SourceBadge } from "@/components/source-badge";
 import { RateControl, SpeakButton } from "@/components/tts/speak-button";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { matchLocalSentence, type LocalAnalysis } from "@/lib/analyze/actions";
 import { analyzeInput, saveSuggestedCards } from "@/lib/ai/actions";
 import type { AnalyzeView, SaveActionState, SuggestionView } from "@/lib/ai/view";
+import { canonicalizeGrammarPattern, normalizeLemma } from "@/lib/cards/dedupe";
 import {
   openLookupCard,
   searchLookup,
@@ -16,6 +19,8 @@ import {
   type OpenedLookup,
 } from "@/lib/lookup/actions";
 import { isLookupQuery } from "@/lib/lookup/rank";
+import { IPADIC_NOTICE_URL } from "@/lib/tokenize/dictionary";
+import { loadTokenizer } from "@/lib/tokenize/load";
 
 export function AnalyzePanel() {
   const [input, setInput] = useState("");
@@ -24,11 +29,27 @@ export function AnalyzePanel() {
   const [opened, setOpened] = useState<OpenedLookup | null>(null);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [local, setLocal] = useState<LocalAnalysis | null>(null);
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const [hideAi, setHideAi] = useState(false);
   const allowAi = useRef(false);
+  const sawPending = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
-  const view = state?.status === "ok" ? state.view : null;
+  const modeInput = useRef<HTMLInputElement>(null);
+  const view = !hideAi && state?.status === "ok" ? state.view : null;
   const lookupQuery = isLookupQuery(input);
   const visibleMatches = lookupQuery ? matches : null;
+
+  useEffect(() => {
+    if (pending) {
+      sawPending.current = true;
+      return;
+    }
+    if (!sawPending.current) return;
+    sawPending.current = false;
+    setHideAi(false);
+  }, [pending]);
 
   useEffect(() => {
     if (!lookupQuery) return;
@@ -41,9 +62,38 @@ export function AnalyzePanel() {
     return () => window.clearTimeout(handle);
   }, [input, lookupQuery]);
 
+  function setSubmitMode(mode: "" | "full" | "misses") {
+    if (modeInput.current) modeInput.current.value = mode;
+  }
+
   function requestAi() {
     allowAi.current = true;
+    setHideAi(true);
     formRef.current?.requestSubmit();
+  }
+
+  async function runLocal() {
+    const text = input.trim();
+    if (!text) return;
+    setPreparing(true);
+    setLocalError(null);
+    setHideAi(true);
+    try {
+      const tokenizer = await loadTokenizer(window.location.search);
+      const tokens = await tokenizer.tokenize(text);
+      const result = await matchLocalSentence({ text, tokens });
+      if (!result.ok) {
+        setLocal(null);
+        setLocalError(result.message);
+        return;
+      }
+      setLocal(result.analysis);
+    } catch {
+      setLocal(null);
+      setLocalError("斷詞沒有準備好。可以重試，或改把整句交給 AI。");
+    } finally {
+      setPreparing(false);
+    }
   }
 
   async function choose(match: LookupMatch) {
@@ -64,6 +114,11 @@ export function AnalyzePanel() {
           貼上單字、句子或一段話，中文或英文夾在裡面也行。說明用繁體中文。建議卡片要勾了才會存，不會自動收藏。
         </p>
         <LookupLegend />
+        <p className="text-xs leading-5 text-muted-foreground">
+          <a className="underline underline-offset-4" href={IPADIC_NOTICE_URL}>
+            斷詞辭典 IPADIC（NAIST／ICOT 聲明）
+          </a>
+        </p>
       </header>
 
       <form
@@ -71,10 +126,21 @@ export function AnalyzePanel() {
         action={action}
         className="flex flex-col gap-3"
         onSubmit={(event) => {
-          if (lookupQuery && !allowAi.current) event.preventDefault();
+          const mode = String(new FormData(event.currentTarget).get("mode") ?? "");
+          if (!lookupQuery && mode !== "full" && mode !== "misses") {
+            event.preventDefault();
+            void runLocal();
+            return;
+          }
+          if (lookupQuery && !allowAi.current && mode !== "full") {
+            event.preventDefault();
+            return;
+          }
           allowAi.current = false;
+          setHideAi(true);
         }}
       >
+        <input ref={modeInput} type="hidden" name="mode" defaultValue="" />
         <Label htmlFor="analyze-input">日文</Label>
         <Textarea
           id="analyze-input"
@@ -84,12 +150,15 @@ export function AnalyzePanel() {
           value={input}
           maxLength={8000}
           disabled={pending}
-          placeholder="一行 20 字以內先找已有卡片。較長的句子直接解析。"
+          placeholder="一行 20 字以內、沒有句號時先找已有卡片。句子會先對你的卡片。"
           aria-autocomplete={lookupQuery ? "list" : undefined}
           aria-controls={lookupQuery ? "lookup-matches" : undefined}
           onChange={(event) => {
             setInput(event.target.value);
             setOpened(null);
+            setLocal(null);
+            setLocalError(null);
+            setHideAi(true);
             if (isLookupQuery(event.target.value)) setMatches(null);
           }}
           onKeyDown={(event) => {
@@ -170,11 +239,38 @@ export function AnalyzePanel() {
           <Button
             type="submit"
             className="h-11"
-            disabled={pending || input.trim().length === 0}
+            disabled={pending || preparing || input.trim().length === 0}
+            onClick={() => setSubmitMode("")}
           >
-            {pending ? "解析中…" : "解析"}
+            {preparing ? "斷詞中…" : "解析"}
           </Button>
         )}
+        {local ? (
+          <LocalSentence
+            analysis={local}
+            pending={pending}
+            onMode={setSubmitMode}
+            onRetry={() => void runLocal()}
+          />
+        ) : null}
+        {localError ? (
+          <div className="flex flex-col gap-3" role="alert">
+            <p className="text-sm leading-6 text-destructive">{localError}</p>
+            <div className="flex flex-wrap gap-3">
+              <Button type="button" variant="outline" onClick={() => void runLocal()}>
+                重試
+              </Button>
+              <Button
+                type="submit"
+                variant="outline"
+                disabled={pending}
+                onClick={() => setSubmitMode("full")}
+              >
+                整句交給 AI
+              </Button>
+            </div>
+          </div>
+        ) : null}
       </form>
 
       {lookupError ? (
@@ -190,7 +286,122 @@ export function AnalyzePanel() {
         </p>
       ) : null}
 
-      {view ? <AnalyzeResult key={view.sourceId} view={view} /> : null}
+      {view ? (
+        <AnalyzeResult
+          key={view.sourceId}
+          view={view}
+          known={local ? knownFrom(local) : undefined}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function knownFrom(analysis: LocalAnalysis): {
+  lemmas: ReadonlySet<string>;
+  patterns: ReadonlySet<string>;
+} {
+  return {
+    lemmas: new Set(
+      analysis.matches
+        .filter((match) => match.kind === "vocab")
+        .map((match) => normalizeLemma(match.headline)),
+    ),
+    patterns: new Set(
+      analysis.matches
+        .filter((match) => match.kind === "grammar")
+        .map((match) => canonicalizeGrammarPattern(match.headline)),
+    ),
+  };
+}
+
+function LocalSentence({
+  analysis,
+  pending,
+  onMode,
+  onRetry,
+}: {
+  analysis: LocalAnalysis;
+  pending: boolean;
+  onMode: (mode: "full" | "misses") => void;
+  onRetry: () => void;
+}) {
+  const misses = analysis.unmatched.length;
+  return (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm text-muted-foreground">
+        本機斷詞完成 · 對到 {analysis.matches.length} 張卡片、{misses} 處還沒對到
+      </p>
+      {analysis.matches.length > 0 ? (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-sm font-medium text-primary">已對到（來自你的字庫）</h2>
+          <ul className="flex flex-col gap-2">
+            {analysis.matches.map((match) => (
+              <li
+                key={match.cardId}
+                className="flex items-start justify-between gap-3 rounded-2xl border px-4 py-3"
+              >
+                <div>
+                  <p className="text-lg">{match.headline}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {match.reading ? `${match.reading} · ` : ""}
+                    {match.meaningZh ?? ""}
+                    {match.kind === "grammar" ? "（文法）" : ""}
+                  </p>
+                </div>
+                <span className="flex items-center gap-2">
+                  <SourceBadge source="card" />
+                  <LookupBadge count={match.lookupCount} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {misses > 0 ? (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-sm font-medium text-primary">還沒對到</h2>
+          <ul className="flex flex-col gap-2">
+            {analysis.unmatched.map((span) => (
+              <li
+                key={`${span.tokenIndex}-${span.surface}`}
+                className="rounded-2xl border px-4 py-3"
+              >
+                <p className="text-lg">{span.surface}</p>
+                <p className="text-sm text-muted-foreground">{span.partOfSpeech}</p>
+              </li>
+            ))}
+          </ul>
+          <Button
+            type="submit"
+            className="h-11"
+            disabled={pending}
+            onClick={() => onMode("misses")}
+          >
+            {pending ? "解析中…" : `用 AI 解析沒對到的 ${misses} 處`}
+          </Button>
+        </section>
+      ) : null}
+      <input
+        type="hidden"
+        name="misses"
+        value={JSON.stringify(analysis.unmatched.map((span) => span.surface))}
+      />
+      <input type="hidden" name="skip" value={JSON.stringify(analysis.skip)} />
+      <Button
+        type="submit"
+        variant="link"
+        disabled={pending}
+        onClick={() => onMode("full")}
+      >
+        整句交給 AI
+      </Button>
+      <Button type="button" variant="ghost" onClick={onRetry}>
+        重新斷詞
+      </Button>
+      <p className="text-xs leading-5 text-muted-foreground">
+        「卡片」來自字庫。「查 N」是查詢次數。對到的字已各記一次。
+      </p>
     </div>
   );
 }
@@ -223,7 +434,29 @@ function OpenedCard({ card }: { card: OpenedLookup }) {
   );
 }
 
-function AnalyzeResult({ view }: { view: AnalyzeView }) {
+function AnalyzeResult({
+  view,
+  known,
+}: {
+  view: AnalyzeView;
+  known?: { lemmas: ReadonlySet<string>; patterns: ReadonlySet<string> };
+}) {
+  const words = view.words.filter(
+    (word) => !known?.lemmas.has(normalizeLemma(word.baseForm)),
+  );
+  const grammarPoints = view.grammarPoints.filter(
+    (point) => !known?.patterns.has(canonicalizeGrammarPattern(point.pattern)),
+  );
+  const suggestions = view.suggestions.filter((suggestion) => {
+    if (!known) return true;
+    if (suggestion.type === "grammar") {
+      return !known.patterns.has(canonicalizeGrammarPattern(suggestion.headline));
+    }
+    if (suggestion.type === "vocab") {
+      return !known.lemmas.has(normalizeLemma(suggestion.headline));
+    }
+    return true;
+  });
   return (
     <div className="flex flex-col gap-8">
       <section className="flex flex-col gap-2">
@@ -231,11 +464,11 @@ function AnalyzeResult({ view }: { view: AnalyzeView }) {
         <p className="text-sm leading-6">{view.summaryZh}</p>
       </section>
 
-      {view.words.length > 0 ? (
+      {words.length > 0 ? (
         <section className="flex flex-col gap-3">
           <h2 className="text-sm font-medium text-primary">用字</h2>
           <ul className="flex flex-col gap-3">
-            {view.words.map((word) => (
+            {words.map((word) => (
               <li
                 key={`${word.surface}-${word.reading}`}
                 className="rounded-2xl border px-4 py-3"
@@ -247,7 +480,10 @@ function AnalyzeResult({ view }: { view: AnalyzeView }) {
                       {word.reading}
                     </span>
                   </p>
-                  <LookupBadge count={word.lookupCount} />
+                  <span className="flex items-center gap-2">
+                    {known ? <SourceBadge source="ai" /> : null}
+                    <LookupBadge count={word.lookupCount} />
+                  </span>
                 </div>
                 <p className="mt-1 text-sm leading-6">
                   {word.partOfSpeech}・{word.meaningZh}
@@ -264,16 +500,19 @@ function AnalyzeResult({ view }: { view: AnalyzeView }) {
         </section>
       ) : null}
 
-      {view.grammarPoints.length > 0 ? (
+      {grammarPoints.length > 0 ? (
         <section className="flex flex-col gap-3">
           <h2 className="text-sm font-medium text-primary">文法</h2>
           <ul className="flex flex-col gap-3">
-            {view.grammarPoints.map((point) => (
+            {grammarPoints.map((point) => (
               <li
                 key={`${point.surface}-${point.pattern}`}
                 className="rounded-2xl border px-4 py-3"
               >
-                <p className="text-lg">{point.pattern}</p>
+                <div className="flex items-start justify-between gap-3">
+                  <p className="text-lg">{point.pattern}</p>
+                  {known ? <SourceBadge source="ai" /> : null}
+                </div>
                 {point.surface !== point.pattern ? (
                   <p className="mt-1 text-sm text-muted-foreground">
                     文中是「{point.surface}」
@@ -325,12 +564,20 @@ function AnalyzeResult({ view }: { view: AnalyzeView }) {
         </section>
       ) : null}
 
-      <SuggestionList view={view} />
+      {suggestions.length > 0 ? (
+        <SuggestionList view={{ ...view, suggestions }} marked={Boolean(known)} />
+      ) : null}
     </div>
   );
 }
 
-function SuggestionList({ view }: { view: AnalyzeView }) {
+function SuggestionList({
+  view,
+  marked = false,
+}: {
+  view: AnalyzeView;
+  marked?: boolean;
+}) {
   const [rate, setRate] = useState(1);
   const [checked, setChecked] = useState<ReadonlySet<number>>(new Set());
   const [saveState, saveAction, pending] = useActionState(saveSuggestedCards, null);
@@ -366,6 +613,7 @@ function SuggestionList({ view }: { view: AnalyzeView }) {
               rate={rate}
               saved={saved.has(suggestion.index)}
               checked={checked.has(suggestion.index)}
+              marked={marked}
               onCheckedChange={(next) => {
                 setChecked((current) => {
                   const copy = new Set(current);
@@ -402,12 +650,14 @@ function SuggestionRow({
   rate,
   saved,
   checked,
+  marked = false,
   onCheckedChange,
 }: {
   suggestion: SuggestionView;
   rate: number;
   saved: boolean;
   checked: boolean;
+  marked?: boolean;
   onCheckedChange: (checked: boolean) => void;
 }) {
   const label = saved ? `已收藏：${suggestion.headline}` : `收藏：${suggestion.headline}`;
@@ -427,9 +677,12 @@ function SuggestionRow({
           />
         </label>
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium text-primary">
-            {suggestion.typeLabel}
-            {saved ? "・已收藏" : ""}
+          <p className="flex items-center gap-2 text-xs font-medium text-primary">
+            <span>
+              {suggestion.typeLabel}
+              {saved ? "・已收藏" : ""}
+            </span>
+            {marked && !saved ? <SourceBadge source="ai" /> : null}
           </p>
           <p className="mt-1 text-lg leading-snug break-words">{suggestion.headline}</p>
           {suggestion.reading ? (

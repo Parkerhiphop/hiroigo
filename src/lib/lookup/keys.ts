@@ -9,10 +9,30 @@ export type AnalyzedWord = {
   baseForm: string;
 };
 
+export type LookupKind = "vocab" | "grammar";
+
 export type LookupKey = {
   lemmaKey: string;
   readingKey: string;
+  kind?: LookupKind;
+  cardId?: string | null;
 };
+
+export function lookupKeyId(key: {
+  kind?: LookupKind;
+  lemmaKey: string;
+  readingKey: string;
+}): string {
+  return `${key.kind ?? "vocab"}\u001f${key.lemmaKey}\u001f${key.readingKey}`;
+}
+
+/** Drops keys already counted for this sentence, such as a local card match. */
+export function withoutSkippedKeys(
+  keys: readonly LookupKey[],
+  skip: ReadonlySet<string>,
+): LookupKey[] {
+  return keys.filter((key) => !skip.has(lookupKeyId(key)));
+}
 
 const FUNCTION_PART_OF_SPEECH = /助詞|助動詞|記号|補助記号|空白/;
 

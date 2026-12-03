@@ -498,6 +498,7 @@ export type Database = {
         Row: {
           id: string;
           user_id: string;
+          kind: string;
           lemma_key: string;
           reading_key: string;
           lookup_count: number;
@@ -508,6 +509,7 @@ export type Database = {
         Insert: {
           id?: string;
           user_id: string;
+          kind?: string;
           lemma_key: string;
           reading_key?: string;
           lookup_count?: number;
@@ -518,6 +520,7 @@ export type Database = {
         Update: {
           id?: string;
           user_id?: string;
+          kind?: string;
           lemma_key?: string;
           reading_key?: string;
           lookup_count?: number;
@@ -535,6 +538,7 @@ export type Database = {
           p_lemma_key: string;
           p_reading_key?: string;
           p_card_id?: string;
+          p_kind?: string;
         };
         Returns: Database["public"]["Tables"]["word_lookup"]["Row"];
       };

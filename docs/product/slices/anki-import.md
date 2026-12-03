@@ -1,4 +1,4 @@
-# S3.5：Anki 單字匯入、查詢優先比對、查詢權重
+# S3.5：Anki 單字與文法匯入、查詢優先比對、查詢權重、本機斷詞分析
 
 狀態：待確認線稿（2026/12/3 寫成，尚未實作）。線稿、驗收條件與開放問題由 Parker review 後才交給寫程式的 agent。
 
@@ -8,13 +8,14 @@
 
 - 匯入 Anki 的複習紀錄要寫進 S3 的 `review_state`、`review_log`，所以匯入複習進度那一段必須在 S3 之後。
 - 查詢下拉與權重只依賴 S1、S2，但權重要拿來做 S3 佇列的同日排序，所以放在同一個切片。
-- 這個切片大，建議拆成三個 PR（見下），而不是一個大 PR。
+- 這個切片大，建議拆成四個 PR（見下），而不是一個大 PR。
 
 ## 目標
 
-1. 把 Parker 已有的大量 Anki 單字（附例句與音檔，各筆記類型欄位格式不一）匯入成拾い語的卡片，並盡量接續 Anki 的複習進度。
-2. 查詢時先在下拉選單列出已有的單字；真的沒有符合才呼叫 AI。
-3. 每次查詢都累積單字的權重；解析句子時，自動拆出的單字也各累積一次。
+1. 把 Parker 已有的大量 Anki 單字**與文法**（附例句與音檔，各筆記類型欄位格式不一）匯入成拾い語既有的卡片種類：`vocab`、`grammar`、`sentence`（見 `card_type_valid` 與 `src/lib/cards/types.ts` 的 `CARD_TYPES`）。並盡量接續 Anki 的複習進度。
+2. 單字查詢時，先在下拉選單列出已有的卡片；真的沒有符合才呼叫 AI（S3.5c）。
+3. 貼上句子或文章時，先在本機斷詞，用資料庫裡的單字卡與文法卡比對，立刻顯示結果；只有沒對到的部分，或使用者明確要求時，才呼叫 AI（S3.5d）。AI 解說收藏成卡片後，下次同樣內容會對到卡片，呼叫會隨時間變少。
+4. 每次查詢、以及本機比對到的單字與文法，都累積權重（「查 N」徽章）。
 
 ### 權重的約定（已與 Parker 說定；介面 2026/12/3 再調過）
 
@@ -27,30 +28,33 @@
 - 不做「常查但還沒收藏」的提示或批次收藏建議。
 - 查詢次數只以小徽章「查 N」顯示在單字或卡片旁邊（下拉項目、卡片列表、S3 複習卡都一樣）。每張卡旁邊不再寫「已查 N 次」這類說明句。數字的意思最多解釋一次，例如頁面一條圖例，或徽章的 tooltip。沒查過的字不顯示徽章。
 
-## 切成三個 PR
+## 切成四個 PR
 
-| PR                   | 內容                                                                  | 依賴                      |
-| -------------------- | --------------------------------------------------------------------- | ------------------------- |
-| S3.5a Anki 資料分析  | 只讀檔、不寫入資料庫。產出欄位對應表與分析報告（見「Anki 資料分析」） | 無                        |
-| S3.5b 匯入           | 匯入腳本、匯入紀錄頁、去重、音檔、複習紀錄種入                        | S3.5a 核准、S3            |
-| S3.5c 查詢下拉與權重 | 查詢優先比對、`word_lookup`、「查 N」徽章、佇列同日排序               | S1、S2（排序部分需要 S3） |
+| PR                           | 內容                                                                                           | 依賴                                          |
+| ---------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| S3.5a Anki 資料分析          | 只讀檔、不寫入資料庫。產出欄位對應表與分析報告；**單字與文法筆記類型都要對到**                 | 無                                            |
+| S3.5b 匯入                   | 匯入腳本、匯入紀錄頁、去重、音檔、複習狀態種入；寫入 `vocab` 與 `grammar`（必要時 `sentence`） | S3.5a 核准、S3                                |
+| S3.5c 查詢下拉與權重         | 查詢優先比對、`word_lookup`、「查 N」徽章、佇列同日排序                                        | S1、S2（排序部分需要 S3）                     |
+| S3.5d 本機斷詞優先的句子分析 | 本機形態素分析 → 比對已有單字與文法卡 → 沒對到或使用者明確要求才呼叫 AI                        | S3.5c（徽章與計次）；有卡片即可，匯入後更有用 |
 
-三個 PR 的順序是 a → b；c 可以和 b 並行，也可以先於 b。
+順序是 a → b；c 可以和 b 並行；d 依賴 c，可在已有手動收藏的卡片上先做，不必等 Anki 匯入完成。
 
 ## 線稿
 
 低保真，範例資料，手機 390px 與桌機 860px 並排，SVG 直接在 GitHub 上看。
 
-| 狀態                     | 線稿                                                                      | 屬於                     |
-| ------------------------ | ------------------------------------------------------------------------- | ------------------------ |
-| 匯入入口                 | [01-import-entry](anki-import/wireframes/01-import-entry.svg)             | S3.5b（見 Q1，可能省略） |
-| 欄位對應確認（含試跑）   | [02-mapping-review](anki-import/wireframes/02-mapping-review.svg)         | S3.5b（見 Q1，可能省略） |
-| 匯入進度                 | [03-progress](anki-import/wireframes/03-progress.svg)                     | S3.5b                    |
-| 部分失敗                 | [04-partial-errors](anki-import/wireframes/04-partial-errors.svg)         | S3.5b                    |
-| 完成摘要                 | [05-done](anki-import/wireframes/05-done.svg)                             | S3.5b                    |
-| 查詢下拉：有符合         | [06-lookup-matches](anki-import/wireframes/06-lookup-matches.svg)         | S3.5c                    |
-| 查詢：沒有符合 → AI      | [07-lookup-no-match-ai](anki-import/wireframes/07-lookup-no-match-ai.svg) | S3.5c                    |
-| 句子分析後的查詢次數徽章 | [08-lookup-count](anki-import/wireframes/08-lookup-count.svg)             | S3.5c                    |
+| 狀態                        | 線稿                                                                      | 屬於                     |
+| --------------------------- | ------------------------------------------------------------------------- | ------------------------ |
+| 匯入入口                    | [01-import-entry](anki-import/wireframes/01-import-entry.svg)             | S3.5b（見 Q1，可能省略） |
+| 欄位對應確認（含試跑）      | [02-mapping-review](anki-import/wireframes/02-mapping-review.svg)         | S3.5b（見 Q1，可能省略） |
+| 匯入進度                    | [03-progress](anki-import/wireframes/03-progress.svg)                     | S3.5b                    |
+| 部分失敗                    | [04-partial-errors](anki-import/wireframes/04-partial-errors.svg)         | S3.5b                    |
+| 完成摘要                    | [05-done](anki-import/wireframes/05-done.svg)                             | S3.5b                    |
+| 查詢下拉：有符合            | [06-lookup-matches](anki-import/wireframes/06-lookup-matches.svg)         | S3.5c                    |
+| 查詢：沒有符合 → AI         | [07-lookup-no-match-ai](anki-import/wireframes/07-lookup-no-match-ai.svg) | S3.5c                    |
+| 句子分析後的查詢次數徽章    | [08-lookup-count](anki-import/wireframes/08-lookup-count.svg)             | S3.5c                    |
+| 本機比對結果（尚未呼叫 AI） | [09-local-matches](anki-import/wireframes/09-local-matches.svg)           | S3.5d                    |
+| AI 補上沒對到的部分         | [10-ai-fallback](anki-import/wireframes/10-ai-fallback.svg)               | S3.5d                    |
 
 ![匯入欄位對應確認](anki-import/wireframes/02-mapping-review.svg)
 
@@ -61,6 +65,10 @@
 ![查詢沒有符合改用 AI](anki-import/wireframes/07-lookup-no-match-ai.svg)
 
 ![句子分析後的查詢次數徽章](anki-import/wireframes/08-lookup-count.svg)
+
+![本機比對結果](anki-import/wireframes/09-local-matches.svg)
+
+![AI 補上沒對到的部分](anki-import/wireframes/10-ai-fallback.svg)
 
 ### 匯入流程的狀態轉換
 
@@ -94,9 +102,15 @@ stateDiagram-v2
   NoMatch --> Analyzing: 按「用 AI 解析」
   Analyzing --> Result: AI 成功 → 該字 weight +1，附建議卡片
   Analyzing --> Error: AI 失敗 → 不記次數
-  [*] --> SentenceSubmit: 貼上句子或文章送出
-  SentenceSubmit --> Analyzing: 一律呼叫 AI（現行行為）
-  Result --> Shown: 拆出的單字各 +1，旁邊顯示「查 N」徽章
+  [*] --> SentenceSubmit: 貼上句子或文章送出（S3.5d）
+  SentenceSubmit --> LocalTokenize: 本機形態素分析
+  LocalTokenize --> LocalShown: 對到的單字與文法立刻顯示，來源「卡片」，各 +1
+  LocalShown --> AiMisses: 按「用 AI 解析沒對到的部分」
+  LocalShown --> AiAll: 按「整句交給 AI」（明確要求）
+  AiMisses --> AiResult: 只有沒對到的部分帶「AI」徽章
+  AiAll --> AiResult
+  AiResult --> Saved: 收藏後，下次同樣內容顯示「卡片」，不再為它呼叫 AI
+  Result --> Shown: 單字查詢（S3.5c）旁顯示「查 N」徽章
 ```
 
 ## 範圍
@@ -109,7 +123,7 @@ stateDiagram-v2
 
 - 匯入腳本，可在本機或讀 Google Drive 上的檔案執行（見 Q2）。
 - 讀取 `.apkg`／`.colpkg`（含新版 zstd 壓縮的 `collection.anki21b` 與舊版）。
-- 依核准的欄位對應建立 `vocab`（必要時 `sentence`）卡片；例句放進 `card_context`；音檔上傳 R2 並綁到卡片。
+- 依核准的欄位對應建立 `vocab` 與 `grammar` 卡片（必要時 `sentence`）；例句放進 `card_context`；音檔上傳 R2 並綁到卡片。文法筆記對應 `card.type = 'grammar'`、`card.pattern`，不要把文法筆記改存成單字。
 - 去重：沿用既有規則（見「去重」）。
 - 匯入紀錄頁：進度、部分失敗、完成摘要（線稿 03–05）；可暫停、續傳。
 - 複習紀錄種入（見「複習紀錄種入」）。
@@ -122,7 +136,7 @@ stateDiagram-v2
 - 每次查詢累積 `lookup_count`、更新 `last_looked_up_at`：
   - 在下拉選到一個字：該字 +1。
   - 呼叫 AI 解析單字：該字 +1。
-  - 解析句子：拆出的每個單字各 +1（同一次送出同一個字只算一次，助詞等功能詞不計）。
+  - 解析句子並計次的完整流程見 S3.5d。S3.5d 合併前，貼上句子仍走現有的 AI 解析；合併後改為本機先比對，對到的單字與文法各 +1（同一次送出同一個項目只算一次，助詞等功能詞不計）。
 - 下拉排序依權重。每個已查過的單字或卡片旁邊只放小徽章「查 N」，不寫「已查 N 次」，也不顯示最近查詢日。沒查過的不顯示徽章。
 - 數字的意思最多解釋一次（頁面一條圖例，或徽章的 tooltip），不要每張卡再寫一句說明。
 - 不做「常查但還沒收藏」的提示區塊。
@@ -193,8 +207,12 @@ Parker 的 `.apkg` 太大，傳不上聊天，所以**實作前一定要先做�
 
 規則：
 
-- `card` 的 `payload` 限制（現有 check）：`vocab` 必須有非空的 `lemma` 與 `reading`；`lemma` 最多 200 字，`snippet` 最多 4000 字（見 `card_payload_matches_type`、`card_context_snippet_length`、S2 的 schema）。
-- 沒辦法對應成 `vocab`、`grammar`、`sentence` 之一的筆記類型（例如 Cloze）預設不匯入，列在報告中由 Parker 決定。
+- 現有卡片種類只有三種，不可新增：`type in ('vocab', 'grammar', 'sentence')`（`supabase/migrations/20261108120000_create_cards.sql` 的 `card_type_valid`，以及 `src/lib/cards/types.ts` 的 `CARD_TYPES`）。
+- **單字筆記**對應 `vocab`：`lemma`、`reading`（必填，見下）、`meaning_zh`；例句進 `card_context`。
+- **文法筆記**對應 `grammar`：句型寫入 `card.pattern`（最多 500 字，沿用 `canonicalizeGrammarPattern` 做正規化與去重，例如 `〜わけにはいかない` 與其相近寫法共享 key）；意思寫入 `meaning_zh`；例句進 `card_context`。不要把文法筆記改存成 `vocab`。
+- `card` 的 `payload` 限制（現有 check）：`vocab` 必須有非空的 `lemma` 與 `reading`；`grammar` 必須有非空的 `pattern`；`lemma` 最多 200 字，`snippet` 最多 4000 字（見 `card_payload_matches_type`、`card_context_snippet_length`、S2／卡片 schema）。
+- S3.5a 的盤點報告必須把「單字類」與「文法類」筆記類型分開列表，並各填一張對應表。Parker 的牌組兩種都有，缺一種就不算分析完成。
+- 沒辦法對應成這三種之一的筆記類型（例如 Cloze）預設不匯入，列在報告中由 Parker 決定（Q6）。
 - 這張表與盤點報告一起 commit 到 `docs/product/slices/anki-import-analysis.md`，**由 Parker 核准後才開始寫匯入程式**。
 
 ## 資料與 migration 備註
@@ -321,7 +339,139 @@ Parker 的 `.apkg` 太大，傳不上聊天，所以**實作前一定要先做�
 - 第三方做法參考：[OuttaSpaceTime/flashcard-mcp](https://github.com/OuttaSpaceTime/flashcard-mcp) 的 `.apkg` 匯入說明（直接用 `s`/`d`、略過 `ease = 0` 的手動重排）。僅作參考，不採用其程式。
 - 本 repo：`src/lib/cards/dedupe.ts`、`supabase/migrations/20261108120000_create_cards.sql`、`20261109130000_create_audio_clip.sql`、`docs/tts.md`、`src/lib/read-aloud/split-sentences.ts`、`src/components/analyze/analyze-panel.tsx`。
 
-以上第三方來源為 2026/12/3 閱讀的結果；Anki 的格式可能隨版本改變，盤點時要以 Parker 實際匯出的檔案為準。
+以上第三方來源為 2026/12/3 閱讀的結果；Anki 的格式可能隨版本改變，盤點時要以 Parker 實際匯出的檔案為準。 形態素分析套件與 Workers 上限的查證見 S3.5d 一節，日期同為 2026/12/3。
+
+## S3.5d：本機斷詞優先的句子分析
+
+狀態：待確認線稿（2026/12/3 補上）。Parker 希望分析先靠資料庫裡已有的單字與文法卡，少叫 AI。
+
+### 目標
+
+貼上句子或一段話之後，先在本機做形態素分析，用已收藏（含 Anki 匯入）的 `vocab` 與 `grammar` 卡片比對，立刻顯示結果。只有沒對到的部分，或使用者明確按「整句交給 AI」時，才呼叫 AI。AI 解說可以收藏成新卡片，之後同樣的內容就會對到「卡片」，呼叫次數會隨收藏增加而減少。
+
+### 線稿
+
+- 本機比對、尚未呼叫 AI：[09-local-matches](anki-import/wireframes/09-local-matches.svg)
+- 只對沒對到的部分呼叫 AI，可收藏：[10-ai-fallback](anki-import/wireframes/10-ai-fallback.svg)
+
+來源徽章兩種，與「查 N」並列、用詞固定：
+
+- 「卡片」：對到資料庫裡既有的卡
+- 「AI」：這次才由 AI 解說、尚未（或剛）收藏
+
+「查 N」規則與 S3.5c 相同：已查過才顯示，旁邊不再寫說明句；本頁用一條圖例解釋一次。本機比對到的單字與文法，顯示結果時就各記一次。
+
+### 狀態轉換
+
+```mermaid
+stateDiagram-v2
+  [*] --> Submit: 貼上句子或文章並送出
+  Submit --> Tokenize: 本機形態素分析
+  Tokenize --> Shown: 比對 vocab lemma 與 grammar pattern
+  Shown --> AiMisses: 用 AI 解析沒對到的部分
+  Shown --> AiAll: 整句交給 AI（明確要求）
+  Shown --> [*]: 使用者不到 AI
+  AiMisses --> AiResult: 沒對到的項目標「AI」
+  AiAll --> AiResult: 整句解說，已對到的仍保留「卡片」
+  AiResult --> Saved: 勾選收藏
+  Saved --> ShownLater: 下次同樣內容顯示「卡片」，不再為這些項目呼叫 AI
+```
+
+### 範圍
+
+- `/analyze` 在輸入超過單行短字（見 Q7）或含換行、被當成句子／文章送出時，走本機斷詞流程，而不是一送出就呼叫 AI。
+- 斷詞在**瀏覽器**執行（見下方建議），辭典另外下載並快取。伺服器仍負責用已登入使用者的卡片做比對（或把卡片清單交給前端比對，實作時擇一，但比對鍵必須沿用 `normalizeLemma`／`normalizeReading`／`canonicalizeGrammarPattern`）。
+- 單字比對：token 的字典形（lemma／base form）對 `card.lemma`；若 Q5 決定要比讀音，且分析器有讀音，再對 `card.reading`。
+- 文法比對：用已有 `grammar` 卡的 `pattern` 欄，做多詞規則比對（例如 `〜わけにはいかない`）。比對前用既有的 `canonicalizeGrammarPattern`。找不到的句型不要臆造。
+- 立刻顯示已對到的項目，徽章為「卡片」＋「查 N」；沒對到的集中列出，並提供「用 AI 解析沒對到的部分」。另提供較不醒目的「整句交給 AI」。
+- 已對到的項目，這次不再為它們呼叫 AI（「整句交給 AI」時，解說可以涵蓋整句，但已對到的來源徽章仍是「卡片」，也不重複計費產生建議卡）。
+- 呼叫 AI 成功後，新項目徽章為「AI」，可勾選收藏為 `vocab` 或 `grammar`（沿用 S2 的建議卡片與批次收藏）。收藏後寫入卡片表，下次比對就要對得到。
+- 對到的單字與文法都要累加 `word_lookup`（文法的計次鍵見資料備註）。
+
+### 這次不做
+
+- 把形態素分析的辭典打進 Worker bundle，或在沒量過大小與啟動時間之前，改到 Workers 上執行。
+- 換成 Sudachi／UniDic 或其他辭典（檔案明顯更大，見下方）；S3.5d 以 Lindera + 執行時載入的 IPADIC 為預設，要換辭典需另議並先量大小。
+- 離線分析（辭典若已快取，本機斷詞與已快取的卡片清單或許能做，但這次不承諾；查詢與 AI 仍需連網）。
+- 為了斷詞去改 S3 的複習排程。
+
+### 形態素分析套件（查證日 2026/12/3）
+
+Cloudflare Workers 限制（[官方 Limits](https://developers.cloudflare.com/workers/platform/limits/)，同日也見 [2026/9/4 變更說明：改為未壓縮 64 MiB](https://developers.cloudflare.com/changelog/post/2026-09-04-increased-worker-size-limit/)）：
+
+| 項目                  | 免費與付費方案                                                        |
+| --------------------- | --------------------------------------------------------------------- |
+| Worker 大小（未壓縮） | 64 MiB（不再限制 gzip 大小；Wrangler 的 `Total Upload` 才是這個上限） |
+| 啟動時間              | 1 秒（逾時會出現 `Script startup exceeded CPU time limit`）           |
+| 記憶體                | 128 MB                                                                |
+| 單一靜態資產檔        | 25 MiB                                                                |
+| 付費方案 CPU 時間     | 預設 30 秒，上限 5 分鐘（免費方案每請求 10 ms，不夠用來載入大型辭典） |
+
+本 repo 部署在 Cloudflare Workers（vinext + wrangler），所以**不能把會讓未壓縮 bundle 超過 64 MiB 的套件或辭典打進 Worker**。啟動須在 1 秒內完成，這個數字沒有在本機量過，不能假設「還沒超過 64 MiB 就一定能啟動」。
+
+比較過的套件（大小一律來自 npm registry 的 `dist.unpackedSize`，2026/12/3 讀取，不推估未公開的數字）：
+
+| 套件                                                                                                                  | 版本（latest） | 授權       | npm `unpackedSize`             | 最後發佈   | 辭典                                                                                                                                  |
+| --------------------------------------------------------------------------------------------------------------------- | -------------- | ---------- | ------------------------------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| [`lindera-wasm`](https://www.npmjs.com/package/lindera-wasm)                                                          | 7.3.0          | MIT        | 2,414,745 bytes（約 2.30 MiB） | 2026-12-02 | **官方套件不含辭典**，執行時另載（[Lindera WASM 安裝說明](https://lindera.github.io/lindera/lindera-wasm/installation.html)）         |
+| [`kuromoji`](https://www.npmjs.com/package/kuromoji)（[takuyaa/kuromoji.js](https://github.com/takuyaa/kuromoji.js)） | 0.1.2          | Apache-2.0 | 41,263,301 bytes               | 2018-03-19 | 辭典在套件的 `dict/*.dat.gz` 內                                                                                                       |
+| [`sudachi-wasm333`](https://www.npmjs.com/package/sudachi-wasm333)                                                    | 1.0.4          | Apache-2.0 | 125,331,607 bytes              | 2026-04-14 | 預設帶 Small 辭典；SudachiDict 本身為 Apache-2.0（[WorksApplications/SudachiDict](https://github.com/WorksApplications/SudachiDict)） |
+
+官方 Lindera 文件還寫明：若把辭典**嵌進** WASM，`embed-sudachidict` 約 570 MB、JUMAN 辭典 125 MB、UniDic CWJ／CSJ 各 1.2 GB，「generally impractical for WASM」（[同一份安裝說明](https://lindera.github.io/lindera/lindera-wasm/installation.html)）。這些是嵌入後的官方說明，不是 npm 預設包的大小。IPADIC 嵌入後的準確位元組數，官方這頁沒寫，這裡不估計。
+
+IPADIC（mecab-ipadic 2.7.0）的利用條件不是 Apache：允許使用、重製與散布，但**必須附上 NAIST 著作權聲明與 ICOT「NO WARRANTY」段落**（[mecab-ipadic/COPYING](https://github.com/taku910/mecab/blob/master/mecab-ipadic/COPYING)）。若我們轉發或快取這份辭典，repo 或產品說明要帶上這份通知。
+
+#### 建議
+
+採用 **`lindera-wasm` 7.3.0（或實作當下的最新相容版），在瀏覽器（client component）執行；辭典不打進 Worker bundle，改為第一次使用時下載並快取**（官方範例用 OPFS，也可以用 Cache API，由實作者選）。卡片比對走既有的正規化函式。
+
+理由：
+
+1. 套件本身 2,414,745 bytes，遠低於 Worker 64 MiB 與單一靜態資產 25 MiB；官方設計就是辭典外掛。
+2. 專案仍在更新（2026-12-02 發佈），MIT 授權清楚。
+3. 在瀏覽器執行，避掉 Worker 1 秒啟動上限，也避掉把大型辭典載入 isolate 卻還沒量過記憶體（128 MB）與 CPU 的風險。免費方案 10 ms CPU 也不夠在 Worker 裡載辭典。
+4. `kuromoji` 的 unpacked 大小（41,263,301 bytes）雖然低於 64 MiB，但 2018 年後未再發佈，不建議作為預設。
+5. `sudachi-wasm333` 的 unpacked 大小（125,331,607 bytes）已超過 Worker 64 MiB，不能整包打進 Worker。若將來要改用 Sudachi，必須把 WASM 與辭典分開托管並先量檔案大小；這次不做。
+
+實作時一定要量、不能用估計代替的數字：
+
+- 選定的 Lindera GitHub Release 辭典檔（例如 IPADIC zip）實際位元組數。若單一檔超過 25 MiB，不能當 Workers 靜態資產，改放 R2 或拆檔（Q11）。
+- 第一次在目標手機上下載與初始化的時間（沒量過，這裡不寫預估秒數）。
+
+實測（2026/12/3，Lindera v7.3.0 release asset `lindera-ipadic-7.3.0.zip`）：zip 為 10,519,912 bytes（低於 25 MiB），所以當 Workers 靜態資產，放在 `public/dictionaries/`，瀏覽器第一次用 OPFS 快取。zip 裡最大的 `dict.words` 解壓後是 32,674,733 bytes，超過 25 MiB，因此不解開放成靜態資產，只在瀏覽器裡解開。NAIST／ICOT 通知在 `public/dictionaries/IPADIC-NOTICE.txt`，解析頁有連結。句子比對目前只用 lemma；讀音比對仍是 Q5，這次不做。手機上的第一次下載時間還沒量。
+
+若有人想改到 Worker 端執行：只有在「辭典不進入 bundle、改從 R2 載入，且量過啟動時間 < 1 秒、記憶體 < 128 MB、付費方案 CPU 足夠」之後才能考慮。這不是 S3.5d 的預設。
+
+### 資料與 migration 備註
+
+- `word_lookup` 要能記錄文法句型的次數。建議加 `kind text not null default 'vocab'`（check 為 `vocab` 或 `grammar`），文法列用 `canonicalizeGrammarPattern(pattern)` 當 `lemma_key`，`reading_key` 為空字串；唯一鍵改為 `(user_id, kind, lemma_key, reading_key)`。既有單字列 `kind = 'vocab'`。同一 migration 補齊 RLS 與授權，做法與現有 `word_lookup` 相同。
+- 不為斷詞另開使用者資料表。辭典是靜態檔，不是每使用者一份。
+- 收藏 AI 結果時，沿用既有 `dedupeKeyForCard`：已有的卡只加 context，不覆蓋。
+
+### 驗收條件
+
+- 貼上一句含已收藏單字與文法的句子（範例：「試験を諦めるわけにはいかない。」，且字庫裡已有「諦める」「試験」「〜わけにはいかない」），送出後**在沒有呼叫 AI 的情況下**顯示這三張卡，來源徽章為「卡片」，並出現「查 N」（N 為累加後的數字）。測試以假 AI 提供者斷言這次呼叫次數為 0。
+- 同一句若含字庫沒有的詞（例如「ぐだぐだ」），該詞出現在「還沒對到」，並有「用 AI 解析沒對到的部分」。按了之後才呼叫 AI；已對到的項目來源仍是「卡片」，不會為它們再產生一張建議卡。
+- 「整句交給 AI」會呼叫 AI；已對到的項目仍標「卡片」。
+- AI 回傳的新項目標「AI」，勾選收藏後寫入對應的 `vocab` 或 `grammar`。再貼一次相同句子，先前收藏的項目改標「卡片」，且這次若沒有其他未知詞，不會再呼叫 AI。
+- 本機比對到的單字與文法，`lookup_count` 各 +1；同一次送出同一項目只加一次；助詞等功能詞不加。徽章規則與 S3.5c 相同。
+- 文法比對吃 `card.pattern`（經 `canonicalizeGrammarPattern`），多詞句型（如 `〜わけにはいかない`）能對到，不會被拆成互不相關的單字就漏掉。
+- 分析器在支援的瀏覽器初始化失敗時，顯示可重試的錯誤，可改走「整句交給 AI」；不造成未處理的例外。
+- 轉發的 IPADIC 辭典附有 NAIST／ICOT 通知。Worker 的未壓縮 bundle（Wrangler `Total Upload`）仍低於 64 MiB，且沒有把辭典打進 bundle。
+- `pnpm check`、`pnpm test:e2e` 全綠。
+
+### 測試計畫
+
+**Vitest**
+
+- 用固定句子與一組假卡片，斷詞後的 lemma 對得到 `vocab`，pattern 對得到 `grammar`；功能詞被排除；同一次去重。
+- `canonicalizeGrammarPattern` 後，相近寫法對到同一張文法卡。
+- 計次：本機對到 +1、AI 失敗不加、收藏後下次走「卡片」路徑。
+
+**Playwright**
+
+- 上述驗收：無 AI 呼叫的本機比對、沒對到再叫 AI、收藏後再貼同一句不再叫 AI、來源徽章「卡片」／「AI」與「查 N」。
+- 手機與桌機兩種視窗。
 
 ## 開放問題
 
@@ -333,11 +483,13 @@ Parker 的 `.apkg` 太大，傳不上聊天，所以**實作前一定要先做�
 | Q4  | 沒有讀音的筆記（`vocab` 必須有讀音）：列為失敗、從注音欄位推導，還是用 AI 補（要先估成本，預算是每月 US$100，不可憑空估價）？                                                                                            | 先看盤點的數量再決定；預設列為失敗並下載報告                              |
 | Q5  | `word_lookup` 的比對鍵：只用 lemma，還是 lemma + 讀音？句子拆字常拿不到讀音。                                                                                                                                            | 查詢時以 lemma 比對、讀音有則比對；存的時候有讀音就存                     |
 | Q6  | Anki 的暫停、埋藏卡片與 Cloze 筆記要不要匯入？                                                                                                                                                                           | 先只計數回報                                                              |
-| Q7  | 句子輸入要不要一律呼叫 AI（現行行為，建議維持）；下拉只在單行短字出現的長度上限（提議 20 字、無換行，數字是提議）                                                                                                        | 以提議值先做，之後依使用感調整                                            |
-| Q9  | 自動拆字：用 AI 回傳的 `words`（不新增套件，只有呼叫 AI 時才有）還是本機的形態素分析套件（可以在不呼叫 AI 時也記次數，但要驗證授權與 Cloudflare Workers 的套件大小、冷啟動，這些我沒有查證）？                           | v1 用 AI 的 `words`，把「抽取單字」包成純函式，之後可換成本機分析         |
+| Q7  | 下拉只在單行短字出現的長度上限（提議 20 字、無換行，數字是提議）                                                                                                                                                         | 以提議值先做，之後依使用感調整                                            |
 | Q10 | 要不要匯入「牌組」對應：Anki 牌組是否對應到拾い語的 `deck`，還是全部放預設牌組、牌組名加成標籤？                                                                                                                         | 全部放預設牌組，牌組名轉成標籤                                            |
+| Q11 | 本機斷詞的辭典檔要放在哪：若單一檔超過 Workers 靜態資產 25 MiB 上限，改放 R2；辭典版本（IPADIC 或其他）以實測後再定                                                                                                      | 先量 Lindera 官方 Release 的 IPADIC 檔案大小，再決定靜態資產或 R2         |
 
 已決議（2026/12/3）：
 
 - **Q8**：直接用 Anki 的記憶狀態（`s`／`d`／`decay`，以及 `due` 與最後複習時間）種入 `review_state`。不用 `revlog` 重放來算排程。`revlog` 若匯入，只當歷史，不驅動排程。
 - 「常查但還沒收藏」不做。查詢次數只以「查 N」徽章顯示，不另設門檻。
+- **Q9**：改為本機形態素分析，AI 只作沒對到時的備援（見 S3.5d）。建議採用 `lindera-wasm`，在瀏覽器執行，辭典另外載入，不打進 Worker bundle。
+- 句子輸入不再一律呼叫 AI（原 Q7 前半）：貼上句子後先本機比對，只有沒對到的部分或使用者明確要求時才呼叫 AI。

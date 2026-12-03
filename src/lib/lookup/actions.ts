@@ -1,6 +1,11 @@
 "use server";
 
-import { normalizeLemma, normalizeReading } from "@/lib/cards/dedupe";
+import {
+  canonicalizeGrammarPattern,
+  normalizeLemma,
+  normalizeReading,
+} from "@/lib/cards/dedupe";
+import { lookupKeyId } from "@/lib/lookup/keys";
 import { cardSpokenText } from "@/lib/cards/spoken";
 import { isCardType, type CardType } from "@/lib/cards/types";
 import { bumpLookupKeys } from "@/lib/lookup/bump";
@@ -45,7 +50,7 @@ export async function searchLookup(query: string): Promise<LookupMatch[]> {
     supabase.from("card").select("id, type, lemma, reading, pattern, text, meaning_zh"),
     supabase
       .from("word_lookup")
-      .select("card_id, lemma_key, reading_key, lookup_count, last_looked_up_at"),
+      .select("card_id, kind, lemma_key, reading_key, lookup_count, last_looked_up_at"),
   ]);
   if (error || !cards) return [];
   const rows = weightRows(lookups ?? []);
@@ -100,14 +105,18 @@ export async function openLookupCard(
     .limit(1)
     .maybeSingle();
 
-  const lemmaKey = normalizeLemma(card.lemma || card.pattern || card.text || "");
-  const readingKey = normalizeReading(card.reading ?? "");
+  const grammar = card.type === "grammar";
+  const lemmaKey = grammar
+    ? canonicalizeGrammarPattern(card.pattern ?? "")
+    : normalizeLemma(card.lemma || card.text || "");
+  const readingKey = grammar ? "" : normalizeReading(card.reading ?? "");
+  const kind = grammar ? "grammar" : "vocab";
   let lookupCount = 0;
   if (lemmaKey) {
     const counts = await bumpLookupKeys(supabase, [
-      { lemmaKey, readingKey, cardId: card.id },
+      { kind, lemmaKey, readingKey, cardId: card.id },
     ]);
-    lookupCount = counts.get(`${lemmaKey}\u001f${readingKey}`) ?? 0;
+    lookupCount = counts.get(lookupKeyId({ kind, lemmaKey, readingKey })) ?? 0;
   }
 
   return {
@@ -128,6 +137,7 @@ export async function openLookupCard(
 function weightRows(
   rows: readonly {
     card_id: string | null;
+    kind: string;
     lemma_key: string;
     reading_key: string;
     lookup_count: number;
@@ -136,6 +146,7 @@ function weightRows(
 ): LookupWeightRow[] {
   return rows.map((row) => ({
     cardId: row.card_id,
+    kind: row.kind === "grammar" ? "grammar" : "vocab",
     lemmaKey: row.lemma_key,
     readingKey: row.reading_key,
     lookupCount: row.lookup_count,

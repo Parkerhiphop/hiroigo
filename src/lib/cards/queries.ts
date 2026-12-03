@@ -26,10 +26,11 @@ export async function listCards(
 
   const { data: lookupRows, error: lookupError } = await supabase
     .from("word_lookup")
-    .select("card_id, lemma_key, reading_key, lookup_count, last_looked_up_at");
+    .select("card_id, kind, lemma_key, reading_key, lookup_count, last_looked_up_at");
   if (lookupError) return { cards: [], error: "卡片沒有載入成功。" };
   const weights: LookupWeightRow[] = (lookupRows ?? []).map((row) => ({
     cardId: row.card_id,
+    kind: row.kind === "grammar" ? "grammar" : "vocab",
     lemmaKey: row.lemma_key,
     readingKey: row.reading_key,
     lookupCount: row.lookup_count,

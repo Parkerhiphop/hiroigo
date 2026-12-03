@@ -31,7 +31,7 @@ test("matches a saved card before AI and badges lookup counts", async ({ page })
   await expect(opened.getByText("放棄")).toBeVisible();
   await expect(opened.getByText("查 1")).toBeVisible();
   const afterMatch = await page.request.get("/api/e2e/ai-calls");
-  expect(await afterMatch.json()).toEqual({ calls: 0 });
+  expect(await afterMatch.json()).toMatchObject({ calls: 0 });
 
   await page.getByLabel("日文").fill("ぐだぐだ");
   await expect(page.getByText("沒有符合的單字")).toBeVisible();
@@ -50,9 +50,13 @@ test("matches a saved card before AI and badges lookup counts", async ({ page })
     .getByLabel("日文")
     .fill("これはテストのための長い文章で、生物という単語を含んでいます。");
   await page.getByRole("button", { name: "解析", exact: true }).click();
+  await page.getByRole("button", { name: "整句交給 AI" }).click();
   await expect(page.getByText("解析完成：これはテストのための長い文章")).toBeVisible();
-  const content = page.getByRole("listitem").filter({ hasText: "生物" }).first();
-  await expect(content.getByText("查 1")).toBeVisible();
+  const content = page
+    .getByRole("listitem")
+    .filter({ hasText: "生物" })
+    .filter({ hasText: "查 1" });
+  await expect(content).toBeVisible();
   const particle = page.getByRole("listitem").filter({ hasText: "助詞" });
   await expect(particle.getByText(/^查 /)).toHaveCount(0);
 

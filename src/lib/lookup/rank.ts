@@ -1,4 +1,8 @@
-import { normalizeLemma, normalizeReading } from "@/lib/cards/dedupe";
+import {
+  canonicalizeGrammarPattern,
+  normalizeLemma,
+  normalizeReading,
+} from "@/lib/cards/dedupe";
 import type { CardType } from "@/lib/cards/types";
 
 export const LOOKUP_QUERY_MAX = 20;
@@ -15,10 +19,16 @@ export type LookupCard = {
   lastLookedUpAt: string | null;
 };
 
-/** A single line of at most 20 characters uses the saved-card dropdown. */
+const SENTENCE_MARK = /[。！？!?]/u;
+
+/**
+ * A single line of at most 20 characters, without sentence punctuation,
+ * uses the saved-card dropdown. A period makes it a sentence even when it
+ * is shorter than that: the local-analysis example is 15 characters.
+ */
 export function isLookupQuery(text: string): boolean {
   const trimmed = text.trim();
-  if (!trimmed || trimmed.includes("\n")) return false;
+  if (!trimmed || trimmed.includes("\n") || SENTENCE_MARK.test(trimmed)) return false;
   return [...trimmed].length <= LOOKUP_QUERY_MAX;
 }
 
@@ -61,28 +71,45 @@ export type LookupWeightRow = {
   readingKey: string;
   lookupCount: number;
   lastLookedUpAt: string;
+  kind?: "vocab" | "grammar";
 };
 
-/** Badge count for a saved card. A linked row wins; otherwise vocab matches lemma and reading. */
+function rowMatchesCard(
+  row: LookupWeightRow,
+  card: {
+    type: CardType;
+    lemma: string | null;
+    reading: string | null;
+    pattern?: string | null;
+  },
+): boolean {
+  const kind = row.kind ?? "vocab";
+  if (card.type === "grammar") {
+    if (kind !== "grammar" || !card.pattern) return false;
+    return (
+      row.lemmaKey === canonicalizeGrammarPattern(card.pattern) && row.readingKey === ""
+    );
+  }
+  if (kind !== "vocab" || card.type !== "vocab" || !card.lemma) return false;
+  if (row.lemmaKey !== normalizeLemma(card.lemma)) return false;
+  const reading = normalizeReading(card.reading ?? "");
+  return row.readingKey === "" || row.readingKey === reading;
+}
+
+/** Badge count for a saved card. A linked row wins; otherwise the lemma or pattern key. */
 export function weightForCard(
   card: {
     id: string;
     type: CardType;
     lemma: string | null;
     reading: string | null;
+    pattern?: string | null;
   },
   rows: readonly LookupWeightRow[],
 ): { lookupCount: number; lastLookedUpAt: string | null } {
   const linked = rows.filter((row) => row.cardId === card.id);
   const pool =
-    linked.length > 0
-      ? linked
-      : rows.filter((row) => {
-          if (card.type !== "vocab" || !card.lemma) return false;
-          if (row.lemmaKey !== normalizeLemma(card.lemma)) return false;
-          const reading = normalizeReading(card.reading ?? "");
-          return row.readingKey === "" || row.readingKey === reading;
-        });
+    linked.length > 0 ? linked : rows.filter((row) => rowMatchesCard(row, card));
   const best = pool
     .slice()
     .sort(

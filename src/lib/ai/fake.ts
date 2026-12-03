@@ -1,6 +1,8 @@
 import { FAKE_TRANSCRIPT, fakeInterviewRewrite } from "@/lib/interview/fake-rewrite";
 import { isLookupQuery } from "@/lib/lookup/rank";
 
+import { ANALYZE_MISSES_MARK } from "./prompt";
+
 import type { AnalyzeResponse } from "./schema";
 import type {
   AiAudioRequest,
@@ -9,14 +11,27 @@ import type {
   AiProvider,
 } from "./provider";
 
-const fakeCallState = globalThis as { __hiroigoFakeAnalyzeCalls?: number };
+type FakeAnalyzeLog = { count: number; inputs: string[] };
 
-export function fakeAnalyzeCallCount(): number {
-  return fakeCallState.__hiroigoFakeAnalyzeCalls ?? 0;
+const fakeCallState = globalThis as {
+  __hiroigoFakeAnalyzeByActor?: Map<string, FakeAnalyzeLog>;
+};
+
+function logs(): Map<string, FakeAnalyzeLog> {
+  fakeCallState.__hiroigoFakeAnalyzeByActor ??= new Map();
+  return fakeCallState.__hiroigoFakeAnalyzeByActor;
 }
 
-export function resetFakeAnalyzeCalls(): void {
-  fakeCallState.__hiroigoFakeAnalyzeCalls = 0;
+export function fakeAnalyzeCallCount(actor = ""): number {
+  return logs().get(actor)?.count ?? 0;
+}
+
+export function fakeAnalyzeInputs(actor = ""): readonly string[] {
+  return logs().get(actor)?.inputs ?? [];
+}
+
+export function resetFakeAnalyzeCalls(actor = ""): void {
+  logs().set(actor, { count: 0, inputs: [] });
 }
 
 export class FakeAiProvider implements AiProvider {
@@ -33,7 +48,19 @@ export class FakeAiProvider implements AiProvider {
         usage: { provider: "fake", model: "fake", inputTokens: 0, outputTokens: 0 },
       };
     }
-    fakeCallState.__hiroigoFakeAnalyzeCalls = fakeAnalyzeCallCount() + 1;
+    const actor = request.actor ?? "";
+    const current = logs().get(actor) ?? { count: 0, inputs: [] };
+    logs().set(actor, {
+      count: current.count + 1,
+      inputs: [...current.inputs, request.user].slice(-40),
+    });
+    if (request.user.startsWith(ANALYZE_MISSES_MARK)) {
+      return {
+        ok: true,
+        text: JSON.stringify(fakeUnmatchedAnalyze(request.user)),
+        usage: { provider: "fake", model: "fake", inputTokens: 0, outputTokens: 0 },
+      };
+    }
     const input = request.user.replace(/^Analyze this input:\n\n/, "");
     if (input.trim() === "失敗測試") {
       return {
@@ -159,6 +186,57 @@ export function fakeAnalyzeOutput(input: string): AnalyzeResponse {
       },
     ],
   };
+}
+
+export function fakeUnmatchedAnalyze(prompt: string): AnalyzeResponse {
+  const spans = prompt
+    .split("\n")
+    .filter((line) => line.startsWith("- "))
+    .map((line) => line.slice(2).trim())
+    .filter((span) => span.length > 0)
+    .slice(0, 8);
+  const items = spans.length > 0 ? spans : ["不明"];
+  return {
+    result: {
+      summaryZh: `只補上還沒對到的 ${items.length} 處。`,
+      words: items.map((span) => ({
+        surface: span,
+        reading: readingFor(span),
+        partOfSpeech: span.includes("ぐだぐだ") ? "副詞" : "名詞",
+        meaningZh: meaningFor(span),
+        baseForm: span,
+        inflection: "",
+      })),
+      grammarPoints: [],
+      corrections: [],
+      register: { label: "不適用", noteZh: "" },
+    },
+    suggestedCards: items.map((span) => ({
+      type: "vocab",
+      lemma: span,
+      reading: readingFor(span),
+      pattern: "",
+      text: "",
+      meaningZh: meaningFor(span),
+      notes: "",
+      tags: [],
+      snippet: "",
+      translation: "",
+      contextNote: "",
+    })),
+  };
+}
+
+function readingFor(span: string): string {
+  if (/^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u.test(span)) return span;
+  if (span === "場合") return "ばあい";
+  return "よみ";
+}
+
+function meaningFor(span: string): string {
+  if (span.includes("ぐだぐだ")) return "拖拖拉拉、不乾脆";
+  if (span === "場合") return "場合、情況";
+  return `「${span}」`;
 }
 
 function fakeWordLookup(word: string): AnalyzeResponse {

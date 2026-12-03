@@ -18,7 +18,8 @@ test("paste, keep the new cards, and leave the saved one unchecked", async ({ pa
   await page.getByRole("link", { name: "解析" }).click();
   await expect(page.getByRole("heading", { name: "解析" })).toBeVisible();
   await page.getByLabel("日文").fill("私は昨日、映画を見ましたでした。");
-  await page.getByRole("button", { name: "用 AI 解析（會呼叫 AI，計入用量）" }).click();
+  await page.getByRole("button", { name: "解析", exact: true }).click();
+  await page.getByRole("button", { name: "整句交給 AI" }).click();
 
   await expect(
     page.getByText("解析完成：私は昨日、映画を見ましたでした。"),

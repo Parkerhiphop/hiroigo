@@ -73,6 +73,7 @@ describe("lookup ranking", () => {
     expect(isLookupQuery("あ".repeat(21))).toBe(false);
     expect(isLookupQuery("今日は\n学校")).toBe(false);
     expect(isLookupQuery("  ")).toBe(false);
+    expect(isLookupQuery("試験を諦めるわけにはいかない。")).toBe(false);
   });
 
   test("records content words once and skips a failed analysis", () => {

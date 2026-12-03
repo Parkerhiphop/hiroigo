@@ -3,7 +3,7 @@
 -- bump_word_lookup increments atomically for the signed-in user.
 begin;
 
-select plan(29);
+select plan(39);
 
 insert into auth.users (
   instance_id, id, aud, role, email,
@@ -60,13 +60,13 @@ select ok(
   not has_table_privilege('anon', 'public.review_state', 'SELECT')
     and not has_table_privilege('anon', 'public.review_log', 'SELECT')
     and not has_table_privilege('anon', 'public.word_lookup', 'SELECT')
-    and not has_function_privilege('anon', 'public.bump_word_lookup(text, text, uuid)', 'EXECUTE'),
+    and not has_function_privilege('anon', 'public.bump_word_lookup(text, text, uuid, text)', 'EXECUTE'),
   'anon has no privileges on review rows, lookups, or the bump function'
 );
 select ok(
   has_function_privilege(
     'authenticated',
-    'public.bump_word_lookup(text, text, uuid)',
+    'public.bump_word_lookup(text, text, uuid, text)',
     'EXECUTE'
   ),
   'authenticated can execute the lookup bump'
@@ -183,6 +183,71 @@ select results_eq(
   $$ select lookup_count from public.bump_word_lookup('生物', 'せいぶつ', null) $$,
   $$ values (2) $$,
   'the second lookup increments to 2 in one statement'
+);
+
+select results_eq(
+  $$ select kind from public.word_lookup where lemma_key = '生物' $$,
+  $$ values ('vocab'::text) $$,
+  'a word lookup defaults to kind vocab'
+);
+
+create temp table fsrs_snapshot as
+select due, stability, difficulty from public.review_state;
+
+select results_eq(
+  $$ select lookup_count from public.bump_word_lookup('〜わけにはいかない', '', null, 'grammar') $$,
+  $$ values (1) $$,
+  'a grammar pattern starts its own count'
+);
+
+select results_eq(
+  $$ select lookup_count from public.bump_word_lookup('〜わけにはいかない', '', null, 'grammar') $$,
+  $$ values (2) $$,
+  'the grammar pattern increments separately'
+);
+
+select results_eq(
+  $$ select lookup_count from public.word_lookup where lemma_key = '生物' and kind = 'vocab' $$,
+  $$ values (2) $$,
+  'a grammar bump does not change the vocab count'
+);
+
+select results_eq(
+  $$
+    select count(*) from public.word_lookup
+    where lemma_key = '同じ'
+  $$,
+  $$ values (0::bigint) $$,
+  'the shared-lemma fixture starts empty'
+);
+
+select lives_ok(
+  $$ select public.bump_word_lookup('同じ', '', null, 'vocab') $$,
+  'vocab kind accepts an empty reading'
+);
+
+select lives_ok(
+  $$ select public.bump_word_lookup('同じ', '', null, 'grammar') $$,
+  'the same key can also exist as grammar'
+);
+
+select results_eq(
+  $$ select count(*) from public.word_lookup where lemma_key = '同じ' $$,
+  $$ values (2::bigint) $$,
+  'vocab and grammar rows do not share a unique key'
+);
+
+select results_eq(
+  $$ select stability, difficulty, due from public.review_state $$,
+  $$ select stability, difficulty, due from fsrs_snapshot $$,
+  'lookup bumps do not change FSRS due, stability, or difficulty'
+);
+
+select throws_ok(
+  $$ select public.bump_word_lookup('生物', 'せいぶつ', null, 'other') $$,
+  '23514',
+  'kind must be vocab or grammar',
+  'lookup kind is only vocab or grammar'
 );
 
 select throws_ok(

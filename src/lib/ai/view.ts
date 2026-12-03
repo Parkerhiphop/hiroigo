@@ -3,6 +3,7 @@ import {
   normalizeLemma,
   normalizeReading,
 } from "@/lib/cards/dedupe";
+import { lookupKeyId } from "@/lib/lookup/keys";
 import type { CardType } from "@/lib/cards/types";
 
 import type { AnalyzeResponse } from "./schema";
@@ -108,7 +109,11 @@ export function withLookupCounts(
       ...word,
       lookupCount:
         counts.get(
-          `${normalizeLemma(word.baseForm)}\u001f${normalizeReading(word.reading)}`,
+          lookupKeyId({
+            kind: "vocab",
+            lemmaKey: normalizeLemma(word.baseForm),
+            readingKey: normalizeReading(word.reading),
+          }),
         ) ?? 0,
     })),
   };
