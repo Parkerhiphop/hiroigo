@@ -90,6 +90,8 @@ Do not start the next slice's tables, screens, or API calls "while you're here."
 
 The owner reviews and merges every pull request. Do not merge.
 
+Keep the `## Parker 待辦` section in `README.md` current: add items that need the owner, and tick or remove ones that are done, in the same PR as the change that causes them.
+
 A push to `main` deploys automatically after CI passes: apply Supabase migrations with `supabase db push` (already-applied versions are skipped), then `wrangler deploy`.
 
 ## Product rules
