@@ -16,15 +16,16 @@
 2. 查詢時先在下拉選單列出已有的單字；真的沒有符合才呼叫 AI。
 3. 每次查詢都累積單字的權重；解析句子時，自動拆出的單字也各累積一次。
 
-### 權重的約定（已與 Parker 說定）
+### 權重的約定（已與 Parker 說定；介面 2026/12/3 再調過）
 
 權重 = `lookup_count`（被查幾次）＋ `last_looked_up_at`（最後一次什麼時候）。
 
 - 權重**永遠不改變 FSRS 的間隔**，不改 `due`、`stability`、`difficulty`。
-- 權重只用在三件事：
+- 權重只用在兩件事：
   1. 查詢下拉的排序；
-  2. 提示收藏「常查但還沒存成卡片」的單字；
-  3. 同一個東京日到期的卡片之間的複習順序（tie-break）。
+  2. 同一個東京日到期的卡片之間的複習順序（tie-break）。
+- 不做「常查但還沒收藏」的提示或批次收藏建議。
+- 查詢次數只以小徽章「查 N」顯示在單字或卡片旁邊（下拉項目、卡片列表、S3 複習卡都一樣）。每張卡旁邊不再寫「已查 N 次」這類說明句。數字的意思最多解釋一次，例如頁面一條圖例，或徽章的 tooltip。沒查過的字不顯示徽章。
 
 ## 切成三個 PR
 
@@ -32,7 +33,7 @@
 | -------------------- | --------------------------------------------------------------------- | ------------------------- |
 | S3.5a Anki 資料分析  | 只讀檔、不寫入資料庫。產出欄位對應表與分析報告（見「Anki 資料分析」） | 無                        |
 | S3.5b 匯入           | 匯入腳本、匯入紀錄頁、去重、音檔、複習紀錄種入                        | S3.5a 核准、S3            |
-| S3.5c 查詢下拉與權重 | 查詢優先比對、`word_lookup`、權重徽章、收藏提示、佇列同日排序         | S1、S2（排序部分需要 S3） |
+| S3.5c 查詢下拉與權重 | 查詢優先比對、`word_lookup`、「查 N」徽章、佇列同日排序               | S1、S2（排序部分需要 S3） |
 
 三個 PR 的順序是 a → b；c 可以和 b 並行，也可以先於 b。
 
@@ -40,16 +41,16 @@
 
 低保真，範例資料，手機 390px 與桌機 860px 並排，SVG 直接在 GitHub 上看。
 
-| 狀態                       | 線稿                                                                      | 屬於                     |
-| -------------------------- | ------------------------------------------------------------------------- | ------------------------ |
-| 匯入入口                   | [01-import-entry](anki-import/wireframes/01-import-entry.svg)             | S3.5b（見 Q1，可能省略） |
-| 欄位對應確認（含試跑）     | [02-mapping-review](anki-import/wireframes/02-mapping-review.svg)         | S3.5b（見 Q1，可能省略） |
-| 匯入進度                   | [03-progress](anki-import/wireframes/03-progress.svg)                     | S3.5b                    |
-| 部分失敗                   | [04-partial-errors](anki-import/wireframes/04-partial-errors.svg)         | S3.5b                    |
-| 完成摘要                   | [05-done](anki-import/wireframes/05-done.svg)                             | S3.5b                    |
-| 查詢下拉：有符合           | [06-lookup-matches](anki-import/wireframes/06-lookup-matches.svg)         | S3.5c                    |
-| 查詢：沒有符合 → AI        | [07-lookup-no-match-ai](anki-import/wireframes/07-lookup-no-match-ai.svg) | S3.5c                    |
-| 句子分析後的權重與收藏提示 | [08-weight-and-suggest](anki-import/wireframes/08-weight-and-suggest.svg) | S3.5c                    |
+| 狀態                     | 線稿                                                                      | 屬於                     |
+| ------------------------ | ------------------------------------------------------------------------- | ------------------------ |
+| 匯入入口                 | [01-import-entry](anki-import/wireframes/01-import-entry.svg)             | S3.5b（見 Q1，可能省略） |
+| 欄位對應確認（含試跑）   | [02-mapping-review](anki-import/wireframes/02-mapping-review.svg)         | S3.5b（見 Q1，可能省略） |
+| 匯入進度                 | [03-progress](anki-import/wireframes/03-progress.svg)                     | S3.5b                    |
+| 部分失敗                 | [04-partial-errors](anki-import/wireframes/04-partial-errors.svg)         | S3.5b                    |
+| 完成摘要                 | [05-done](anki-import/wireframes/05-done.svg)                             | S3.5b                    |
+| 查詢下拉：有符合         | [06-lookup-matches](anki-import/wireframes/06-lookup-matches.svg)         | S3.5c                    |
+| 查詢：沒有符合 → AI      | [07-lookup-no-match-ai](anki-import/wireframes/07-lookup-no-match-ai.svg) | S3.5c                    |
+| 句子分析後的查詢次數徽章 | [08-lookup-count](anki-import/wireframes/08-lookup-count.svg)             | S3.5c                    |
 
 ![匯入欄位對應確認](anki-import/wireframes/02-mapping-review.svg)
 
@@ -59,7 +60,7 @@
 
 ![查詢沒有符合改用 AI](anki-import/wireframes/07-lookup-no-match-ai.svg)
 
-![句子分析與收藏提示](anki-import/wireframes/08-weight-and-suggest.svg)
+![句子分析後的查詢次數徽章](anki-import/wireframes/08-lookup-count.svg)
 
 ### 匯入流程的狀態轉換
 
@@ -95,7 +96,7 @@ stateDiagram-v2
   Analyzing --> Error: AI 失敗 → 不記次數
   [*] --> SentenceSubmit: 貼上句子或文章送出
   SentenceSubmit --> Analyzing: 一律呼叫 AI（現行行為）
-  Result --> Suggest: 拆出的單字各 +1，常查未收藏的出現提示
+  Result --> Shown: 拆出的單字各 +1，旁邊顯示「查 N」徽章
 ```
 
 ## 範圍
@@ -122,20 +123,21 @@ stateDiagram-v2
   - 在下拉選到一個字：該字 +1。
   - 呼叫 AI 解析單字：該字 +1。
   - 解析句子：拆出的每個單字各 +1（同一次送出同一個字只算一次，助詞等功能詞不計）。
-- 下拉排序依權重；顯示「已查 N 次」徽章與最近查詢日。
-- 「常查但還沒收藏」提示：查過 ≥ 3 次且尚未存成卡片的單字（3 是提議值，見 Q7），可勾選批次收藏，沿用 S2 的批次收藏元件。
-- S3 佇列的同日排序：同一個東京日到期的卡片，權重高的排前面。
+- 下拉排序依權重。每個已查過的單字或卡片旁邊只放小徽章「查 N」，不寫「已查 N 次」，也不顯示最近查詢日。沒查過的不顯示徽章。
+- 數字的意思最多解釋一次（頁面一條圖例，或徽章的 tooltip），不要每張卡再寫一句說明。
+- 不做「常查但還沒收藏」的提示區塊。
+- S3 佇列的同日排序：同一個東京日到期的卡片，權重高的排前面。複習卡同樣只顯示「查 N」徽章。
 
 ## 這次不做
 
-- 修改 FSRS 間隔、期望記憶率、卡片難度（權重只做排序與提示）。
+- 修改 FSRS 間隔、期望記憶率、卡片難度（權重只做排序與「查 N」顯示）。
 - 匯入 Anki 的圖片、影片、LaTeX、牌組階層、標記顏色、暫停／埋藏狀態的完整還原（只回報數量，見 Q6）。
 - 把拾い語的資料匯出回 Anki（規格是 Won't）。
 - 與 AnkiWeb 或 AnkiConnect 的即時同步。
 - 為匯入的單字批次呼叫 AI 補讀音、補意思、補例句（需要先估成本與決定，見 Q4）。
 - 離線查詢（查詢仍需要連網）。
 - 全文搜尋、Pagefind、JMdict 字典（卡片的 `dict_entry_id` 仍是保留欄位）。
-- 權重的圖表、重設權重按鈕。
+- 「常查但還沒收藏」的提示或批次收藏建議；權重的圖表、重設權重按鈕。
 
 ## Anki 資料分析（給實作的 agent 的第一步）
 
@@ -201,16 +203,15 @@ Parker 的 `.apkg` 太大，傳不上聊天，所以**實作前一定要先做�
 
 ### `word_lookup`（權重）
 
-| 欄位                                      | 型別                       | 說明                                                                                                                                                               |
-| ----------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`                                      | uuid pk                    |                                                                                                                                                                    |
-| `user_id`                                 | uuid                       |                                                                                                                                                                    |
-| `lemma_key`                               | text                       | `normalizeLemma(baseForm)`                                                                                                                                         |
-| `reading_key`                             | text not null default `''` | `normalizeReading(reading)`；不知道讀音時是空字串（Q5）                                                                                                            |
-| `lookup_count`                            | integer not null default 0 | check ≥ 0                                                                                                                                                          |
-| `first_looked_up_at`、`last_looked_up_at` | timestamptz                |                                                                                                                                                                    |
-| `card_id`                                 | uuid null                  | 收藏成卡片後連回去，與 `user_id` 組合外鍵到 `card (id, user_id)`，`on delete set null`                                                                             |
-| `suggestion`                              | jsonb null                 | 最近一次 AI 解析時的建議卡片內容（`lemma`、`reading`、`meaningZh` 等），讓「常查但還沒收藏」可以不再呼叫 AI 就收藏；大小要設上限（沿用 `source.ai_output` 的做法） |
+| 欄位                                      | 型別                       | 說明                                                                                   |
+| ----------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------- |
+| `id`                                      | uuid pk                    |                                                                                        |
+| `user_id`                                 | uuid                       |                                                                                        |
+| `lemma_key`                               | text                       | `normalizeLemma(baseForm)`                                                             |
+| `reading_key`                             | text not null default `''` | `normalizeReading(reading)`；不知道讀音時是空字串（Q5）                                |
+| `lookup_count`                            | integer not null default 0 | check ≥ 0                                                                              |
+| `first_looked_up_at`、`last_looked_up_at` | timestamptz                |                                                                                        |
+| `card_id`                                 | uuid null                  | 收藏成卡片後連回去，與 `user_id` 組合外鍵到 `card (id, user_id)`，`on delete set null` |
 
 - 唯一鍵 `(user_id, lemma_key, reading_key)`；索引 `(user_id, lookup_count desc, last_looked_up_at desc)`。
 - 寫入用一個 SQL 函式（`security invoker`，所以 RLS 仍然生效）做原子的 `insert … on conflict do update set lookup_count = word_lookup.lookup_count + 1, last_looked_up_at = now()`，避免先讀再寫的競爭。
@@ -244,16 +245,16 @@ Parker 的 `.apkg` 太大，傳不上聊天，所以**實作前一定要先做�
 - 同一個檔案裡兩筆算出同一個 key：第一筆建立卡片，之後的併入。
 - 沒有讀音、算不出 key 的筆：列入 `import_error`。
 
-### 複習紀錄種入
+### 複習狀態種入
+
+已決議（2026/12/3，原 Q8）：**直接用 Anki 的記憶狀態種入 `review_state`，不用 `revlog` 重放來算出排程。**
 
 資料來源與規則（依 Anki 原始碼與欄位說明）：
 
-- 若卡片 `data` JSON 有 `s`（stability，天）與 `d`（difficulty）：Anki 已經是 FSRS 狀態，可直接作為 `review_state` 的 `stability`、`difficulty`；`due` 由 `cards.due`（複習佇列是距 `col.crt` 的天數）換算；`last_review` 取最後一筆 `revlog.id`（毫秒時間戳）。
-- 若沒有 FSRS 狀態但有 `revlog`：依時間順序（`revlog.id`）把 `ease` 1–4 的紀錄丟進同一個 `ts-fsrs` 排程函式重放，算出狀態；`ease = 0`（手動重排）以及 `type` 3、4、5（filtered、手動、重排）不重放，只計數。
-- 原始 `revlog` 轉成 `review_log` 時要用穩定的 id（例如以 `anki_import_note` 加上 `revlog.id` 算出的 UUID v5），重跑才不會重複。
-- Anki 中是新卡（`type = 0`）：不建立 `review_state`，由 S3 的新卡流程處理。
+- 卡片 `data` JSON 有 `s`（stability，天）與 `d`（difficulty）時，直接寫入 `review_state` 的 `stability`、`difficulty`；若有 `decay`（FSRS-6）一併寫入對應欄位（S3 的 `review_state` 若還沒有 `decay` 欄，在這個切片的 migration 補上）。`due` 由 `cards.due`（複習佇列是距 `col.crt` 的天數）換算；`last_review` 優先用 `data.lrt`，沒有時才取最後一筆 `revlog.id`（毫秒時間戳）。
+- 沒有 `s`／`d` 的卡（含 Anki 中仍是新卡、`type = 0`）：**不**用 `revlog` 推算狀態，也不建立 `review_state`，之後由 S3 的新卡流程處理。盤點報告要回報有多少張卡沒有記憶狀態。
+- `revlog` 仍可匯入為歷史（寫入 `review_log`，只用來之後看紀錄或訓練參數），**不得用來驅動或覆寫排程**。匯入時用穩定的 id（例如以 `anki_import_note` 加上 `revlog.id` 算出的 UUID v5），重跑才不會重複。`ease = 0`（手動重排）以及 `type` 3、4、5（filtered、手動、重排）可略過或只計數。
 - 暫停（`queue = -1`）的卡：S3 沒有暫停功能，這次只計數回報，不種入複習狀態（Q6）。
-- 哪一條路徑為主（直接用 Anki 的 `s`/`d`，還是重放 `revlog`）等看過盤點報告再決定（Q8）。
 
 ## 驗收條件
 
@@ -273,7 +274,7 @@ Parker 的 `.apkg` 太大，傳不上聊天，所以**實作前一定要先做�
 - 中途暫停或中斷後續傳，不重複也不漏。
 - 部分筆失敗時其餘照常匯入；錯誤頁列出原因與數量，可下載 CSV，可只重試失敗項目。
 - 音檔遺失的卡片仍會匯入，並被標示。
-- 有複習進度的卡片，在 S3 的今日複習中出現的時間與 Anki 一致（容許換算差，差異需在盤點報告中說明）。
+- 有 Anki 記憶狀態（`s`／`d`）的卡片，其 `review_state` 的 stability、difficulty、due 與 Anki 一致（`due` 容許換算差，差異需在盤點報告中說明）。沒有記憶狀態的卡不種入排程。若有匯入 `revlog` 當歷史，重跑不重複，且匯入前後的 `due` 不被 `revlog` 改寫。
 - 新資料表都有 RLS；別的使用者看不到匯入紀錄、音檔與權重；音檔鍵都以 `{user_id}/` 開頭。
 - 沒有任何金鑰（Supabase、Cloudflare、R2）被印出、記錄或 commit。
 
@@ -281,10 +282,11 @@ Parker 的 `.apkg` 太大，傳不上聊天，所以**實作前一定要先做�
 
 - 在解析輸入框輸入單行短字，會列出符合的卡片（比對單字、讀音、意思；輸入片假名也能對到平假名讀音）；沒有符合時顯示「沒有符合的單字」與「用 AI 解析」鈕。
 - 在有符合結果時選一個，直接開啟該卡片，**沒有呼叫 AI**（測試以假 AI 提供者斷言呼叫次數為 0）。
-- 下拉結果依權重排序，且顯示「已查 N 次」；選到的字 `lookup_count` +1。
+- 下拉結果依權重排序。已查過的項目只顯示小徽章「查 N」，不寫「已查 N 次」，也不顯示最近查詢日；沒查過的不顯示徽章。選到的字 `lookup_count` +1。
+- 卡片列表與 S3 複習卡（正面或背面）同樣只在旁邊顯示「查 N」，每張卡旁邊沒有說明句。數字的意思最多在該頁解釋一次（圖例或 tooltip）。
+- 畫面沒有「常查但還沒收藏」區塊，也沒有依查詢次數自動提示收藏。
 - AI 解析單字成功後該字 +1；AI 失敗不 +1。
-- 解析句子後，結果中的每個非功能詞各 +1，同一次送出同一個字只加一次。
-- 查過 3 次以上、尚未收藏的字出現在「常查但還沒收藏」，勾選後可批次收藏，收藏後該提示消失。
+- 解析句子後，結果中的每個非功能詞各 +1，同一次送出同一個字只加一次，徽章數字隨之更新。
 - 權重不會改變任何卡片的 `due`、`stability`、`difficulty`（有測試比對前後）。
 - 在 S3 的今日佇列中，同一個東京日到期的卡片，權重高的在前；跨日的順序不受影響。
 - 日期用東京時間，不顯示「JST」字樣。
@@ -296,8 +298,8 @@ Parker 的 `.apkg` 太大，傳不上聊天，所以**實作前一定要先做�
 - Anki 封包讀取：新版（含假 `collection.anki2`）、舊版 v1、v2；用小型的測試封包（程式產生，不放真實資料）。
 - 欄位清理：HTML、`[sound:…]`、注音括號、全形半形、片假名讀音。
 - 欄位對應與去重：同檔重複、與既有卡片重複、缺讀音。
-- 複習種入：直接用 `s`/`d`、重放 `revlog`（排除 `ease = 0`、`type` 3–5）、穩定 id 重跑不重複。
-- 權重排序與提示門檻的純函式；功能詞過濾；同一次送出去重。
+- 複習種入：只用 Anki 的 `s`／`d`／`decay`、`due` 與最後複習時間寫入 `review_state`；沒有記憶狀態的不種入排程。若匯入 `revlog` 當歷史，用穩定 id、重跑不重複，且不改寫 `due`。
+- 權重排序（下拉與同日佇列）的純函式；「查 N」顯示規則（沒查過不顯示）；功能詞過濾；同一次送出去重。
 
 **pgTAP**
 
@@ -307,7 +309,7 @@ Parker 的 `.apkg` 太大，傳不上聊天，所以**實作前一定要先做�
 **Playwright**
 
 - 匯入紀錄頁：進度、部分失敗、完成摘要（用預先寫入的假 `import_batch` 資料）。
-- 查詢：打字出下拉、鍵盤上下與 Enter、選取後不呼叫 AI、沒有符合出現 AI 鈕、句子分析後的徽章與收藏提示。
+- 查詢：打字出下拉、鍵盤上下與 Enter、選取後不呼叫 AI、沒有符合出現 AI 鈕、句子分析後單字旁出現「查 N」徽章。確認沒有「常查但還沒收藏」區塊。卡片列表與複習卡也只顯示徽章。
 - 手機與桌機兩種視窗。
 
 ## 資料來源與查證
@@ -331,7 +333,11 @@ Parker 的 `.apkg` 太大，傳不上聊天，所以**實作前一定要先做�
 | Q4  | 沒有讀音的筆記（`vocab` 必須有讀音）：列為失敗、從注音欄位推導，還是用 AI 補（要先估成本，預算是每月 US$100，不可憑空估價）？                                                                                            | 先看盤點的數量再決定；預設列為失敗並下載報告                              |
 | Q5  | `word_lookup` 的比對鍵：只用 lemma，還是 lemma + 讀音？句子拆字常拿不到讀音。                                                                                                                                            | 查詢時以 lemma 比對、讀音有則比對；存的時候有讀音就存                     |
 | Q6  | Anki 的暫停、埋藏卡片與 Cloze 筆記要不要匯入？                                                                                                                                                                           | 先只計數回報                                                              |
-| Q7  | 「常查未收藏」的門檻（提議 3 次）；句子輸入要不要一律呼叫 AI（現行行為，建議維持）；下拉只在單行短字出現的長度上限（提議 20 字、無換行，數字是提議）                                                                     | 以提議值先做，之後依使用感調整                                            |
-| Q8  | 複習種入以 Anki 的 `s`/`d` 為主，還是重放 `revlog` 為主？Anki 使用的 FSRS 版本（參數是否客製）？                                                                                                                         | 看盤點報告：有 `s`/`d` 的直接用；沒有的才重放                             |
+| Q7  | 句子輸入要不要一律呼叫 AI（現行行為，建議維持）；下拉只在單行短字出現的長度上限（提議 20 字、無換行，數字是提議）                                                                                                        | 以提議值先做，之後依使用感調整                                            |
 | Q9  | 自動拆字：用 AI 回傳的 `words`（不新增套件，只有呼叫 AI 時才有）還是本機的形態素分析套件（可以在不呼叫 AI 時也記次數，但要驗證授權與 Cloudflare Workers 的套件大小、冷啟動，這些我沒有查證）？                           | v1 用 AI 的 `words`，把「抽取單字」包成純函式，之後可換成本機分析         |
 | Q10 | 要不要匯入「牌組」對應：Anki 牌組是否對應到拾い語的 `deck`，還是全部放預設牌組、牌組名加成標籤？                                                                                                                         | 全部放預設牌組，牌組名轉成標籤                                            |
+
+已決議（2026/12/3）：
+
+- **Q8**：直接用 Anki 的記憶狀態（`s`／`d`／`decay`，以及 `due` 與最後複習時間）種入 `review_state`。不用 `revlog` 重放來算排程。`revlog` 若匯入，只當歷史，不驅動排程。
+- 「常查但還沒收藏」不做。查詢次數只以「查 N」徽章顯示，不另設門檻。

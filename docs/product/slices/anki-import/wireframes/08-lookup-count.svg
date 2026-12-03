@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1370" height="930" viewBox="0 0 1370 930" font-family="'Noto Sans CJK TC','Noto Sans CJK JP','Noto Sans TC','Noto Sans JP','Hiragino Sans','PingFang TC','Microsoft JhengHei','Yu Gothic',sans-serif">
 <rect width="1370" height="930" fill="#fafafa"/>
-<text x="40" y="46" font-size="24" fill="#2b2b2b" font-weight="bold" text-anchor="start">查詢權重 · 句子分析與收藏提示</text>
-<text x="40" y="76" font-size="14" fill="#8a8a8a" font-weight="normal" text-anchor="start">狀態：tokenizer 單字計次，提示常查未收藏</text>
+<text x="40" y="46" font-size="24" fill="#2b2b2b" font-weight="bold" text-anchor="start">查詢次數 · 句子分析與卡片列表</text>
+<text x="40" y="76" font-size="14" fill="#8a8a8a" font-weight="normal" text-anchor="start">狀態：拆出的單字與卡片列表只顯示「查 N」徽章</text>
 <text x="40" y="112" font-size="13" fill="#8a8a8a" font-weight="bold" text-anchor="start">手機 390px</text>
 <text x="470" y="112" font-size="13" fill="#8a8a8a" font-weight="bold" text-anchor="start">桌機 860px</text>
 <rect x="40" y="124" width="390" height="740" rx="28" fill="#fff" stroke="#555" stroke-width="2.5"/>
@@ -9,36 +9,36 @@
 <rect x="370" y="142" width="40" height="22" rx="11" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
 <g transform="translate(56,184)">
 <text x="0" y="22" font-size="22" fill="#2b2b2b" font-weight="bold" text-anchor="start">解析 · 句子分析後</text>
-<text x="0" y="44" font-size="13" fill="#8a8a8a" font-weight="normal" text-anchor="start">tokenizer 拆出的單字也各記一次（範例資料）</text>
+<text x="0" y="44" font-size="13" fill="#8a8a8a" font-weight="normal" text-anchor="start">拆出的單字各記一次，旁邊只顯示「查 N」（範例資料）</text>
 <rect x="0" y="64" width="358" height="48" rx="6" fill="#f6f6f6" stroke="#b5b5b5" stroke-width="1.5"/>
 <text x="12" y="84" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">試験を諦めるわけにはいかないと、先生に言われた。</text>
 <text x="12" y="102" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="start">拆出 6 個單字，查詢次數各 +1</text>
 <rect x="0" y="124" width="358" height="38" rx="6" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
 <text x="12" y="148" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">試験　考試</text>
-<text x="346" y="148" font-size="11" fill="#8a8a8a" font-weight="normal" text-anchor="end">已收藏 · 已查 9 次</text>
+<rect x="296" y="133" width="50" height="20" rx="10" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="321.0" y="147" font-size="11" fill="#2b2b2b" font-weight="normal" text-anchor="middle">查 9</text>
 <rect x="0" y="168" width="358" height="38" rx="6" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
 <text x="12" y="192" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">諦める　放棄</text>
-<text x="346" y="192" font-size="11" fill="#8a8a8a" font-weight="normal" text-anchor="end">已收藏 · 已查 13 次 ← +1</text>
+<rect x="288" y="177" width="58" height="20" rx="10" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="317.0" y="191" font-size="11" fill="#2b2b2b" font-weight="normal" text-anchor="middle">查 13</text>
 <rect x="0" y="212" width="358" height="38" rx="6" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
 <text x="12" y="236" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">先生　老師</text>
-<text x="346" y="236" font-size="11" fill="#8a8a8a" font-weight="normal" text-anchor="end">已收藏 · 已查 2 次</text>
+<rect x="296" y="221" width="50" height="20" rx="10" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="321.0" y="235" font-size="11" fill="#2b2b2b" font-weight="normal" text-anchor="middle">查 2</text>
 <rect x="0" y="256" width="358" height="38" rx="6" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
 <text x="12" y="280" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">言う　說</text>
-<text x="346" y="280" font-size="11" fill="#8a8a8a" font-weight="normal" text-anchor="end">未收藏 · 已查 4 次</text>
-<rect x="0" y="312" width="358" height="176" rx="8" fill="#f3e3b8" stroke="#b5b5b5" stroke-width="1.5"/>
-<text x="12" y="338" font-size="14" fill="#2b2b2b" font-weight="bold" text-anchor="start">常查但還沒收藏（查過 3 次以上）</text>
-<rect x="12" y="356" width="16" height="16" rx="3" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
-<text x="38" y="370" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">言う</text>
-<text x="346" y="370" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="end">4 次 · 今天</text>
-<rect x="12" y="386" width="16" height="16" rx="3" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
-<text x="38" y="400" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">確か</text>
-<text x="346" y="400" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="end">3 次 · 昨天</text>
-<rect x="12" y="416" width="16" height="16" rx="3" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
-<text x="38" y="430" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">そもそも</text>
-<text x="346" y="430" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="end">3 次 · 3 天前</text>
-<rect x="208" y="452" width="138" height="28" rx="8" fill="#555" stroke="#555" stroke-width="1.5"/>
-<text x="277.0" y="470.2" font-size="12" fill="#fff" font-weight="bold" text-anchor="middle">全部收藏</text>
-<text x="0" y="516" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="start">權重只影響排序與提示，不會改變 FSRS 的複習時間。</text>
+<rect x="296" y="265" width="50" height="20" rx="10" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="321.0" y="279" font-size="11" fill="#2b2b2b" font-weight="normal" text-anchor="middle">查 4</text>
+<text x="0" y="320" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="start">「查 N」是查詢次數。權重只影響下拉與同日複習順序，不改變 FSRS 間隔。</text>
+<text x="0" y="360" font-size="13" fill="#8a8a8a" font-weight="bold" text-anchor="start">卡片列表上的同一徽章（範例）</text>
+<rect x="0" y="376" width="358" height="42" rx="6" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="12" y="402" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">諦める　あきらめる · 放棄</text>
+<rect x="288" y="387" width="58" height="20" rx="10" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="317.0" y="401" font-size="11" fill="#2b2b2b" font-weight="normal" text-anchor="middle">查 13</text>
+<rect x="0" y="424" width="358" height="42" rx="6" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="12" y="450" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">試験　しけん · 考試</text>
+<rect x="296" y="435" width="50" height="20" rx="10" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="321.0" y="449" font-size="11" fill="#2b2b2b" font-weight="normal" text-anchor="middle">查 9</text>
 </g>
 <rect x="40" y="800" width="390" height="64" rx="0" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
 <rect x="69.0" y="812" width="20" height="16" rx="4" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
@@ -67,36 +67,36 @@
 <text x="518" y="398" font-size="14" fill="#8a8a8a" font-weight="normal" text-anchor="start">就活</text>
 <g transform="translate(725.0,154)">
 <text x="0" y="22" font-size="22" fill="#2b2b2b" font-weight="bold" text-anchor="start">解析 · 句子分析後</text>
-<text x="0" y="44" font-size="13" fill="#8a8a8a" font-weight="normal" text-anchor="start">tokenizer 拆出的單字也各記一次（範例資料）</text>
+<text x="0" y="44" font-size="13" fill="#8a8a8a" font-weight="normal" text-anchor="start">拆出的單字各記一次，旁邊只顯示「查 N」（範例資料）</text>
 <rect x="0" y="64" width="520" height="48" rx="6" fill="#f6f6f6" stroke="#b5b5b5" stroke-width="1.5"/>
 <text x="12" y="84" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">試験を諦めるわけにはいかないと、先生に言われた。</text>
 <text x="12" y="102" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="start">拆出 6 個單字，查詢次數各 +1</text>
 <rect x="0" y="124" width="520" height="38" rx="6" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
 <text x="12" y="148" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">試験　考試</text>
-<text x="508" y="148" font-size="11" fill="#8a8a8a" font-weight="normal" text-anchor="end">已收藏 · 已查 9 次</text>
+<rect x="458" y="133" width="50" height="20" rx="10" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="483.0" y="147" font-size="11" fill="#2b2b2b" font-weight="normal" text-anchor="middle">查 9</text>
 <rect x="0" y="168" width="520" height="38" rx="6" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
 <text x="12" y="192" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">諦める　放棄</text>
-<text x="508" y="192" font-size="11" fill="#8a8a8a" font-weight="normal" text-anchor="end">已收藏 · 已查 13 次 ← +1</text>
+<rect x="450" y="177" width="58" height="20" rx="10" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="479.0" y="191" font-size="11" fill="#2b2b2b" font-weight="normal" text-anchor="middle">查 13</text>
 <rect x="0" y="212" width="520" height="38" rx="6" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
 <text x="12" y="236" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">先生　老師</text>
-<text x="508" y="236" font-size="11" fill="#8a8a8a" font-weight="normal" text-anchor="end">已收藏 · 已查 2 次</text>
+<rect x="458" y="221" width="50" height="20" rx="10" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="483.0" y="235" font-size="11" fill="#2b2b2b" font-weight="normal" text-anchor="middle">查 2</text>
 <rect x="0" y="256" width="520" height="38" rx="6" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
 <text x="12" y="280" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">言う　說</text>
-<text x="508" y="280" font-size="11" fill="#8a8a8a" font-weight="normal" text-anchor="end">未收藏 · 已查 4 次</text>
-<rect x="0" y="312" width="520" height="176" rx="8" fill="#f3e3b8" stroke="#b5b5b5" stroke-width="1.5"/>
-<text x="12" y="338" font-size="14" fill="#2b2b2b" font-weight="bold" text-anchor="start">常查但還沒收藏（查過 3 次以上）</text>
-<rect x="12" y="356" width="16" height="16" rx="3" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
-<text x="38" y="370" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">言う</text>
-<text x="508" y="370" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="end">4 次 · 今天</text>
-<rect x="12" y="386" width="16" height="16" rx="3" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
-<text x="38" y="400" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">確か</text>
-<text x="508" y="400" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="end">3 次 · 昨天</text>
-<rect x="12" y="416" width="16" height="16" rx="3" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
-<text x="38" y="430" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">そもそも</text>
-<text x="508" y="430" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="end">3 次 · 3 天前</text>
-<rect x="370" y="452" width="138" height="28" rx="8" fill="#555" stroke="#555" stroke-width="1.5"/>
-<text x="439.0" y="470.2" font-size="12" fill="#fff" font-weight="bold" text-anchor="middle">全部收藏</text>
-<text x="0" y="516" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="start">權重只影響排序與提示，不會改變 FSRS 的複習時間。</text>
+<rect x="458" y="265" width="50" height="20" rx="10" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="483.0" y="279" font-size="11" fill="#2b2b2b" font-weight="normal" text-anchor="middle">查 4</text>
+<text x="0" y="320" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="start">「查 N」是查詢次數。權重只影響下拉與同日複習順序，不改變 FSRS 間隔。</text>
+<text x="0" y="360" font-size="13" fill="#8a8a8a" font-weight="bold" text-anchor="start">卡片列表上的同一徽章（範例）</text>
+<rect x="0" y="376" width="520" height="42" rx="6" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="12" y="402" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">諦める　あきらめる · 放棄</text>
+<rect x="450" y="387" width="58" height="20" rx="10" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="479.0" y="401" font-size="11" fill="#2b2b2b" font-weight="normal" text-anchor="middle">查 13</text>
+<rect x="0" y="424" width="520" height="42" rx="6" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="12" y="450" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">試験　しけん · 考試</text>
+<rect x="458" y="435" width="50" height="20" rx="10" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="483.0" y="449" font-size="11" fill="#2b2b2b" font-weight="normal" text-anchor="middle">查 9</text>
 </g>
 <text x="40" y="916" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="start">低保真線稿・範例資料，不是真實內容或最終視覺</text>
 </svg>

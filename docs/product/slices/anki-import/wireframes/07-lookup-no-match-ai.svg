@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1370" height="930" viewBox="0 0 1370 930" font-family="'Noto Sans CJK TC','Noto Sans CJK JP','Noto Sans TC','Noto Sans JP','Hiragino Sans','PingFang TC','Microsoft JhengHei','Yu Gothic',sans-serif">
 <rect width="1370" height="930" fill="#fafafa"/>
 <text x="40" y="46" font-size="24" fill="#2b2b2b" font-weight="bold" text-anchor="start">查詢 · 沒有符合改用 AI</text>
-<text x="40" y="76" font-size="14" fill="#8a8a8a" font-weight="normal" text-anchor="start">狀態：無符合 → 呼叫 AI → 結果</text>
+<text x="40" y="76" font-size="14" fill="#8a8a8a" font-weight="normal" text-anchor="start">狀態：無符合 → 呼叫 AI → 結果，旁邊是「查 N」</text>
 <text x="40" y="112" font-size="13" fill="#8a8a8a" font-weight="bold" text-anchor="start">手機 390px</text>
 <text x="470" y="112" font-size="13" fill="#8a8a8a" font-weight="bold" text-anchor="start">桌機 860px</text>
 <rect x="40" y="124" width="390" height="740" rx="28" fill="#fff" stroke="#555" stroke-width="2.5"/>
@@ -22,10 +22,11 @@
 <text x="12" y="312" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">AI 解析中…（約數秒）</text>
 <rect x="0" y="350" width="358" height="130" rx="6" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
 <text x="12" y="376" font-size="14" fill="#2b2b2b" font-weight="bold" text-anchor="start">結果：ぐだぐだ（副詞）· 拖拖拉拉、不乾脆</text>
+<rect x="292" y="362" width="50" height="20" rx="10" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="317.0" y="376" font-size="11" fill="#2b2b2b" font-weight="normal" text-anchor="middle">查 1</text>
 <text x="12" y="402" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">建議卡片：☑ ぐだぐだ</text>
-<text x="12" y="424" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="start">查詢紀錄：已記下 1 次，尚未收藏</text>
-<rect x="12" y="438" width="120" height="32" rx="8" fill="#555" stroke="#555" stroke-width="1.5"/>
-<text x="72.0" y="458.55" font-size="13" fill="#fff" font-weight="bold" text-anchor="middle">收藏</text>
+<rect x="12" y="430" width="120" height="32" rx="8" fill="#555" stroke="#555" stroke-width="1.5"/>
+<text x="72.0" y="450.55" font-size="13" fill="#fff" font-weight="bold" text-anchor="middle">收藏</text>
 </g>
 <rect x="40" y="800" width="390" height="64" rx="0" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
 <rect x="69.0" y="812" width="20" height="16" rx="4" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
@@ -67,10 +68,11 @@
 <text x="12" y="312" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">AI 解析中…（約數秒）</text>
 <rect x="0" y="350" width="520" height="130" rx="6" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
 <text x="12" y="376" font-size="14" fill="#2b2b2b" font-weight="bold" text-anchor="start">結果：ぐだぐだ（副詞）· 拖拖拉拉、不乾脆</text>
+<rect x="454" y="362" width="50" height="20" rx="10" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="479.0" y="376" font-size="11" fill="#2b2b2b" font-weight="normal" text-anchor="middle">查 1</text>
 <text x="12" y="402" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">建議卡片：☑ ぐだぐだ</text>
-<text x="12" y="424" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="start">查詢紀錄：已記下 1 次，尚未收藏</text>
-<rect x="12" y="438" width="120" height="32" rx="8" fill="#555" stroke="#555" stroke-width="1.5"/>
-<text x="72.0" y="458.55" font-size="13" fill="#fff" font-weight="bold" text-anchor="middle">收藏</text>
+<rect x="12" y="430" width="120" height="32" rx="8" fill="#555" stroke="#555" stroke-width="1.5"/>
+<text x="72.0" y="450.55" font-size="13" fill="#fff" font-weight="bold" text-anchor="middle">收藏</text>
 </g>
 <text x="40" y="916" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="start">低保真線稿・範例資料，不是真實內容或最終視覺</text>
 </svg>
