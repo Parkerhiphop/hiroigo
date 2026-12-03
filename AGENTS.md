@@ -101,3 +101,11 @@ A push to `main` deploys automatically after CI passes: apply Supabase migration
 ## Slices
 
 For status, PR links, and slice docs, see `docs/product/slices/README.md`. Implementation follows the `implement-slice` skill.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
