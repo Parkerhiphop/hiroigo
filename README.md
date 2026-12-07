@@ -13,10 +13,7 @@ Personal Japanese-learning and interview-practice app (code name `hiroigo`). Sli
 
 只列需要你親自處理的事。
 
-- [ ] 合併任何 PR 之前，先到 [Supabase 後台](https://supabase.com/dashboard/project/qwmirkerbtnabxylqkqv) 恢復已暫停的正式專案（ref `qwmirkerbtnabxylqkqv`）。否則 `main` 的自動部署會在 migration 那一步失敗，正式網站也連不到資料庫。
-- [ ] 依序合併：[PR #11](https://github.com/Parkerhiphop/hiroigo/pull/11)（S3 / S3.5 規格與線稿）→ [PR #12](https://github.com/Parkerhiphop/hiroigo/pull/12)（S3a 線上 FSRS 複習與查詢次數）→ 接在 #12 之上的 S3.5d 本機優先句子分析 PR（進行中）。每合併一次，到 [Actions](https://github.com/Parkerhiphop/hiroigo/actions) 確認部署是否成功。
 - [ ] 提供 Anki 資料：先匯出一份不含媒體、但含複習排程的 `.apkg`，供格式分析（S3.5a）；之後再提供含媒體的完整匯出，供實際匯入（S3.5b）。也請決定匯入腳本要在本機跑，還是從 Google Drive 讀檔。細節見 [docs/product/slices/anki-import.md](docs/product/slices/anki-import.md)。
-- [ ] 檢視並合併 Next.js 16.5.0 安全性升級：[PR #14](https://github.com/Parkerhiphop/hiroigo/pull/14)。和 #12 會在 `pnpm-lock.yaml` 衝突，保留兩邊的 `package.json` 修改後重跑 `pnpm install`。
 - [ ] 檢視 [docs/product/slices/s3.md](docs/product/slices/s3.md) 與 [docs/product/slices/anki-import.md](docs/product/slices/anki-import.md) 裡尚未決定的問題。除非你提出不同意見，agent 會依文件中的建議預設實作。
 
 ## Stack
