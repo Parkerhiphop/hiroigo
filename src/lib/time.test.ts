@@ -7,6 +7,9 @@ import {
   APP_TIME_ZONE,
   formatAppDate,
   formatAppDateTime,
+  formatAppDayLabel,
+  startOfAppDay,
+  startOfNextAppDay,
   studyDayStart,
 } from "@/lib/time";
 
@@ -34,6 +37,33 @@ describe("app time zone", () => {
     expect(tokyo).toMatch(/11月10日/);
     expect(taipei).toMatch(/11月9日/);
     expect(formatAppDate(CROSSING)).toMatch(/11月10日/);
+  });
+
+  test("starts the next app day at Tokyo midnight across the day, month, and year", () => {
+    const beforeMidnight = new Date("2026-12-02T14:59:00.000Z");
+    const midnight = new Date("2026-12-02T15:00:00.000Z");
+    const justAfter = new Date("2026-12-02T15:01:00.000Z");
+    expect(startOfAppDay(beforeMidnight).toISOString()).toBe("2026-12-01T15:00:00.000Z");
+    expect(startOfNextAppDay(beforeMidnight).toISOString()).toBe(
+      "2026-12-02T15:00:00.000Z",
+    );
+    expect(startOfNextAppDay(midnight).toISOString()).toBe("2026-12-03T15:00:00.000Z");
+    expect(startOfNextAppDay(justAfter).toISOString()).toBe("2026-12-03T15:00:00.000Z");
+    expect(startOfNextAppDay(new Date("2026-01-31T15:00:00.000Z")).toISOString()).toBe(
+      "2026-02-01T15:00:00.000Z",
+    );
+    expect(startOfNextAppDay(new Date("2026-12-31T14:59:00.000Z")).toISOString()).toBe(
+      "2026-12-31T15:00:00.000Z",
+    );
+    expect(startOfNextAppDay(new Date("2026-12-31T15:00:00.000Z")).toISOString()).toBe(
+      "2027-01-01T15:00:00.000Z",
+    );
+  });
+
+  test("labels the Tokyo calendar day without a zone abbreviation", () => {
+    const label = formatAppDayLabel(new Date("2026-12-02T15:30:00.000Z"));
+    expect(label).toBe("2026/12/3（四）");
+    expect(label).not.toMatch(/JST|日本標準時/);
   });
 
   test("returns an unparseable timestamp unchanged", () => {

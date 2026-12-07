@@ -2,6 +2,7 @@ import "server-only";
 
 import type { LibraryCard, LibraryContext } from "@/lib/cards/library";
 import { isCardType, type CardType } from "@/lib/cards/types";
+import { weightForCard, type LookupWeightRow } from "@/lib/lookup/rank";
 import { createClient } from "@/lib/supabase/server";
 
 export type { LibraryCard, LibraryContext };
@@ -22,6 +23,19 @@ export async function listCards(
   if (error) return { cards: [], error: "卡片沒有載入成功。" };
   const rows = data ?? [];
   if (rows.length === 0) return { cards: [], error: null };
+
+  const { data: lookupRows, error: lookupError } = await supabase
+    .from("word_lookup")
+    .select("card_id, kind, lemma_key, reading_key, lookup_count, last_looked_up_at");
+  if (lookupError) return { cards: [], error: "卡片沒有載入成功。" };
+  const weights: LookupWeightRow[] = (lookupRows ?? []).map((row) => ({
+    cardId: row.card_id,
+    kind: row.kind === "grammar" ? "grammar" : "vocab",
+    lemmaKey: row.lemma_key,
+    readingKey: row.reading_key,
+    lookupCount: row.lookup_count,
+    lastLookedUpAt: row.last_looked_up_at,
+  }));
 
   const { data: contextRows, error: contextError } = await supabase
     .from("card_context")
@@ -60,6 +74,7 @@ export async function listCards(
       notes: row.notes,
       tags: row.tags ?? [],
       createdAt: row.created_at,
+      lookupCount: weightForCard(row, weights).lookupCount,
       contexts: byCard.get(row.id) ?? [],
     });
   }

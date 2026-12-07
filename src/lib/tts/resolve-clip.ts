@@ -69,6 +69,7 @@ export async function resolveClip(input: {
   store: ClipStore;
   bucket: AudioBucket | null;
   cap: number;
+  allowSynthesis?: boolean;
 }): Promise<ResolveClipResult> {
   const normalized = normalizeAudioText(input.text);
   const chars = audioCharCount(normalized);
@@ -95,6 +96,7 @@ export async function resolveClip(input: {
   if (existing && !input.regenerate) {
     return storedResult(existing, true, false);
   }
+  if (input.allowSynthesis === false) return { ok: false, error: "unavailable" };
   if (!input.provider) return { ok: false, error: "unavailable" };
   if (!input.bucket) return { ok: false, error: "storage" };
 

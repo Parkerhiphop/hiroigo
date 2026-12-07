@@ -1,0 +1,129 @@
+"use server";
+
+import { z } from "zod";
+
+import {
+  lookupKeysForMatches,
+  matchSentence,
+  type SentenceCard,
+  type SentenceMatch,
+  type UnmatchedSpan,
+} from "@/lib/analyze/match";
+import { bumpLookupKeys } from "@/lib/lookup/bump";
+import { lookupKeyId, type LookupKind } from "@/lib/lookup/keys";
+import { weightForCard, type LookupWeightRow } from "@/lib/lookup/rank";
+import { createClient } from "@/lib/supabase/server";
+import { getUserId } from "@/lib/supabase/session";
+
+const morphemeSchema = z.object({
+  surface: z.string().min(1).max(80),
+  lemma: z.string().max(80),
+  reading: z.string().max(80),
+  partOfSpeech: z.string().max(80),
+  start: z.number().int().nonnegative(),
+  end: z.number().int().nonnegative(),
+});
+
+const payloadSchema = z.object({
+  text: z.string().trim().min(1).max(8000),
+  tokens: z.array(morphemeSchema).min(1).max(400),
+});
+
+export type LocalAnalysis = {
+  text: string;
+  matches: SentenceMatch[];
+  unmatched: UnmatchedSpan[];
+  skip: string[];
+};
+
+export async function matchLocalSentence(
+  payload: unknown,
+): Promise<{ ok: true; analysis: LocalAnalysis } | { ok: false; message: string }> {
+  const parsed = payloadSchema.safeParse(payload);
+  if (!parsed.success) return { ok: false, message: "這段句子沒有辦法比對。" };
+  const text = parsed.data.text;
+  if ([...text].length > 8000) return { ok: false, message: "一次最多 8000 個字。" };
+  const surfaces = parsed.data.tokens.map((token) => token.surface).join("");
+  if (surfaces !== text) return { ok: false, message: "斷詞結果和原文對不上。" };
+
+  const supabase = await createClient();
+  const userId = await getUserId(supabase);
+  if (!userId) return { ok: false, message: "請先登入。" };
+
+  const [{ data: cards, error }, { data: lookups, error: lookupError }] =
+    await Promise.all([
+      supabase
+        .from("card")
+        .select("id, type, lemma, reading, pattern, meaning_zh")
+        .in("type", ["vocab", "grammar"]),
+      supabase
+        .from("word_lookup")
+        .select("card_id, kind, lemma_key, reading_key, lookup_count, last_looked_up_at"),
+    ]);
+  if (error || lookupError || !cards) return { ok: false, message: "卡片沒有載入成功。" };
+
+  const weights: LookupWeightRow[] = (lookups ?? []).map((row) => ({
+    cardId: row.card_id,
+    kind: row.kind === "grammar" ? "grammar" : "vocab",
+    lemmaKey: row.lemma_key,
+    readingKey: row.reading_key,
+    lookupCount: row.lookup_count,
+    lastLookedUpAt: row.last_looked_up_at,
+  }));
+  const sentenceCards = toSentenceCards(cards, weights);
+  const matched = matchSentence(parsed.data.tokens, sentenceCards);
+  const keys = lookupKeysForMatches(matched.matches, sentenceCards);
+  const counts = await bumpLookupKeys(supabase, keys);
+  const matches = matched.matches.map((match) => {
+    const key = keys.find((item) => item.cardId === match.cardId);
+    if (!key) return match;
+    return { ...match, lookupCount: counts.get(lookupKeyId(key)) ?? match.lookupCount };
+  });
+
+  return {
+    ok: true,
+    analysis: {
+      text,
+      matches,
+      unmatched: matched.unmatched,
+      skip: keys.map((key) => lookupKeyId(key)),
+    },
+  };
+}
+
+function toSentenceCards(
+  cards: readonly {
+    id: string;
+    type: string;
+    lemma: string | null;
+    reading: string | null;
+    pattern: string | null;
+    meaning_zh: string | null;
+  }[],
+  weights: readonly LookupWeightRow[],
+): SentenceCard[] {
+  return cards.flatMap((card) => {
+    if (card.type !== "vocab" && card.type !== "grammar") return [];
+    const kind: LookupKind = card.type;
+    return [
+      {
+        id: card.id,
+        type: kind,
+        lemma: card.lemma,
+        reading: card.reading,
+        pattern: card.pattern,
+        meaningZh: card.meaning_zh,
+        lookupCount: weightForCard(
+          {
+            id: card.id,
+            type: kind,
+            lemma: card.lemma,
+            reading: card.reading,
+            pattern: card.pattern,
+          },
+          weights,
+        ).lookupCount,
+      },
+    ];
+  });
+}

@@ -11,6 +11,8 @@ export type AiCompletionRequest = {
   jsonSchema: Record<string, unknown>;
   model: string;
   task?: "analyze" | "interview_rewrite";
+  /** Test-only owner key so parallel Playwright runs do not share a call count. */
+  actor?: string;
 };
 
 export type AiAudioRequest = {
