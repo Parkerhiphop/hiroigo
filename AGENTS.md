@@ -10,99 +10,39 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # 拾い語 agent guide
 
-拾い語 (code name `hiroigo`) is a personal Japanese-learning and interview-practice PWA. The owner reviews and merges every pull request. Write code, comments, and technical docs in English. UI copy and product docs under `docs/product/` are Traditional Chinese (zh-Hant). In product copy and product docs, say 就活, never 求職.
+## Product and workflow
 
-## Product docs and shared skills
+- [Product spec](docs/product/spec.md) is the source of truth. Slice docs, status, and PR links live in [the slice index](docs/product/slices/README.md).
+- Use [write-slice](.agents/skills/write-slice/SKILL.md) before [implement-slice](.agents/skills/implement-slice/SKILL.md). The canonical skills live in `.agents/skills/`; `.claude/skills/` entries are symlinks.
+- For new or changed UI, include low-fi clickable wireframes with fake data at 390px and desktop widths and diagrams of every UI state in the repo docs. Parker must approve them before coding starts.
+- For unresolved slice questions, use the recommended default documented in the spec or slice doc. Ask Parker only when neither documents a default.
+- One vertical slice per PR. Keep the next slice’s tables, screens, and API calls out of scope. Parker reviews and merges every PR.
+- Update `## Parker 待辦` in [README.md](README.md) in the same PR that creates or finishes an owner task.
+- Write code, comments, and technical docs in English. Write UI copy and `docs/product/` in Traditional Chinese (zh-Hant), using 就活 and never 求職.
+- Use Asia/Tokyo only via `APP_TIME_ZONE` in `src/lib/time.ts`. Use `formatAppDateTime` for display without a JST label.
+- Use only AI APIs that do not train on user data. Exclude free tiers that use content to improve the product. AI and TTS share a US$100 monthly budget. Verify facts and cite a source and verification date for prices.
 
-- Product spec (source of truth): `docs/product/spec.md`
-- Slice index and slice docs: `docs/product/slices/`
-- Shared skills: `.agents/skills/` is the canonical copy. `.claude/skills/<name>` is a symlink to `.agents/skills/<name>` so both skill loaders can use the same files.
+## Stack and local development
 
-## Stack
+- Use Next.js 16 App Router, strict TypeScript, Tailwind, and shadcn/ui. Reuse primitives in `src/components/ui/` and put feature components in `src/components/`.
+- Supabase is the sole backend. Use Route Handlers, Server Actions, and `src/proxy.ts` for server code. Vinext runs the proxy on Workers. Keep it named `proxy.ts`.
+- See [README.md](README.md) for pnpm commands. Develop against local Supabase (`pnpm db:start`) with fake AI/TTS providers. Do not touch production Supabase during development.
+- Create the Supabase server client per request. Keep provider secrets out of files and logs. Read them only on the server and never expose them through `NEXT_PUBLIC_` or send them to the client.
+- Keep the signed-in shell in `src/app/(app)` and `/sign-in` and `/auth/callback` outside it. Keep `/e2e/shell` unlinked and available only outside production with `E2E_SHELL_PREVIEW=1`.
+- Use `public/sw.js` for service-worker behavior. Keep offline review caching in its fetch listener as specified for S3.
+- Use the [Vinext and Wrangler deployment path](docs/cloudflare.md). Pushes to `main` deploy after CI passes, applying Supabase migrations before Wrangler deploys.
 
-- Next.js App Router (this repo is on Next.js 16) + TypeScript strict + Tailwind + shadcn/ui
-- Supabase is the only backend: Postgres, Auth, Storage
-- Server code is Route Handlers, Server Actions, and `src/proxy.ts` (Next.js 16 renamed middleware to proxy). Keep that file. Vinext runs it on Workers. Do not rename it to `middleware.ts` to satisfy OpenNext
-- Workers deploy path is vinext + Wrangler. See `docs/cloudflare.md`. OpenNext does not run this `proxy.ts`
-- Create a Supabase server client inside each request. Never cache one in module scope
-- Tests: Vitest for units, Playwright for the browser and the Workers preview
-- Package manager: pnpm
+## Data and auth
 
-## Commands
+- Make one change per migration in `supabase/migrations/`. Never edit an already-applied migration.
+- Give each user-owned table `user_id uuid not null references auth.users(id) on delete cascade`, RLS enabled in the same migration, and explicit grants. Restrict policies to `authenticated` with `user_id = (select auth.uid())`. For `public.profiles`, use the auth user’s ID as the primary key and `id = (select auth.uid())` in its policy.
+- Prefix storage keys with `{user_id}/`.
+- Read [docs/auth.md](docs/auth.md) before changing sign-in. Use `getClaims()` for server identity checks and Supabase Auth for passkeys. Changing `rp_id` invalidates enrolled passkeys.
 
-```bash
-pnpm dev              # http://localhost:3847
-pnpm check            # lint, format, typecheck, unit tests
-pnpm test:e2e         # Playwright; it starts the dev server
-pnpm db:start         # local Supabase; fixes a Linux iptables forward drop first
-pnpm env:local        # writes .env.local from supabase status
-pnpm test:db          # pgTAP: profile trigger and RLS, requires the stack
-pnpm db:types         # regenerate database types while the stack is up
-pnpm build:vinext     # Workers bundle
-pnpm preview:workers  # wrangler dev on http://127.0.0.1:8787
-pnpm test:workers     # rebuilds, then Playwright against workerd
-pnpm deploy:workers   # wrangler deploy, skips when Cloudflare env is missing
-```
+## Tests
 
-All of `pnpm check` and `pnpm test:e2e` must be green before handing work back. Do not leave a failing lint, typecheck, or test for the owner to notice.
-
-## Tests first
-
-For a behavior change, add or update the failing test before the implementation. Unit-test pure rules (auth redirects, RLS invariants, parsers). Use Playwright when the change is something a person sees or a redirect they hit.
-
-## Folder conventions
-
-- `src/app/` routes. The signed-in shell is the `(app)` group. `/sign-in` and `/auth/callback` stay outside it.
-- `src/components/ui/` shadcn primitives. Don't hand-roll buttons and inputs.
-- `src/components/` feature components.
-- `src/lib/supabase/` env, browser client, server client, generated `database.types.ts`.
-- `src/lib/auth/` redirect rules and server actions.
-- `supabase/migrations/` checked-in SQL. One change per migration, never edit a migration that has already been applied somewhere.
-- `e2e/` Playwright. `src/**/*.test.ts` Vitest.
-- `public/sw.js` is the service worker. S0 does not cache. Offline review belongs in S3, in that fetch listener.
-
-## Data rules
-
-- Every user-owned table has `user_id uuid not null references auth.users(id) on delete cascade` and RLS enabled in the same migration.
-- Policies use `user_id = (select auth.uid())` for `authenticated` only. No policy for `anon`.
-- `public.profiles` is the exception: its primary key `id` is the auth user id, and the policy is `id = (select auth.uid())`.
-- Storage object keys, when a bucket exists, start with `{user_id}/`.
-- AI, TTS, and other provider secrets are read only on the server. Never `NEXT_PUBLIC_` them, never send them to the client, never log them.
-
-## Auth
-
-Read `docs/auth.md` before changing sign-in. Identity checks on the server use `getClaims()`, not `getSession()`. Passkeys are Supabase Auth's, not a table we invent. Don't change `rp_id` casually; it invalidates enrolled passkeys.
-
-`/e2e/shell` exists so Playwright can render the shell without a session. It 404s unless `E2E_SHELL_PREVIEW=1` and the process is not production. Don't link to it.
-
-## Slice workflow
-
-One vertical slice per PR. Before implementation, write or update a slice doc at `docs/product/slices/<id>.md` with: goal, scope, out of scope, acceptance criteria, data and migration notes, test plan, and a wireframe link when the slice has new UI. See the `write-slice` skill.
-
-Any slice with new UI needs a low-fi clickable wireframe, using fake data, at mobile (390px) and desktop widths. The owner must approve the wireframe before implementation starts.
-
-The PR description states:
-
-1. Acceptance criteria a reviewer can check.
-2. An explicit out-of-scope list.
-
-Do not start the next slice's tables, screens, or API calls "while you're here."
-
-The owner reviews and merges every pull request. Do not merge.
-
-Keep the `## Parker 待辦` section in `README.md` current: add items that need the owner, and tick or remove ones that are done, in the same PR as the change that causes them.
-
-A push to `main` deploys automatically after CI passes: apply Supabase migrations with `supabase db push` (already-applied versions are skipped), then `wrangler deploy`.
-
-## Product rules
-
-- App time zone is Asia/Tokyo. `APP_TIME_ZONE` in `src/lib/time.ts` is the only time-zone declaration. `formatAppDateTime` shows Tokyo time with no "JST" label.
-- Use only AI APIs that do not train on user data. Do not use free tiers that use content to improve the product.
-- The monthly budget for AI plus TTS is US$100. Never invent prices or facts; when stating a price, cite a verification date and a source link.
-
-## Slices
-
-For status, PR links, and slice docs, see `docs/product/slices/README.md`. Implementation follows the `implement-slice` skill.
+- Add or update a failing test before implementing behavior changes. Use Vitest for pure rules, Playwright for user-visible flows and redirects, and pgTAP for RLS, triggers, and unique constraints.
+- Before opening a PR, pass `pnpm check`, any tests listed in the slice doc, and `pnpm test:e2e` and `pnpm test:db` when the change requires them.
 
 <!-- BEGIN:nextjs-agent-upgrade -->
 
