@@ -15,6 +15,7 @@ import type {
   ReviewSummary,
   StudyCard,
 } from "@/lib/review/schema";
+import { selectAll } from "@/lib/supabase/select-all";
 import { createClient } from "@/lib/supabase/server";
 import {
   formatAppDate,
@@ -39,35 +40,46 @@ export async function loadReview(now = new Date()): Promise<ReviewPayload> {
   if (deckError) return { ...empty, error: "複習沒有載入成功。" };
   const newPerDay = deck?.new_per_day ?? 10;
 
-  const { data: cards, error: cardError } = await supabase
-    .from("card")
-    .select(
-      "id, type, lemma, reading, pattern, text, meaning_zh, notes, created_at, source_id",
-    )
-    .order("created_at", { ascending: true });
+  const { data: cards, error: cardError } = await selectAll(
+    supabase
+      .from("card")
+      .select(
+        "id, type, lemma, reading, pattern, text, meaning_zh, notes, created_at, source_id",
+      ),
+    [{ column: "created_at" }, { column: "id" }],
+  );
   if (cardError || !cards) return { ...empty, error: "複習沒有載入成功。" };
 
-  const ids = cards.map((card) => card.id);
   const [contexts, states, lookups, logs] = await Promise.all([
-    ids.length === 0
-      ? Promise.resolve({ data: [], error: null })
-      : supabase
-          .from("card_context")
-          .select("card_id, snippet, translation, created_at")
-          .in("card_id", ids)
-          .order("created_at", { ascending: true }),
-    supabase
-      .from("review_state")
-      .select(
-        "card_id, template, state, due, stability, difficulty, elapsed_days, scheduled_days, reps, lapses, learning_steps, last_review",
-      ),
-    supabase
-      .from("word_lookup")
-      .select("card_id, kind, lemma_key, reading_key, lookup_count, last_looked_up_at"),
-    supabase
-      .from("review_log")
-      .select("card_id, rating, state_before, reviewed_at, duration_ms")
-      .gte("reviewed_at", studyDayStart(now)),
+    cards.length === 0
+      ? { data: [], error: null }
+      : selectAll(
+          supabase
+            .from("card_context")
+            .select("card_id, snippet, translation, created_at"),
+          [{ column: "created_at" }, { column: "id" }],
+        ),
+    selectAll(
+      supabase
+        .from("review_state")
+        .select(
+          "card_id, template, state, due, stability, difficulty, elapsed_days, scheduled_days, reps, lapses, learning_steps, last_review",
+        ),
+      [{ column: "id" }],
+    ),
+    selectAll(
+      supabase
+        .from("word_lookup")
+        .select("card_id, kind, lemma_key, reading_key, lookup_count, last_looked_up_at"),
+      [{ column: "id" }],
+    ),
+    selectAll(
+      supabase
+        .from("review_log")
+        .select("card_id, rating, state_before, reviewed_at, duration_ms")
+        .gte("reviewed_at", studyDayStart(now)),
+      [{ column: "id" }],
+    ),
   ]);
   if (contexts.error || states.error || lookups.error || logs.error) {
     return { ...empty, error: "複習沒有載入成功。" };
@@ -185,11 +197,14 @@ export async function loadReviewSummary(now = new Date()): Promise<ReviewSummary
   const supabase = await createClient();
   const [{ data: logs, error: logError }, { data: states, error: stateError }] =
     await Promise.all([
-      supabase
-        .from("review_log")
-        .select("rating, duration_ms, reviewed_at")
-        .gte("reviewed_at", studyDayStart(now)),
-      supabase.from("review_state").select("due"),
+      selectAll(
+        supabase
+          .from("review_log")
+          .select("rating, duration_ms, reviewed_at")
+          .gte("reviewed_at", studyDayStart(now)),
+        [{ column: "id" }],
+      ),
+      selectAll(supabase.from("review_state").select("due"), [{ column: "id" }]),
     ]);
   if (logError || stateError || !logs || !states) return null;
   return summarize(logs, states, now);

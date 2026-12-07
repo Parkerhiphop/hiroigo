@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   const results: { id: string; ok: boolean; duplicate?: boolean; message?: string }[] =
     [];
   for (const log of parsed.data.logs) {
-    const applied = await applyReviewSubmission(supabase, userId, log);
+    const applied = await applyReviewSubmission(supabase, log);
     if (!applied.ok) {
       results.push({ id: log.id, ok: false, message: applied.message });
       continue;

@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { expect, test } from "@playwright/test";
 
 import { adminClient, userIdByEmail } from "./helpers/admin";
@@ -138,4 +140,42 @@ test("a tokenizer failure can fall back to the whole sentence", async ({ page })
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "重試" })).toBeVisible();
   await expect(page.getByRole("button", { name: "整句交給 AI" })).toBeVisible();
+});
+
+test("matches a saved word beyond Supabase's first page", async ({ page }) => {
+  test.setTimeout(90_000);
+  const email = `local-paged-${Date.now()}@example.com`;
+  await signIn(page, email);
+
+  const admin = adminClient();
+  const userId = await userIdByEmail(email);
+  const { data: deck, error: deckError } = await admin
+    .from("deck")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("is_default", true)
+    .single();
+  if (deckError || !deck) throw new Error("could not load the default deck");
+
+  const idPrefix = randomUUID().slice(0, 24);
+  const cards = Array.from({ length: 1001 }, (_, index) => ({
+    id: idPrefix + index.toString(16).padStart(12, "0"),
+    user_id: userId,
+    deck_id: deck.id,
+    type: "vocab",
+    dedupe_key: `test-pagination-${index}`,
+    lemma: index === 1000 ? "試験" : `予備${index}`,
+    reading: index === 1000 ? "しけん" : "よび",
+    meaning_zh: index === 1000 ? "考試" : null,
+  }));
+  const { error } = await admin.from("card").insert(cards);
+  if (error) throw new Error("could not seed the card library");
+
+  await page.goto("/analyze");
+  await page.getByLabel("日文").fill("試験を。");
+  await page.getByRole("button", { name: "解析", exact: true }).click();
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "試験" }).getByText("卡片"),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /用 AI 解析沒對到的/ })).toHaveCount(0);
 });

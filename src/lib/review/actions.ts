@@ -26,7 +26,7 @@ export async function submitReview(
   const userId = await getUserId(supabase);
   if (!userId) return { ok: false, message: "請先登入。" };
 
-  const applied = await applyReviewSubmission(supabase, userId, parsed.data);
+  const applied = await applyReviewSubmission(supabase, parsed.data);
   if (!applied.ok) return applied;
   const summary = await loadReviewSummary();
   if (!summary) return { ok: false, message: "評分已記下，摘要沒有載入。" };

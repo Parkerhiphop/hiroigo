@@ -5,8 +5,10 @@ import {
   heldNewCards,
   introducedNewCards,
   isDueToday,
+  nextReadyCard,
   type QueueItem,
 } from "@/lib/review/queue";
+import { selectAll } from "@/lib/supabase/select-all";
 import { startOfNextAppDay } from "@/lib/time";
 
 const NOW = new Date("2026-12-03T03:00:00.000Z");
@@ -58,6 +60,27 @@ describe("Tokyo due boundary", () => {
 });
 
 describe("buildStudyQueue", () => {
+  test("includes a due card after the first page of new cards", async () => {
+    const due = item({ id: "due", state: 2, due: NOW.toISOString() });
+    const rows = [
+      ...Array.from({ length: 1000 }, (_, index) => item({ id: String(index) })),
+      due,
+    ];
+    const source = {
+      order: () => source,
+      range: async (from: number, to: number) => ({
+        data: rows.slice(from, to + 1),
+        error: null,
+      }),
+    };
+    const { data, error } = await selectAll(source, [{ column: "id" }]);
+    if (error) throw error;
+
+    expect(
+      buildStudyQueue({ items: data, now: NOW, newPerDay: 0, introducedToday: 0 }),
+    ).toEqual([due]);
+  });
+
   test("orders an earlier Tokyo day ahead of a heavier card due later", () => {
     const overdue = item({
       id: "overdue",
@@ -149,5 +172,32 @@ describe("buildStudyQueue", () => {
     expect(
       buildStudyQueue({ items: [waiting], now: NOW, newPerDay: 10, introducedToday: 0 }),
     ).toEqual([]);
+  });
+});
+
+describe("nextReadyCard", () => {
+  const later = { due: new Date(NOW.getTime() + 120_000).toISOString() };
+  const sooner = { due: new Date(NOW.getTime() + 60_000).toISOString() };
+  const ready = { due: NOW.toISOString() };
+  const overdue = { due: new Date(NOW.getTime() - 1).toISOString() };
+
+  test("takes the first ready card in queue order even when another is overdue", () => {
+    expect(nextReadyCard([later, ready, overdue], NOW)).toEqual({
+      item: ready,
+      index: 1,
+    });
+  });
+
+  test("waits for the earliest due card", () => {
+    expect(nextReadyCard([later, sooner], NOW)).toEqual({ waitMs: 60_000 });
+  });
+
+  test("treats a new card as ready", () => {
+    const fresh = { due: null };
+    expect(nextReadyCard([later, fresh, ready], NOW)).toEqual({ item: fresh, index: 1 });
+  });
+
+  test("returns null when the queue is empty", () => {
+    expect(nextReadyCard([], NOW)).toBeNull();
   });
 });

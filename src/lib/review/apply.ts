@@ -1,7 +1,6 @@
 import "server-only";
 
 import { FSRS_VERSION, type FsrsSnapshot } from "@/lib/fsrs/schedule";
-import { recomputeReviewState } from "@/lib/review/recompute";
 import type { ReviewSubmission } from "@/lib/review/schema";
 import { templateFor } from "@/lib/review/faces";
 import { isCardType } from "@/lib/cards/types";
@@ -18,7 +17,6 @@ export type AppliedReview = {
 
 export async function applyReviewSubmission(
   supabase: AppClient,
-  userId: string,
   submission: ReviewSubmission,
 ): Promise<{ ok: true; applied: AppliedReview } | { ok: false; message: string }> {
   const { data: card, error: cardError } = await supabase
@@ -33,119 +31,41 @@ export async function applyReviewSubmission(
     return { ok: false, message: "這張卡片的複習模板不對。" };
   }
 
-  const { error: insertError } = await supabase.from("review_log").insert({
-    id: submission.id,
-    user_id: userId,
-    card_id: submission.cardId,
-    template: submission.template,
-    rating: submission.rating,
-    state_before: submission.stateBefore,
-    state_after: submission.stateAfter,
-    reviewed_at: submission.reviewedAt,
-    due_before: submission.dueBefore,
-    due_after: submission.dueAfter,
-    stability_after: submission.stabilityAfter,
-    difficulty_after: submission.difficultyAfter,
-    scheduled_days: submission.scheduledDays,
-    elapsed_days: submission.elapsedDays,
-    reps: submission.reps,
-    lapses: submission.lapses,
-    learning_steps: submission.learningSteps,
-    duration_ms: submission.durationMs,
-  });
-  const duplicate = insertError?.code === "23505";
-  if (insertError && !duplicate) {
-    console.error("Failed to insert review log:", insertError.message);
+  const { data: state, error } = await supabase
+    .rpc("apply_review", {
+      p_id: submission.id,
+      p_card_id: submission.cardId,
+      p_template: submission.template,
+      p_rating: submission.rating,
+      p_state_before: submission.stateBefore,
+      p_state_after: submission.stateAfter,
+      p_reviewed_at: submission.reviewedAt,
+      p_due_before: submission.dueBefore,
+      p_due_after: submission.dueAfter,
+      p_stability_after: submission.stabilityAfter,
+      p_difficulty_after: submission.difficultyAfter,
+      p_scheduled_days: submission.scheduledDays,
+      p_elapsed_days: submission.elapsedDays,
+      p_reps: submission.reps,
+      p_lapses: submission.lapses,
+      p_learning_steps: submission.learningSteps,
+      p_fsrs_version: FSRS_VERSION,
+      p_duration_ms: submission.durationMs ?? undefined,
+    })
+    .maybeSingle();
+  if (error) {
+    console.error("Failed to apply review:", error.code);
     return { ok: false, message: "這次評分沒有記下來。" };
   }
-
-  const applied = await recomputeCard(
-    supabase,
-    userId,
-    submission.cardId,
-    submission.template,
-  );
-  if (!applied) return { ok: false, message: "複習狀態沒有更新。" };
-  return { ok: true, applied: { cardId: submission.cardId, duplicate, after: applied } };
-}
-
-async function recomputeCard(
-  supabase: AppClient,
-  userId: string,
-  cardId: string,
-  template: ReviewSubmission["template"],
-): Promise<FsrsSnapshot | null> {
-  const [{ data: logs, error: logError }, { data: state, error: stateError }] =
-    await Promise.all([
-      supabase
-        .from("review_log")
-        .select(
-          "id, reviewed_at, due_after, stability_after, difficulty_after, elapsed_days, scheduled_days, reps, lapses, learning_steps, state_after",
-        )
-        .eq("card_id", cardId)
-        .eq("template", template),
-      supabase
-        .from("review_state")
-        .select(
-          "due, stability, difficulty, elapsed_days, scheduled_days, reps, lapses, learning_steps, state, last_review",
-        )
-        .eq("card_id", cardId)
-        .eq("template", template)
-        .maybeSingle(),
-    ]);
-  if (logError || stateError || !logs) {
-    console.error(
-      "Failed to recompute review:",
-      logError?.message ?? stateError?.message,
-    );
-    return null;
-  }
-
-  const existing = state ? snapshotFromState(state) : null;
-  const result = recomputeReviewState(
-    existing,
-    logs.map((log) => ({
-      id: log.id,
-      reviewedAt: log.reviewed_at,
-      dueAfter: log.due_after,
-      stabilityAfter: log.stability_after,
-      difficultyAfter: log.difficulty_after,
-      elapsedDays: log.elapsed_days,
-      scheduledDays: log.scheduled_days,
-      reps: log.reps,
-      lapses: log.lapses,
-      learningSteps: log.learning_steps,
-      stateAfter: log.state_after,
-    })),
-  );
-  const snapshot = result.snapshot;
-  if (!snapshot) return null;
-  if (result.changed) {
-    const { error } = await supabase.from("review_state").upsert(
-      {
-        user_id: userId,
-        card_id: cardId,
-        template,
-        state: snapshot.state,
-        due: snapshot.due,
-        stability: snapshot.stability,
-        difficulty: snapshot.difficulty,
-        elapsed_days: snapshot.elapsedDays,
-        scheduled_days: snapshot.scheduledDays,
-        reps: snapshot.reps,
-        lapses: snapshot.lapses,
-        learning_steps: snapshot.learningSteps,
-        last_review: snapshot.lastReview,
-        fsrs_version: FSRS_VERSION,
-      },
-      { onConflict: "user_id,card_id,template" },
-    );
-    if (error) {
-      console.error("Failed to store review state:", error.message);
-      return null;
-    }
-  }
-  return snapshot;
+  if (!state) return { ok: false, message: "複習狀態沒有更新。" };
+  return {
+    ok: true,
+    applied: {
+      cardId: submission.cardId,
+      duplicate: state.duplicate,
+      after: snapshotFromState(state),
+    },
+  };
 }
 
 function snapshotFromState(state: {

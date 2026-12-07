@@ -96,3 +96,106 @@ test("reviews due cards online and shows the empty states", async ({ page }) => 
   await expect(page.getByRole("button", { name: /開始複習/ })).toHaveCount(0);
   await shotPair(page, "review-empty-done");
 });
+
+test("sync keeps the newest state across concurrent submissions and retries", async ({
+  page,
+}) => {
+  const email = `review-sync-${Date.now()}@example.com`;
+  await signIn(page, email);
+
+  await page.goto("/cards/new");
+  await page.getByLabel("字典形").fill("諦める");
+  await page.getByLabel("讀音").fill("あきらめる");
+  await page.getByLabel("中文意思").fill("放棄");
+  await page.getByRole("button", { name: "儲存" }).click();
+  await expect(page).toHaveURL(/\/cards$/);
+
+  const admin = adminClient();
+  const userId = await userIdByEmail(email);
+  const { data: card, error } = await admin
+    .from("card")
+    .select("id")
+    .eq("user_id", userId)
+    .single();
+  if (error || !card) throw new Error("could not load the review card");
+
+  const older = {
+    id: crypto.randomUUID(),
+    cardId: card.id,
+    template: "recognition",
+    rating: 3,
+    stateBefore: 0,
+    stateAfter: 2,
+    reviewedAt: "2026-12-07T01:00:00.000Z",
+    dueBefore: "2026-12-07T01:00:00.000Z",
+    dueAfter: "2026-12-08T01:00:00.000Z",
+    stabilityAfter: 1,
+    difficultyAfter: 5,
+    scheduledDays: 1,
+    elapsedDays: 0,
+    reps: 1,
+    lapses: 0,
+    learningSteps: 0,
+    durationMs: null,
+  };
+  const newer = {
+    ...older,
+    id: crypto.randomUUID(),
+    reviewedAt: "2026-12-07T02:00:00.000Z",
+    dueAfter: "2026-12-10T02:00:00.000Z",
+    reps: 2,
+  };
+
+  async function sync(log: typeof older, duplicate: boolean) {
+    const response = await page.request.post("/api/review/sync", {
+      data: { logs: [log] },
+    });
+    expect(response.ok()).toBe(true);
+    expect(await response.json()).toEqual({
+      results: [{ id: log.id, ok: true, duplicate }],
+    });
+  }
+
+  await Promise.all([sync(newer, false), sync(older, false)]);
+  await sync({ ...older, reviewedAt: "2026-12-07T03:00:00.000Z", reps: 99 }, true);
+
+  const state = await admin
+    .from("review_state")
+    .select("last_review, due, reps")
+    .eq("card_id", card.id)
+    .single();
+  expect(state.error).toBeNull();
+  expect(state.data?.reps).toBe(newer.reps);
+  expect(Date.parse(state.data?.last_review ?? "")).toBe(Date.parse(newer.reviewedAt));
+  expect(Date.parse(state.data?.due ?? "")).toBe(Date.parse(newer.dueAfter));
+
+  const logs = await admin.from("review_log").select("id").eq("card_id", card.id);
+  expect(logs.error).toBeNull();
+  expect(logs.data?.map(({ id }) => id).sort()).toEqual([older.id, newer.id].sort());
+});
+
+test("waits for a learning step after Again and lets the user end early", async ({
+  page,
+}) => {
+  const email = `review-wait-${Date.now()}@example.com`;
+  await signIn(page, email);
+
+  await page.goto("/cards/new");
+  await page.getByLabel("字典形").fill("諦める");
+  await page.getByLabel("讀音").fill("あきらめる");
+  await page.getByLabel("中文意思").fill("放棄");
+  await page.getByRole("button", { name: "儲存" }).click();
+  await expect(page).toHaveURL(/\/cards$/);
+
+  await page.goto("/review");
+  await page.getByRole("button", { name: "開始複習（1 張）" }).click();
+  await expect(page.getByText("諦める", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "顯示答案（空白鍵）" }).click();
+  await page.getByRole("button", { name: /再一次/ }).click();
+
+  await expect(page.getByText(/還有 1 張學習中的卡片.*時間到會自動出現/)).toBeVisible();
+  await expect(page.getByText("諦める", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "先到這裡" }).click();
+  await expect(page.getByRole("heading", { name: "今天複習完了" })).toBeVisible();
+  await expect(page.getByText("1 張", { exact: true })).toBeVisible();
+});
