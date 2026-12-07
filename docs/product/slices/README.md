@@ -1,6 +1,6 @@
 # 切片索引
 
-產品規格見 [../spec.md](../spec.md)。每個切片在實作前先寫 `docs/product/slices/<id>.md`（目標、範圍、這次不做、驗收條件、資料與 migration 備註、測試計畫、有新畫面時附線稿連結），規則見 `AGENTS.md` 與 `write-slice` skill。
+產品規格見 [../spec.md](../spec.md)。切片流程見 [AGENTS.md](../../../AGENTS.md) 與 [write-slice](../../../.agents/skills/write-slice/SKILL.md)。
 
 已合併的 PR 以 [github.com/Parkerhiphop/hiroigo](https://github.com/Parkerhiphop/hiroigo) 為準。相關但不是切片本身的修正：[#2](https://github.com/Parkerhiphop/hiroigo/pull/2)、[#3](https://github.com/Parkerhiphop/hiroigo/pull/3)（改名拾い語、GitHub Actions 測試後部署）、[#4](https://github.com/Parkerhiphop/hiroigo/pull/4)（部署後補上 Supabase 公開設定）、[#7](https://github.com/Parkerhiphop/hiroigo/pull/7)（修好新增卡片後隱藏表單的例句讓 Playwright 失敗）。
 
