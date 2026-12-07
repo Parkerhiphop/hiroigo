@@ -1,0 +1,153 @@
+import { describe, expect, test } from "vitest";
+
+import {
+  buildStudyQueue,
+  heldNewCards,
+  introducedNewCards,
+  isDueToday,
+  type QueueItem,
+} from "@/lib/review/queue";
+import { startOfNextAppDay } from "@/lib/time";
+
+const NOW = new Date("2026-12-03T03:00:00.000Z");
+
+function item(partial: Partial<QueueItem> & Pick<QueueItem, "id">): QueueItem {
+  return {
+    due: null,
+    state: null,
+    lookupCount: 0,
+    lastLookedUpAt: null,
+    createdAt: "2026-12-01T00:00:00.000Z",
+    ...partial,
+  };
+}
+
+describe("Tokyo due boundary", () => {
+  test("includes a review card due today and excludes one due at the next midnight", () => {
+    const next = startOfNextAppDay(NOW);
+    expect(
+      isDueToday({ state: 2, due: new Date(next.getTime() - 1).toISOString() }, NOW),
+    ).toBe(true);
+    expect(isDueToday({ state: 2, due: next.toISOString() }, NOW)).toBe(false);
+    expect(
+      isDueToday({ state: 2, due: new Date(next.getTime() + 60_000).toISOString() }, NOW),
+    ).toBe(false);
+    expect(isDueToday({ state: 2, due: "2026-12-01T00:00:00.000Z" }, NOW)).toBe(true);
+  });
+
+  test("includes a learning card only once its step is due", () => {
+    expect(isDueToday({ state: 1, due: NOW.toISOString() }, NOW)).toBe(true);
+    expect(
+      isDueToday({ state: 1, due: new Date(NOW.getTime() + 1).toISOString() }, NOW),
+    ).toBe(false);
+    expect(
+      isDueToday({ state: 3, due: new Date(NOW.getTime() - 1).toISOString() }, NOW),
+    ).toBe(true);
+  });
+
+  test("counts new cards introduced since Tokyo midnight", () => {
+    const logs = [
+      { stateBefore: 0, reviewedAt: "2026-12-02T14:59:00.000Z" },
+      { stateBefore: 0, reviewedAt: "2026-12-02T15:00:00.000Z" },
+      { stateBefore: 0, reviewedAt: "2026-12-03T10:00:00.000Z" },
+      { stateBefore: 1, reviewedAt: "2026-12-03T10:05:00.000Z" },
+      { stateBefore: 0, reviewedAt: "2026-12-03T15:00:00.000Z" },
+    ];
+    expect(introducedNewCards(logs, NOW)).toBe(2);
+  });
+});
+
+describe("buildStudyQueue", () => {
+  test("orders an earlier Tokyo day ahead of a heavier card due later", () => {
+    const overdue = item({
+      id: "overdue",
+      state: 2,
+      due: "2026-12-02T00:00:00.000Z",
+      lookupCount: 0,
+    });
+    const heavy = item({
+      id: "heavy",
+      state: 2,
+      due: "2026-12-03T12:00:00.000Z",
+      lookupCount: 100,
+      lastLookedUpAt: "2026-12-03T00:00:00.000Z",
+    });
+    const queue = buildStudyQueue({
+      items: [heavy, overdue],
+      now: NOW,
+      newPerDay: 10,
+      introducedToday: 0,
+    });
+    expect(queue.map((card) => card.id)).toEqual(["overdue", "heavy"]);
+    expect(queue.map((card) => card.due)).toEqual([overdue.due, heavy.due]);
+  });
+
+  test("breaks same-day ties by lookup count, then recency, without moving due", () => {
+    const early = item({
+      id: "early",
+      state: 2,
+      due: "2026-12-03T01:00:00.000Z",
+      lookupCount: 1,
+      lastLookedUpAt: "2026-12-01T00:00:00.000Z",
+    });
+    const laterHeavy = item({
+      id: "later",
+      state: 2,
+      due: "2026-12-03T10:00:00.000Z",
+      lookupCount: 5,
+      lastLookedUpAt: "2026-12-02T00:00:00.000Z",
+    });
+    const sameCountNewer = item({
+      id: "newer",
+      state: 2,
+      due: "2026-12-03T08:00:00.000Z",
+      lookupCount: 5,
+      lastLookedUpAt: "2026-12-03T00:00:00.000Z",
+    });
+    const queue = buildStudyQueue({
+      items: [early, laterHeavy, sameCountNewer],
+      now: NOW,
+      newPerDay: 0,
+      introducedToday: 0,
+    });
+    expect(queue.map((card) => card.id)).toEqual(["newer", "later", "early"]);
+    expect(queue.map((card) => card.due)).toEqual([
+      sameCountNewer.due,
+      laterHeavy.due,
+      early.due,
+    ]);
+  });
+
+  test("limits new cards to the remaining daily quota unless extra is requested", () => {
+    const fresh = ["a", "b", "c"].map((id, index) =>
+      item({ id, createdAt: `2026-12-0${index + 1}T00:00:00.000Z` }),
+    );
+    const automatic = buildStudyQueue({
+      items: fresh,
+      now: NOW,
+      newPerDay: 10,
+      introducedToday: 9,
+    });
+    expect(automatic.map((card) => card.id)).toEqual(["a"]);
+    const asked = buildStudyQueue({
+      items: fresh,
+      now: NOW,
+      newPerDay: 10,
+      introducedToday: 9,
+      extraNew: 5,
+    });
+    expect(asked.map((card) => card.id)).toEqual(["a", "b", "c"]);
+    expect(heldNewCards(fresh, automatic).map((card) => card.id)).toEqual(["b", "c"]);
+  });
+
+  test("leaves a future learning step out of today's queue", () => {
+    const waiting = item({
+      id: "wait",
+      state: 1,
+      due: new Date(NOW.getTime() + 60_000).toISOString(),
+    });
+    expect(
+      buildStudyQueue({ items: [waiting], now: NOW, newPerDay: 10, introducedToday: 0 }),
+    ).toEqual([]);
+  });
+});

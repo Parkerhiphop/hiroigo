@@ -5,10 +5,17 @@ import { revalidatePath } from "next/cache";
 import { costForUsage } from "@/lib/ai/gemini";
 import { orchestrateAnalyze } from "@/lib/ai/orchestrate";
 import type { AiUsage } from "@/lib/ai/provider";
+import { analyzeMissesUserPrompt } from "@/lib/ai/prompt";
 import { resolveAiProvider } from "@/lib/ai/resolve-provider";
 import { analyzeResponseSchema, type AnalyzeResponse } from "@/lib/ai/schema";
 import { prepareSuggestion, type PreparedSuggestion } from "@/lib/ai/suggestion";
-import type { AnalyzeActionState, SaveActionState } from "@/lib/ai/view";
+import {
+  withLookupCounts,
+  type AnalyzeActionState,
+  type SaveActionState,
+} from "@/lib/ai/view";
+import { lookupKeysAfterAnalyze, withoutSkippedKeys } from "@/lib/lookup/keys";
+import { bumpLookupKeys } from "@/lib/lookup/bump";
 import type { Json } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { getUserId } from "@/lib/supabase/session";
@@ -26,6 +33,12 @@ export async function analyzeInput(
   if ([...text].length > MAX_INPUT) {
     return { status: "error", message: "一次最多 8000 個字。" };
   }
+  const mode = String(formData.get("mode") ?? "full");
+  const misses = stringList(formData.get("misses")).slice(0, 40);
+  const skip = new Set(stringList(formData.get("skip")));
+  if (mode === "misses" && misses.length === 0) {
+    return { status: "error", message: "沒有需要交給 AI 的部分。" };
+  }
 
   const supabase = await createClient();
   const userId = await getUserId(supabase);
@@ -37,13 +50,24 @@ export async function analyzeInput(
   const result = await orchestrateAnalyze({
     provider: resolved.provider,
     text,
+    userPrompt: mode === "misses" ? analyzeMissesUserPrompt(text, misses) : undefined,
+    actor: userId,
     lookupSavedKeys: (response) => lookupSavedKeys(supabase, response),
     log: (usage) =>
       logUsage(supabase, userId, usage, resolved.provider.id, resolved.provider.model),
     store: (output) => storeSource(supabase, userId, text, output),
   });
   if (!result.ok) return { status: "error", message: result.message };
-  return { status: "ok", view: result.view };
+  const keys = withoutSkippedKeys(
+    lookupKeysAfterAnalyze({
+      ok: true,
+      text,
+      words: result.view.words,
+    }),
+    skip,
+  );
+  const counts = await bumpLookupKeys(supabase, keys);
+  return { status: "ok", view: withLookupCounts(result.view, counts) };
 }
 
 export async function saveSuggestedCards(
@@ -214,4 +238,17 @@ async function insertSuggestedCard(
 
 function emptyToNull(value: string): string | null {
   return value ? value : null;
+}
+
+function stringList(value: FormDataEntryValue | null): string[] {
+  if (typeof value !== "string" || !value) return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is string => typeof item === "string" && item.length > 0,
+    );
+  } catch {
+    return [];
+  }
 }

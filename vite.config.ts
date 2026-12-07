@@ -21,6 +21,9 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
+    optimizeDeps: {
+      exclude: ["lindera-wasm"],
+    },
     plugins: [
       vinext(),
       cloudflare({

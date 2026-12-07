@@ -14,11 +14,13 @@ export type OrchestrateResult =
 export async function orchestrateAnalyze(input: {
   provider: AiProvider;
   text: string;
+  userPrompt?: string;
+  actor?: string;
   lookupSavedKeys: (response: AnalyzeResponse) => Promise<ReadonlySet<string>>;
   log: (usage: AiUsage | null) => Promise<void>;
   store: (output: AnalyzeResponse) => Promise<string | null>;
 }): Promise<OrchestrateResult> {
-  let user = analyzeUserPrompt(input.text);
+  let user = input.userPrompt ?? analyzeUserPrompt(input.text);
   let lastIssues: string[] = [];
   let lastText = "";
 
@@ -28,6 +30,7 @@ export async function orchestrateAnalyze(input: {
       user,
       jsonSchema: ANALYZE_RESPONSE_JSON_SCHEMA as unknown as Record<string, unknown>,
       model: input.provider.model,
+      actor: input.actor,
     });
     await input.log(completion.usage);
     if (!completion.ok) return { ok: false, message: completion.message };
