@@ -18,6 +18,7 @@ import {
   type LookupMatch,
   type OpenedLookup,
 } from "@/lib/lookup/actions";
+import { isImeKey } from "@/lib/lookup/keys-guard";
 import { isLookupQuery } from "@/lib/lookup/rank";
 import { IPADIC_NOTICE_URL } from "@/lib/tokenize/dictionary";
 import { loadTokenizer } from "@/lib/tokenize/load";
@@ -25,7 +26,10 @@ import { loadTokenizer } from "@/lib/tokenize/load";
 export function AnalyzePanel() {
   const [input, setInput] = useState("");
   const [state, action, pending] = useActionState(analyzeInput, null);
-  const [matches, setMatches] = useState<LookupMatch[] | null>(null);
+  const [lookupResult, setLookupResult] = useState<{
+    query: string;
+    matches: LookupMatch[];
+  } | null>(null);
   const [opened, setOpened] = useState<OpenedLookup | null>(null);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -39,7 +43,8 @@ export function AnalyzePanel() {
   const modeInput = useRef<HTMLInputElement>(null);
   const view = !hideAi && state?.status === "ok" ? state.view : null;
   const lookupQuery = isLookupQuery(input);
-  const visibleMatches = lookupQuery ? matches : null;
+  const visibleMatches =
+    lookupQuery && lookupResult?.query === input ? lookupResult.matches : null;
 
   useEffect(() => {
     if (pending) {
@@ -53,13 +58,18 @@ export function AnalyzePanel() {
 
   useEffect(() => {
     if (!lookupQuery) return;
+    let ignore = false;
     const handle = window.setTimeout(() => {
       void searchLookup(input.trim()).then((found) => {
-        setMatches(found);
+        if (ignore) return;
+        setLookupResult({ query: input, matches: found });
         setActiveIndex(0);
       });
     }, 200);
-    return () => window.clearTimeout(handle);
+    return () => {
+      ignore = true;
+      window.clearTimeout(handle);
+    };
   }, [input, lookupQuery]);
 
   function setSubmitMode(mode: "" | "full" | "misses") {
@@ -159,16 +169,16 @@ export function AnalyzePanel() {
             setLocal(null);
             setLocalError(null);
             setHideAi(true);
-            if (isLookupQuery(event.target.value)) setMatches(null);
+            setLookupResult(null);
           }}
           onKeyDown={(event) => {
+            if (isImeKey(event)) return;
             if (event.key === "Enter" && !event.shiftKey && lookupQuery) {
               event.preventDefault();
-              const found = visibleMatches ?? [];
-              if (activeIndex < found.length) {
-                const match = found[activeIndex];
-                if (match) void choose(match);
-              } else requestAi();
+              if (visibleMatches === null) return;
+              const match = visibleMatches[activeIndex];
+              if (match) void choose(match);
+              else if (activeIndex === visibleMatches.length) requestAi();
             }
             if (event.key === "ArrowDown" && lookupQuery) {
               event.preventDefault();

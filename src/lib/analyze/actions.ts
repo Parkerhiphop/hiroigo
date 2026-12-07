@@ -12,6 +12,7 @@ import {
 import { bumpLookupKeys } from "@/lib/lookup/bump";
 import { lookupKeyId, type LookupKind } from "@/lib/lookup/keys";
 import { weightForCard, type LookupWeightRow } from "@/lib/lookup/rank";
+import { selectAll } from "@/lib/supabase/select-all";
 import { createClient } from "@/lib/supabase/server";
 import { getUserId } from "@/lib/supabase/session";
 
@@ -52,13 +53,21 @@ export async function matchLocalSentence(
 
   const [{ data: cards, error }, { data: lookups, error: lookupError }] =
     await Promise.all([
-      supabase
-        .from("card")
-        .select("id, type, lemma, reading, pattern, meaning_zh")
-        .in("type", ["vocab", "grammar"]),
-      supabase
-        .from("word_lookup")
-        .select("card_id, kind, lemma_key, reading_key, lookup_count, last_looked_up_at"),
+      selectAll(
+        supabase
+          .from("card")
+          .select("id, type, lemma, reading, pattern, meaning_zh")
+          .in("type", ["vocab", "grammar"]),
+        [{ column: "id" }],
+      ),
+      selectAll(
+        supabase
+          .from("word_lookup")
+          .select(
+            "card_id, kind, lemma_key, reading_key, lookup_count, last_looked_up_at",
+          ),
+        [{ column: "id" }],
+      ),
     ]);
   if (error || lookupError || !cards) return { ok: false, message: "卡片沒有載入成功。" };
 

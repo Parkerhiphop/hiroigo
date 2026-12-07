@@ -14,6 +14,22 @@ export type QueueItem = {
   createdAt: string;
 };
 
+/** A null session due means the card can be shown immediately. */
+export function nextReadyCard<T extends { due: string | null }>(
+  queue: readonly T[],
+  now: Date,
+): { item: T; index: number } | { waitMs: number } | null {
+  let earliest = Infinity;
+  const nowMs = now.getTime();
+  for (const [index, item] of queue.entries()) {
+    if (item.due === null) return { item, index };
+    const due = Date.parse(item.due);
+    if (due <= nowMs) return { item, index };
+    if (due < earliest) earliest = due;
+  }
+  return Number.isFinite(earliest) ? { waitMs: earliest - nowMs } : null;
+}
+
 /**
  * Review cards are due for the whole Tokyo day. Learning and relearning
  * cards are due only once their step time has arrived.

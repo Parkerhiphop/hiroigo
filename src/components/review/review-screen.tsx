@@ -15,6 +15,7 @@ import {
   type RatingGrade,
 } from "@/lib/fsrs/schedule";
 import { submitReview, updateNewPerDay } from "@/lib/review/actions";
+import { nextReadyCard } from "@/lib/review/queue";
 import type { ReviewPayload, ReviewSummary, StudyCard } from "@/lib/review/schema";
 
 const RATINGS: readonly { rating: RatingGrade; label: string }[] = [
@@ -28,10 +29,17 @@ const TYPE_LABEL = { vocab: "單字", grammar: "文法", sentence: "句子" } as
 
 type Mode = "home" | "front" | "back" | "done";
 
+type SessionCard = StudyCard & { due: string | null };
+
+function selectSession(queue: SessionCard[]) {
+  const now = new Date();
+  return { queue, now, next: nextReadyCard(queue, now) };
+}
+
 export function ReviewScreen({ payload }: { payload: ReviewPayload }) {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("home");
-  const [queue, setQueue] = useState<StudyCard[]>([]);
+  const [session, setSession] = useState(() => selectSession([]));
   const [studiedExtra, setStudiedExtra] = useState<string[]>([]);
   const [seen, setSeen] = useState(0);
   const [total, setTotal] = useState(0);
@@ -41,21 +49,23 @@ export function ReviewScreen({ payload }: { payload: ReviewPayload }) {
   const [limitError, setLimitError] = useState<string | null>(null);
   const logId = useRef("");
   const revealedAt = useRef(0);
-  const queueRef = useRef(queue);
+  const sessionRef = useRef(session);
   const modeRef = useRef(mode);
-  const pendingRef = useRef(pending);
-  queueRef.current = queue;
+  const pendingRef = useRef(false);
+  const mountedRef = useRef(false);
+  sessionRef.current = session;
   modeRef.current = mode;
-  pendingRef.current = pending;
 
   const held = payload.heldNew.filter((card) => !studiedExtra.includes(card.id));
 
   useEffect(() => {
+    mountedRef.current = true;
     function onKey(event: KeyboardEvent) {
       const target = event.target;
       if (target instanceof HTMLElement && target.closest("input, textarea, select"))
         return;
-      if (event.key === " " && modeRef.current === "front") {
+      const next = sessionRef.current.next;
+      if (event.key === " " && modeRef.current === "front" && next && "item" in next) {
         event.preventDefault();
         reveal();
       }
@@ -67,12 +77,33 @@ export function ReviewScreen({ payload }: { payload: ReviewPayload }) {
       void rate(rating);
     }
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      mountedRef.current = false;
+      window.removeEventListener("keydown", onKey);
+    };
   }, []);
+
+  useEffect(() => {
+    if (mode !== "front" || !session.next || !("waitMs" in session.next)) return;
+    const due = session.now.getTime() + session.next.waitMs;
+    const timer = window.setTimeout(
+      () => setSession(selectSession(session.queue)),
+      Math.min(due - Date.now(), 2_147_483_647),
+    );
+    return () => window.clearTimeout(timer);
+  }, [mode, session]);
 
   function start(cards: StudyCard[]) {
     if (cards.length === 0) return;
-    setQueue(cards);
+    // Review cards are eligible for the entire Tokyo day. Learning steps use their exact due time.
+    setSession(
+      selectSession(
+        cards.map((card) => ({
+          ...card,
+          due: card.fsrs && returnsInSession(card.fsrs) ? card.fsrs.due : null,
+        })),
+      ),
+    );
     setTotal(cards.length);
     setSeen(0);
     setError(null);
@@ -88,59 +119,73 @@ export function ReviewScreen({ payload }: { payload: ReviewPayload }) {
   }
 
   async function rate(rating: RatingGrade) {
-    const card = queueRef.current[0];
-    if (!card || pendingRef.current || modeRef.current !== "back") return;
+    const { next, queue } = sessionRef.current;
+    if (!next || !("item" in next) || pendingRef.current || modeRef.current !== "back")
+      return;
+    const { item: card, index } = next;
+    pendingRef.current = true;
     setPending(true);
     setError(null);
-    const now = new Date();
-    const scheduled = scheduleRating(card.fsrs, now, rating);
-    const result = await submitReview({
-      id: logId.current,
-      cardId: card.id,
-      template: card.template,
-      rating,
-      stateBefore: scheduled.before.state,
-      stateAfter: scheduled.after.state,
-      reviewedAt: now.toISOString(),
-      dueBefore: scheduled.before.due,
-      dueAfter: scheduled.after.due,
-      stabilityAfter: scheduled.after.stability,
-      difficultyAfter: scheduled.after.difficulty,
-      scheduledDays: scheduled.after.scheduledDays,
-      elapsedDays: scheduled.after.elapsedDays,
-      reps: scheduled.after.reps,
-      lapses: scheduled.after.lapses,
-      learningSteps: scheduled.after.learningSteps,
-      durationMs: Math.max(0, Date.now() - revealedAt.current),
-    });
-    setPending(false);
+
+    let result: Awaited<ReturnType<typeof submitReview>>;
+    try {
+      const now = new Date();
+      const scheduled = scheduleRating(card.fsrs, now, rating);
+      result = await submitReview({
+        id: logId.current,
+        cardId: card.id,
+        template: card.template,
+        rating,
+        stateBefore: scheduled.before.state,
+        stateAfter: scheduled.after.state,
+        reviewedAt: now.toISOString(),
+        dueBefore: scheduled.before.due,
+        dueAfter: scheduled.after.due,
+        stabilityAfter: scheduled.after.stability,
+        difficultyAfter: scheduled.after.difficulty,
+        scheduledDays: scheduled.after.scheduledDays,
+        elapsedDays: scheduled.after.elapsedDays,
+        reps: scheduled.after.reps,
+        lapses: scheduled.after.lapses,
+        learningSteps: scheduled.after.learningSteps,
+        durationMs: Math.max(0, Date.now() - revealedAt.current),
+      });
+    } catch {
+      if (mountedRef.current) setError("沒有送出，請再試一次。");
+      return;
+    } finally {
+      pendingRef.current = false;
+      if (mountedRef.current) setPending(false);
+    }
+    if (!mountedRef.current) return;
     if (!result.ok) {
       setError(result.message);
       return;
     }
-    const rest = queueRef.current.slice(1);
-    const updated = { ...card, fsrs: result.after };
-    const next = returnsInSession(result.after) ? [...rest, updated] : rest;
-    setSeen((current) => current + 1);
-    if (returnsInSession(result.after)) setTotal((current) => current + 1);
-    if (next.length === 0) {
-      setQueue([]);
-      setSummary(result.summary);
-      setMode("done");
-      return;
+
+    const rest = [...queue.slice(0, index), ...queue.slice(index + 1)];
+    if (returnsInSession(result.after)) {
+      rest.push({ ...card, fsrs: result.after, due: result.after.due });
+      setTotal((current) => current + 1);
     }
-    setQueue(next);
-    logId.current = crypto.randomUUID();
-    setMode("front");
+    const nextSession = selectSession(rest);
+    const nextMode = nextSession.next ? "front" : "done";
+    setSeen((current) => current + 1);
+    setSummary(result.summary);
+    setSession(nextSession);
+    if (nextSession.next) logId.current = crypto.randomUUID();
+    modeRef.current = nextMode;
+    setMode(nextMode);
   }
 
   function goHome() {
     setMode("home");
-    setQueue([]);
+    setSession(selectSession([]));
     router.refresh();
   }
 
-  const card = queue[0];
+  const card = session.next && "item" in session.next ? session.next.item : null;
+  const waitMs = session.next && "waitMs" in session.next ? session.next.waitMs : null;
   const extra = held.slice(0, 5);
 
   return (
@@ -180,6 +225,25 @@ export function ReviewScreen({ payload }: { payload: ReviewPayload }) {
             setStudiedExtra((current) => [...current, ...extra.map((card) => card.id)]);
           }}
         />
+      ) : null}
+      {mode === "front" && waitMs !== null ? (
+        <div className="flex flex-col items-center gap-3 rounded-2xl border px-4 py-5 text-center">
+          <p className="text-sm text-muted-foreground" role="status">
+            還有 {session.queue.length} 張學習中的卡片，約{" "}
+            {formatInterval(new Date(session.now.getTime() + waitMs), session.now)}{" "}
+            後到期，時間到會自動出現。
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              setSession(selectSession([]));
+              setMode("done");
+            }}
+          >
+            先到這裡
+          </Button>
+        </div>
       ) : null}
       {(mode === "front" || mode === "back") && card ? (
         <CardStage

@@ -25,7 +25,7 @@ test("matches a saved card before AI and badges lookup counts", async ({ page })
   await expect(page.getByText("已查")).toHaveCount(0);
   await shotPair(page, "lookup-matches");
 
-  await page.getByRole("option", { name: /諦める/ }).click();
+  await page.getByLabel("日文").press("Enter");
   const opened = page.getByRole("article").filter({ hasText: "諦める" });
   await expect(opened.getByRole("heading", { name: "諦める" })).toBeVisible();
   await expect(opened.getByText("放棄")).toBeVisible();
@@ -36,7 +36,7 @@ test("matches a saved card before AI and badges lookup counts", async ({ page })
   await page.getByLabel("日文").fill("ぐだぐだ");
   await expect(page.getByText("沒有符合的單字")).toBeVisible();
   await shotPair(page, "lookup-no-match");
-  await page.getByRole("button", { name: "用 AI 解析（會呼叫 AI，計入用量）" }).click();
+  await page.getByLabel("日文").press("Enter");
   await expect(page.getByText("解析完成：ぐだぐだ")).toBeVisible();
   const word = page.getByRole("listitem").filter({ hasText: "ぐだぐだ" });
   await expect(word.getByText("查 1")).toBeVisible();

@@ -533,6 +533,41 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      apply_review: {
+        Args: {
+          p_card_id: string;
+          p_difficulty_after: number;
+          p_due_after: string;
+          p_due_before: string;
+          p_duration_ms?: number;
+          p_elapsed_days: number;
+          p_fsrs_version: string;
+          p_id: string;
+          p_lapses: number;
+          p_learning_steps: number;
+          p_rating: number;
+          p_reps: number;
+          p_reviewed_at: string;
+          p_scheduled_days: number;
+          p_stability_after: number;
+          p_state_after: number;
+          p_state_before: number;
+          p_template: string;
+        };
+        Returns: {
+          difficulty: number;
+          due: string;
+          duplicate: boolean;
+          elapsed_days: number;
+          lapses: number;
+          last_review: string | null;
+          learning_steps: number;
+          reps: number;
+          scheduled_days: number;
+          stability: number;
+          state: number;
+        }[];
+      };
       bump_word_lookup: {
         Args: {
           p_lemma_key: string;

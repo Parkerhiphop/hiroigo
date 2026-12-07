@@ -16,6 +16,7 @@ import {
   type LookupCard,
   type LookupWeightRow,
 } from "@/lib/lookup/rank";
+import { selectAll } from "@/lib/supabase/select-all";
 import { createClient } from "@/lib/supabase/server";
 import { getUserId } from "@/lib/supabase/session";
 
@@ -47,10 +48,16 @@ export async function searchLookup(query: string): Promise<LookupMatch[]> {
   if (!userId) return [];
 
   const [{ data: cards, error }, { data: lookups }] = await Promise.all([
-    supabase.from("card").select("id, type, lemma, reading, pattern, text, meaning_zh"),
-    supabase
-      .from("word_lookup")
-      .select("card_id, kind, lemma_key, reading_key, lookup_count, last_looked_up_at"),
+    selectAll(
+      supabase.from("card").select("id, type, lemma, reading, pattern, text, meaning_zh"),
+      [{ column: "id" }],
+    ),
+    selectAll(
+      supabase
+        .from("word_lookup")
+        .select("card_id, kind, lemma_key, reading_key, lookup_count, last_looked_up_at"),
+      [{ column: "id" }],
+    ),
   ]);
   if (error || !cards) return [];
   const rows = weightRows(lookups ?? []);

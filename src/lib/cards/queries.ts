@@ -3,6 +3,7 @@ import "server-only";
 import type { LibraryCard, LibraryContext } from "@/lib/cards/library";
 import { isCardType, type CardType } from "@/lib/cards/types";
 import { weightForCard, type LookupWeightRow } from "@/lib/lookup/rank";
+import { selectAll } from "@/lib/supabase/select-all";
 import { createClient } from "@/lib/supabase/server";
 
 export type { LibraryCard, LibraryContext };
@@ -15,18 +16,23 @@ export async function listCards(
     .from("card")
     .select(
       "id, type, lemma, reading, pattern, text, meaning_zh, notes, tags, created_at",
-    )
-    .order("created_at", { ascending: false });
+    );
   if (type) query = query.eq("type", type);
 
-  const { data, error } = await query;
+  const { data, error } = await selectAll(query, [
+    { column: "created_at", ascending: false },
+    { column: "id" },
+  ]);
   if (error) return { cards: [], error: "卡片沒有載入成功。" };
   const rows = data ?? [];
   if (rows.length === 0) return { cards: [], error: null };
 
-  const { data: lookupRows, error: lookupError } = await supabase
-    .from("word_lookup")
-    .select("card_id, kind, lemma_key, reading_key, lookup_count, last_looked_up_at");
+  const { data: lookupRows, error: lookupError } = await selectAll(
+    supabase
+      .from("word_lookup")
+      .select("card_id, kind, lemma_key, reading_key, lookup_count, last_looked_up_at"),
+    [{ column: "id" }],
+  );
   if (lookupError) return { cards: [], error: "卡片沒有載入成功。" };
   const weights: LookupWeightRow[] = (lookupRows ?? []).map((row) => ({
     cardId: row.card_id,
@@ -37,14 +43,12 @@ export async function listCards(
     lastLookedUpAt: row.last_looked_up_at,
   }));
 
-  const { data: contextRows, error: contextError } = await supabase
-    .from("card_context")
-    .select("id, card_id, snippet, translation, note, created_at")
-    .in(
-      "card_id",
-      rows.map((row) => row.id),
-    )
-    .order("created_at", { ascending: true });
+  const { data: contextRows, error: contextError } = await selectAll(
+    supabase
+      .from("card_context")
+      .select("id, card_id, snippet, translation, note, created_at"),
+    [{ column: "created_at" }, { column: "id" }],
+  );
   if (contextError) return { cards: [], error: "卡片沒有載入成功。" };
 
   const byCard = new Map<string, LibraryContext[]>();
