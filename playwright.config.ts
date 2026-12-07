@@ -33,6 +33,7 @@ export default defineConfig({
       ...process.env,
       E2E_SHELL_PREVIEW: "1",
       E2E_AI_FAKE: "1",
+      NEXT_PUBLIC_TOKENIZER: "fake",
       TTS_ALLOW_FAKE: "1",
       GEMINI_API_KEY: "",
       GOOGLE_TTS_ACCESS_TOKEN: "",

@@ -1,15 +1,31 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
+import { Suspense } from "react";
 
-import { PlaceholderPage } from "@/components/placeholder-page";
+import { ReviewScreen } from "@/components/review/review-screen";
+import { loadReview } from "@/lib/review/queries";
 
 export const metadata: Metadata = { title: "複習" };
 
 export default function ReviewPage() {
   return (
-    <PlaceholderPage
-      kicker="複習"
-      title="今天要看的卡片"
-      description="每日複習會用 FSRS 排程。離線複習要等 Service Worker 和 IndexedDB 那一刀，現在這個分頁只佔好位置。"
-    />
+    <Suspense fallback={<ReviewFallback />}>
+      <ReviewContent />
+    </Suspense>
+  );
+}
+
+async function ReviewContent() {
+  await connection();
+  const payload = await loadReview();
+  return <ReviewScreen payload={payload} />;
+}
+
+function ReviewFallback() {
+  return (
+    <div className="mx-auto max-w-xl">
+      <h1 className="font-display text-4xl tracking-tight">今日複習</h1>
+      <p className="mt-4 text-sm text-muted-foreground">正在讀取今天的卡片…</p>
+    </div>
   );
 }

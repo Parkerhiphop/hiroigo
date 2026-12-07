@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1370" height="930" viewBox="0 0 1370 930" font-family="'Noto Sans CJK TC','Noto Sans CJK JP','Noto Sans TC','Noto Sans JP','Hiragino Sans','PingFang TC','Microsoft JhengHei','Yu Gothic',sans-serif">
+<rect width="1370" height="930" fill="#fafafa"/>
+<text x="40" y="46" font-size="24" fill="#2b2b2b" font-weight="bold" text-anchor="start">S3 · 同步中／待同步</text>
+<text x="40" y="76" font-size="14" fill="#8a8a8a" font-weight="normal" text-anchor="start">狀態：有紀錄尚未上傳</text>
+<text x="40" y="112" font-size="13" fill="#8a8a8a" font-weight="bold" text-anchor="start">手機 390px</text>
+<text x="470" y="112" font-size="13" fill="#8a8a8a" font-weight="bold" text-anchor="start">桌機 860px</text>
+<rect x="40" y="124" width="390" height="740" rx="28" fill="#fff" stroke="#555" stroke-width="2.5"/>
+<text x="60" y="158" font-size="18" fill="#2b2b2b" font-weight="bold" text-anchor="start">拾い語</text>
+<rect x="370" y="142" width="40" height="22" rx="11" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<rect x="56" y="176" width="358" height="38" rx="8" fill="#f3e3b8" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="68" y="200" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">7 筆複習待同步</text>
+<g transform="translate(56,232)">
+<text x="0" y="22" font-size="22" fill="#2b2b2b" font-weight="bold" text-anchor="start">今日複習</text>
+<text x="0" y="44" font-size="13" fill="#8a8a8a" font-weight="normal" text-anchor="start">同步狀態面板（設定或首頁點狀態標籤開啟）</text>
+<rect x="0" y="64" width="358" height="150" rx="10" fill="#fff" stroke="#555" stroke-width="2"/>
+<text x="16" y="92" font-size="16" fill="#2b2b2b" font-weight="bold" text-anchor="start">7 筆複習待同步</text>
+<text x="16" y="116" font-size="13" fill="#8a8a8a" font-weight="normal" text-anchor="start">最早一筆：今天 08:41 · 重新連線後自動上傳</text>
+<rect x="16" y="130" width="326" height="10" rx="5" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<rect x="16" y="158" width="140" height="40" rx="8" fill="#555" stroke="#555" stroke-width="1.5"/>
+<text x="86.0" y="182.9" font-size="14" fill="#fff" font-weight="bold" text-anchor="middle">立即同步</text>
+<rect x="172" y="158" width="100" height="40" rx="8" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="222.0" y="182.9" font-size="14" fill="#2b2b2b" font-weight="normal" text-anchor="middle">稍後</text>
+<text x="0" y="246" font-size="13" fill="#8a8a8a" font-weight="bold" text-anchor="start">待同步清單（範例）</text>
+<rect x="0" y="258" width="358" height="34" rx="6" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="12" y="280" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">諦める · 良好</text>
+<text x="346" y="280" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="end">08:41</text>
+<rect x="0" y="298" width="358" height="34" rx="6" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="12" y="320" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">確かに · 困難</text>
+<text x="346" y="320" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="end">08:42</text>
+<rect x="0" y="338" width="358" height="34" rx="6" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="12" y="360" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">〜わけにはいかない · 再一次</text>
+<text x="346" y="360" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="end">08:44</text>
+<text x="0" y="404" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="start">複習可以繼續做；紀錄用固定 id 上傳，重送不會重複計算。</text>
+</g>
+<rect x="40" y="800" width="390" height="64" rx="0" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<rect x="69.0" y="812" width="20" height="16" rx="4" fill="#555" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="79.0" y="846" font-size="11" fill="#2b2b2b" font-weight="bold" text-anchor="middle">今日複習</text>
+<rect x="147.0" y="812" width="20" height="16" rx="4" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="157.0" y="846" font-size="11" fill="#8a8a8a" font-weight="normal" text-anchor="middle">解析</text>
+<rect x="225.0" y="812" width="20" height="16" rx="4" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="235.0" y="846" font-size="11" fill="#8a8a8a" font-weight="normal" text-anchor="middle">卡片</text>
+<rect x="303.0" y="812" width="20" height="16" rx="4" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="313.0" y="846" font-size="11" fill="#8a8a8a" font-weight="normal" text-anchor="middle">朗讀</text>
+<rect x="381.0" y="812" width="20" height="16" rx="4" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="391.0" y="846" font-size="11" fill="#8a8a8a" font-weight="normal" text-anchor="middle">就活</text>
+<rect x="470" y="124" width="860" height="680" rx="10" fill="#fff" stroke="#555" stroke-width="2.5"/>
+<rect x="470" y="124" width="170" height="680" rx="10" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="490" y="164" font-size="20" fill="#2b2b2b" font-weight="bold" text-anchor="start">拾い語</text>
+<rect x="480" y="198" width="150" height="34" rx="8" fill="#fff" stroke="#555" stroke-width="1.5"/>
+<rect x="492" y="207" width="16" height="16" rx="4" fill="#555" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="518" y="222" font-size="14" fill="#2b2b2b" font-weight="bold" text-anchor="start">今日複習</text>
+<rect x="492" y="251" width="16" height="16" rx="4" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="518" y="266" font-size="14" fill="#8a8a8a" font-weight="normal" text-anchor="start">解析</text>
+<rect x="492" y="295" width="16" height="16" rx="4" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="518" y="310" font-size="14" fill="#8a8a8a" font-weight="normal" text-anchor="start">卡片</text>
+<rect x="492" y="339" width="16" height="16" rx="4" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="518" y="354" font-size="14" fill="#8a8a8a" font-weight="normal" text-anchor="start">朗讀</text>
+<rect x="492" y="383" width="16" height="16" rx="4" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="518" y="398" font-size="14" fill="#8a8a8a" font-weight="normal" text-anchor="start">就活</text>
+<rect x="725.0" y="154" width="520" height="38" rx="8" fill="#f3e3b8" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="737.0" y="178" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">7 筆複習待同步</text>
+<g transform="translate(725.0,206)">
+<text x="0" y="22" font-size="22" fill="#2b2b2b" font-weight="bold" text-anchor="start">今日複習</text>
+<text x="0" y="44" font-size="13" fill="#8a8a8a" font-weight="normal" text-anchor="start">同步狀態面板（設定或首頁點狀態標籤開啟）</text>
+<rect x="0" y="64" width="520" height="150" rx="10" fill="#fff" stroke="#555" stroke-width="2"/>
+<text x="16" y="92" font-size="16" fill="#2b2b2b" font-weight="bold" text-anchor="start">7 筆複習待同步</text>
+<text x="16" y="116" font-size="13" fill="#8a8a8a" font-weight="normal" text-anchor="start">最早一筆：今天 08:41 · 重新連線後自動上傳</text>
+<rect x="16" y="130" width="488" height="10" rx="5" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<rect x="16" y="158" width="140" height="40" rx="8" fill="#555" stroke="#555" stroke-width="1.5"/>
+<text x="86.0" y="182.9" font-size="14" fill="#fff" font-weight="bold" text-anchor="middle">立即同步</text>
+<rect x="172" y="158" width="100" height="40" rx="8" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="222.0" y="182.9" font-size="14" fill="#2b2b2b" font-weight="normal" text-anchor="middle">稍後</text>
+<text x="0" y="246" font-size="13" fill="#8a8a8a" font-weight="bold" text-anchor="start">待同步清單（範例）</text>
+<rect x="0" y="258" width="520" height="34" rx="6" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="12" y="280" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">諦める · 良好</text>
+<text x="508" y="280" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="end">08:41</text>
+<rect x="0" y="298" width="520" height="34" rx="6" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="12" y="320" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">確かに · 困難</text>
+<text x="508" y="320" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="end">08:42</text>
+<rect x="0" y="338" width="520" height="34" rx="6" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="12" y="360" font-size="13" fill="#2b2b2b" font-weight="normal" text-anchor="start">〜わけにはいかない · 再一次</text>
+<text x="508" y="360" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="end">08:44</text>
+<text x="0" y="404" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="start">複習可以繼續做；紀錄用固定 id 上傳，重送不會重複計算。</text>
+</g>
+<text x="40" y="916" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="start">低保真線稿・範例資料，不是真實內容或最終視覺</text>
+</svg>

@@ -14,11 +14,13 @@ export function SpeakButton({
   rate,
   voiceURI,
   label,
+  synthesize,
 }: {
   text: string;
   rate: number;
   voiceURI?: string;
   label?: string;
+  synthesize?: boolean;
 }) {
   const tts = useTts();
   const { voices } = useJapaneseVoices();
@@ -33,7 +35,9 @@ export function SpeakButton({
       className="size-11"
       aria-label={label ?? (spoken ? `朗讀：${spoken}` : "朗讀")}
       disabled={!spoken}
-      onClick={() => tts.speak(spoken, { rate, lang: "ja-JP", voiceURI: voice })}
+      onClick={() =>
+        tts.speak(spoken, { rate, lang: "ja-JP", voiceURI: voice, synthesize })
+      }
     >
       <Volume2 aria-hidden="true" />
     </Button>

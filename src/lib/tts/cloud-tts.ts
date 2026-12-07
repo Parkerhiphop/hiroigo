@@ -129,7 +129,11 @@ export function createCloudTts(
       const response = await fetchImpl("/api/tts", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ text: spoken, regenerate: options.regenerate === true }),
+        body: JSON.stringify({
+          text: spoken,
+          regenerate: options.regenerate === true,
+          ...(options.synthesize === false ? { synthesize: false } : {}),
+        }),
         signal: session.abort.signal,
         redirect: "manual",
         cache: "no-store",

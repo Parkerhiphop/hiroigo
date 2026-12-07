@@ -31,3 +31,22 @@ Do not invent words that are not in the input, except a corrected sentence or a 
 export function analyzeUserPrompt(input: string): string {
   return `Analyze this input:\n\n${input}`;
 }
+
+export const ANALYZE_MISSES_MARK = "Analyze only these unmatched spans:";
+
+/** Ask for the spans the local matcher left, and for nothing already matched. */
+export function analyzeMissesUserPrompt(
+  sentence: string,
+  spans: readonly string[],
+): string {
+  const listed = spans.map((span) => `- ${span}`).join("\n");
+  return [
+    ANALYZE_MISSES_MARK,
+    listed,
+    "",
+    "Sentence:",
+    sentence,
+    "",
+    "Return words and suggestedCards only for those spans. Do not suggest cards for any other word in the sentence.",
+  ].join("\n");
+}

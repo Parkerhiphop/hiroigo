@@ -1,0 +1,579 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+
+import { LookupBadge, LookupLegend } from "@/components/lookup-badge";
+import { SpeakButton } from "@/components/tts/speak-button";
+import { Button } from "@/components/ui/button";
+import {
+  formatInterval,
+  previewSchedules,
+  returnsInSession,
+  scheduleRating,
+  type RatingGrade,
+} from "@/lib/fsrs/schedule";
+import { submitReview, updateNewPerDay } from "@/lib/review/actions";
+import type { ReviewPayload, ReviewSummary, StudyCard } from "@/lib/review/schema";
+
+const RATINGS: readonly { rating: RatingGrade; label: string }[] = [
+  { rating: 1, label: "再一次" },
+  { rating: 2, label: "困難" },
+  { rating: 3, label: "良好" },
+  { rating: 4, label: "簡單" },
+];
+
+const TYPE_LABEL = { vocab: "單字", grammar: "文法", sentence: "句子" } as const;
+
+type Mode = "home" | "front" | "back" | "done";
+
+export function ReviewScreen({ payload }: { payload: ReviewPayload }) {
+  const router = useRouter();
+  const [mode, setMode] = useState<Mode>("home");
+  const [queue, setQueue] = useState<StudyCard[]>([]);
+  const [studiedExtra, setStudiedExtra] = useState<string[]>([]);
+  const [seen, setSeen] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [summary, setSummary] = useState<ReviewSummary | null>(null);
+  const [limitError, setLimitError] = useState<string | null>(null);
+  const logId = useRef("");
+  const revealedAt = useRef(0);
+  const queueRef = useRef(queue);
+  const modeRef = useRef(mode);
+  const pendingRef = useRef(pending);
+  queueRef.current = queue;
+  modeRef.current = mode;
+  pendingRef.current = pending;
+
+  const held = payload.heldNew.filter((card) => !studiedExtra.includes(card.id));
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      const target = event.target;
+      if (target instanceof HTMLElement && target.closest("input, textarea, select"))
+        return;
+      if (event.key === " " && modeRef.current === "front") {
+        event.preventDefault();
+        reveal();
+      }
+      if (modeRef.current !== "back" || pendingRef.current) return;
+      const rating = { "1": 1, "2": 2, "3": 3, "4": 4 }[event.key] as
+        RatingGrade | undefined;
+      if (!rating) return;
+      event.preventDefault();
+      void rate(rating);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  function start(cards: StudyCard[]) {
+    if (cards.length === 0) return;
+    setQueue(cards);
+    setTotal(cards.length);
+    setSeen(0);
+    setError(null);
+    setSummary(null);
+    logId.current = crypto.randomUUID();
+    setMode("front");
+  }
+
+  function reveal() {
+    if (modeRef.current !== "front") return;
+    revealedAt.current = Date.now();
+    setMode("back");
+  }
+
+  async function rate(rating: RatingGrade) {
+    const card = queueRef.current[0];
+    if (!card || pendingRef.current || modeRef.current !== "back") return;
+    setPending(true);
+    setError(null);
+    const now = new Date();
+    const scheduled = scheduleRating(card.fsrs, now, rating);
+    const result = await submitReview({
+      id: logId.current,
+      cardId: card.id,
+      template: card.template,
+      rating,
+      stateBefore: scheduled.before.state,
+      stateAfter: scheduled.after.state,
+      reviewedAt: now.toISOString(),
+      dueBefore: scheduled.before.due,
+      dueAfter: scheduled.after.due,
+      stabilityAfter: scheduled.after.stability,
+      difficultyAfter: scheduled.after.difficulty,
+      scheduledDays: scheduled.after.scheduledDays,
+      elapsedDays: scheduled.after.elapsedDays,
+      reps: scheduled.after.reps,
+      lapses: scheduled.after.lapses,
+      learningSteps: scheduled.after.learningSteps,
+      durationMs: Math.max(0, Date.now() - revealedAt.current),
+    });
+    setPending(false);
+    if (!result.ok) {
+      setError(result.message);
+      return;
+    }
+    const rest = queueRef.current.slice(1);
+    const updated = { ...card, fsrs: result.after };
+    const next = returnsInSession(result.after) ? [...rest, updated] : rest;
+    setSeen((current) => current + 1);
+    if (returnsInSession(result.after)) setTotal((current) => current + 1);
+    if (next.length === 0) {
+      setQueue([]);
+      setSummary(result.summary);
+      setMode("done");
+      return;
+    }
+    setQueue(next);
+    logId.current = crypto.randomUUID();
+    setMode("front");
+  }
+
+  function goHome() {
+    setMode("home");
+    setQueue([]);
+    router.refresh();
+  }
+
+  const card = queue[0];
+  const extra = held.slice(0, 5);
+
+  return (
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
+      {payload.error ? (
+        <p className="text-sm text-destructive" role="alert">
+          {payload.error}
+        </p>
+      ) : null}
+      {mode === "home" ? (
+        <Home
+          payload={payload}
+          extraCount={extra.length}
+          limitError={limitError}
+          onStart={() => start(payload.queue)}
+          onExtra={() => {
+            start(extra);
+            setStudiedExtra((current) => [...current, ...extra.map((card) => card.id)]);
+          }}
+          onSaveLimit={async (formData) => {
+            const saved = await updateNewPerDay(formData);
+            if (!saved.ok) setLimitError(saved.message);
+            else {
+              setLimitError(null);
+              router.refresh();
+            }
+          }}
+        />
+      ) : null}
+      {mode === "done" && summary ? (
+        <Done
+          summary={summary}
+          extraCount={extra.length}
+          onHome={goHome}
+          onExtra={() => {
+            start(extra);
+            setStudiedExtra((current) => [...current, ...extra.map((card) => card.id)]);
+          }}
+        />
+      ) : null}
+      {(mode === "front" || mode === "back") && card ? (
+        <CardStage
+          card={card}
+          seen={seen}
+          total={total}
+          mode={mode}
+          pending={pending}
+          error={error}
+          onReveal={reveal}
+          onRate={(rating) => void rate(rating)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function Home({
+  payload,
+  extraCount,
+  limitError,
+  onStart,
+  onExtra,
+  onSaveLimit,
+}: {
+  payload: ReviewPayload;
+  extraCount: number;
+  limitError: string | null;
+  onStart: () => void;
+  onExtra: () => void;
+  onSaveLimit: (formData: FormData) => Promise<void>;
+}) {
+  const ready = payload.queue.length > 0;
+  return (
+    <>
+      <header>
+        <h1 className="font-display text-4xl tracking-tight">今日複習</h1>
+        <p className="mt-2 text-sm text-muted-foreground">{payload.dayLabel}</p>
+      </header>
+      <LookupLegend />
+      {payload.totalCards === 0 ? (
+        <Empty
+          title="先到解析頁收藏幾張卡"
+          detail="收藏之後，今天到期的卡片會出現在這裡。"
+          extraCount={0}
+          onExtra={onExtra}
+        />
+      ) : ready ? (
+        <>
+          <div className="grid grid-cols-3 gap-2">
+            <Stat value={payload.dueCount} label="到期" />
+            <Stat value={payload.newCount} label={`新卡（上限 ${payload.newPerDay}）`} />
+            <Stat value={payload.completedCount} label="已完成" />
+          </div>
+          <section className="flex flex-col gap-2">
+            <h2 className="text-sm font-medium text-muted-foreground">到期卡片分類</h2>
+            {(["vocab", "grammar", "sentence"] as const).map((type) => (
+              <p
+                key={type}
+                className="flex items-center justify-between rounded-xl border px-3 py-2 text-sm"
+              >
+                <span>{TYPE_LABEL[type]}</span>
+                <span className="font-medium">{payload.byType[type]}</span>
+              </p>
+            ))}
+          </section>
+          <Button type="button" className="h-12" onClick={onStart}>
+            開始複習（{payload.queue.length} 張）
+          </Button>
+          <p className="text-sm text-muted-foreground">
+            明天到期 {payload.tomorrowDue} 張
+          </p>
+        </>
+      ) : (
+        <Empty
+          title="今天沒有要複習的卡片"
+          detail={
+            payload.newRemaining === 0
+              ? `明天到期 ${payload.tomorrowDue} 張 · 新卡今日上限 ${payload.newPerDay} 張已用完`
+              : `明天到期 ${payload.tomorrowDue} 張`
+          }
+          extraCount={extraCount}
+          onExtra={onExtra}
+        />
+      )}
+      <SyncNote />
+      <LimitForm current={payload.newPerDay} error={limitError} onSave={onSaveLimit} />
+    </>
+  );
+}
+
+function Empty({
+  title,
+  detail,
+  extraCount,
+  onExtra,
+}: {
+  title: string;
+  detail: string;
+  extraCount: number;
+  onExtra: () => void;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed px-4 py-10 text-center">
+      <p className="text-lg font-medium">{title}</p>
+      <p className="text-sm text-muted-foreground">{detail}</p>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Link
+          href="/analyze"
+          className="inline-flex h-10 items-center rounded-lg border px-3 text-sm"
+        >
+          去解析
+        </Link>
+        {extraCount > 0 ? (
+          <Button type="button" variant="outline" onClick={onExtra}>
+            多學 {extraCount} 張新卡
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function CardStage({
+  card,
+  seen,
+  total,
+  mode,
+  pending,
+  error,
+  onReveal,
+  onRate,
+}: {
+  card: StudyCard;
+  seen: number;
+  total: number;
+  mode: "front" | "back";
+  pending: boolean;
+  error: string | null;
+  onReveal: () => void;
+  onRate: (rating: RatingGrade) => void;
+}) {
+  const progress = total === 0 ? 0 : Math.min(100, ((seen + 1) / total) * 100);
+  const preview = usePreview(mode, card);
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center gap-3">
+        <p className="text-sm text-muted-foreground">
+          {seen + 1} / {total}
+        </p>
+        <div
+          className="h-2 flex-1 overflow-hidden rounded-full bg-muted"
+          aria-hidden="true"
+        >
+          <div className="h-full bg-primary" style={{ width: `${progress}%` }} />
+        </div>
+      </div>
+      <article className="rounded-2xl border px-4 py-5">
+        <div className="flex items-start justify-between gap-3">
+          <p className="text-xs text-muted-foreground">{card.label}</p>
+          <LookupBadge count={card.lookupCount} />
+        </div>
+        {mode === "front" ? (
+          <div className="flex flex-col items-center gap-4 py-8">
+            <p className="text-center text-4xl font-medium tracking-tight">
+              {card.front}
+            </p>
+            <SpeakButton
+              text={card.spokenFront}
+              rate={1}
+              synthesize={false}
+              label="播放發音"
+            />
+          </div>
+        ) : (
+          <div className="mt-4 flex flex-col gap-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-3xl font-medium tracking-tight">{card.headline}</h2>
+                {card.reading ? (
+                  <p className="mt-1 text-sm text-muted-foreground">{card.reading}</p>
+                ) : null}
+              </div>
+              <SpeakButton
+                text={card.spokenBack}
+                rate={1}
+                synthesize={false}
+                label="播放發音"
+              />
+            </div>
+            {card.meaning ? (
+              <p className="text-base font-medium">意思：{card.meaning}</p>
+            ) : null}
+            {card.example ? (
+              <div className="text-sm leading-6">
+                <p className="text-xs text-muted-foreground">例句</p>
+                <p>{card.example}</p>
+                {card.translation ? (
+                  <p className="text-muted-foreground">{card.translation}</p>
+                ) : null}
+              </div>
+            ) : null}
+            {card.source ? (
+              <p className="text-xs text-muted-foreground">來源：{card.source}</p>
+            ) : null}
+            {card.notes ? (
+              <p className="text-sm text-muted-foreground">{card.notes}</p>
+            ) : null}
+          </div>
+        )}
+      </article>
+      {mode === "front" ? (
+        <Button type="button" className="h-12" onClick={onReveal}>
+          顯示答案（空白鍵）
+        </Button>
+      ) : (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {RATINGS.map((item) => {
+            const label = preview
+              ? `${item.label}，${formatInterval(new Date(preview.schedules[item.rating].after.due), preview.now)}`
+              : item.label;
+            return (
+              <Button
+                key={item.rating}
+                type="button"
+                variant={item.rating === 3 ? "default" : "outline"}
+                className="h-16 flex-col"
+                disabled={pending}
+                aria-label={label}
+                onClick={() => onRate(item.rating)}
+              >
+                <span>{item.label}</span>
+                <span className="text-xs font-normal opacity-80">
+                  {preview
+                    ? formatInterval(
+                        new Date(preview.schedules[item.rating].after.due),
+                        preview.now,
+                      )
+                    : ""}
+                </span>
+              </Button>
+            );
+          })}
+        </div>
+      )}
+      {error ? (
+        <p className="text-sm text-destructive" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <p className="text-xs text-muted-foreground">按鍵 1–4 評分。空白鍵顯示答案。</p>
+    </div>
+  );
+}
+
+function Done({
+  summary,
+  extraCount,
+  onHome,
+  onExtra,
+}: {
+  summary: ReviewSummary;
+  extraCount: number;
+  onHome: () => void;
+  onExtra: () => void;
+}) {
+  const max = Math.max(
+    1,
+    summary.ratings.again,
+    summary.ratings.hard,
+    summary.ratings.good,
+    summary.ratings.easy,
+  );
+  const rows = [
+    ["再一次", summary.ratings.again],
+    ["困難", summary.ratings.hard],
+    ["良好", summary.ratings.good],
+    ["簡單", summary.ratings.easy],
+  ] as const;
+  return (
+    <div className="flex flex-col gap-4">
+      <header>
+        <h1 className="font-display text-4xl tracking-tight">今天複習完了</h1>
+      </header>
+      <div className="rounded-2xl bg-muted px-4 py-6 text-center">
+        <p className="text-4xl font-medium">{summary.reviewedCount} 張</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          今天複習 · 用時 {formatDuration(summary.durationMs)}
+        </p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          良好以上 {summary.goodOrBetterRatio}%
+        </p>
+      </div>
+      <section className="flex flex-col gap-2">
+        <h2 className="text-sm font-medium text-muted-foreground">評分分布</h2>
+        {rows.map(([label, count]) => (
+          <p
+            key={label}
+            className="grid grid-cols-[4rem_1fr_2rem] items-center gap-2 text-sm"
+          >
+            <span>{label}</span>
+            <span className="h-3 overflow-hidden rounded bg-muted">
+              <span
+                className="block h-full bg-foreground/30"
+                style={{ width: `${(count / max) * 100}%` }}
+              />
+            </span>
+            <span className="text-right">{count}</span>
+          </p>
+        ))}
+      </section>
+      <p className="rounded-xl bg-muted px-3 py-2 text-sm">
+        明天到期 {summary.tomorrowDue} 張 · 已同步
+      </p>
+      <div className="grid grid-cols-2 gap-2">
+        <Button type="button" variant="outline" className="h-11" onClick={onHome}>
+          回首頁
+        </Button>
+        {extraCount > 0 ? (
+          <Button type="button" className="h-11" onClick={onExtra}>
+            多學 {extraCount} 張新卡
+          </Button>
+        ) : (
+          <span />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Stat({ value, label }: { value: number; label: string }) {
+  return (
+    <div className="rounded-xl bg-muted px-2 py-3 text-center">
+      <p className="text-2xl font-medium">{value}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{label}</p>
+    </div>
+  );
+}
+
+function SyncNote() {
+  return (
+    <p className="rounded-full bg-muted px-3 py-2 text-center text-xs text-muted-foreground">
+      已同步
+    </p>
+  );
+}
+
+function LimitForm({
+  current,
+  error,
+  onSave,
+}: {
+  current: number;
+  error: string | null;
+  onSave: (formData: FormData) => Promise<void>;
+}) {
+  return (
+    <form action={onSave} className="flex flex-wrap items-end gap-2">
+      <label
+        className="flex flex-col gap-1 text-xs text-muted-foreground"
+        htmlFor="new-per-day"
+      >
+        每日新卡上限
+        <input
+          id="new-per-day"
+          name="newPerDay"
+          type="number"
+          min={0}
+          max={200}
+          defaultValue={current}
+          className="h-10 w-24 rounded-lg border bg-background px-2 text-sm text-foreground"
+        />
+      </label>
+      <Button type="submit" variant="outline">
+        儲存上限
+      </Button>
+      {error ? (
+        <p className="text-sm text-destructive" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </form>
+  );
+}
+
+function usePreview(mode: "front" | "back", card: StudyCard) {
+  return useMemo(() => {
+    if (mode !== "back") return null;
+    const now = new Date();
+    return { now, schedules: previewSchedules(card.fsrs, now) };
+  }, [mode, card]);
+}
+
+function formatDuration(ms: number): string {
+  if (ms < 60_000) return "不到 1 分";
+  return `${Math.round(ms / 60_000)} 分`;
+}

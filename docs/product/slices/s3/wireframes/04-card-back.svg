@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1370" height="930" viewBox="0 0 1370 930" font-family="'Noto Sans CJK TC','Noto Sans CJK JP','Noto Sans TC','Noto Sans JP','Hiragino Sans','PingFang TC','Microsoft JhengHei','Yu Gothic',sans-serif">
+<rect width="1370" height="930" fill="#fafafa"/>
+<text x="40" y="46" font-size="24" fill="#2b2b2b" font-weight="bold" text-anchor="start">S3 · 翻面後與評分</text>
+<text x="40" y="76" font-size="14" fill="#8a8a8a" font-weight="normal" text-anchor="start">狀態：答案、例句、四個評分鈕與預覽間隔</text>
+<text x="40" y="112" font-size="13" fill="#8a8a8a" font-weight="bold" text-anchor="start">手機 390px</text>
+<text x="470" y="112" font-size="13" fill="#8a8a8a" font-weight="bold" text-anchor="start">桌機 860px</text>
+<rect x="40" y="124" width="390" height="740" rx="28" fill="#fff" stroke="#555" stroke-width="2.5"/>
+<text x="60" y="158" font-size="18" fill="#2b2b2b" font-weight="bold" text-anchor="start">拾い語</text>
+<rect x="370" y="142" width="40" height="22" rx="11" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<g transform="translate(56,184)">
+<text x="0" y="18" font-size="13" fill="#8a8a8a" font-weight="normal" text-anchor="start">3 / 34</text>
+<rect x="60" y="10" width="298" height="8" rx="4" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<rect x="60" y="10" width="26.82" height="8" rx="4" fill="#555" stroke="#555" stroke-width="1.5"/>
+<rect x="0" y="34" width="358" height="336" rx="12" fill="#fff" stroke="#555" stroke-width="2"/>
+<rect x="16" y="48" width="44" height="24" rx="12" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="25" y="65" font-size="12" fill="#2b2b2b" font-weight="normal" text-anchor="start">單字</text>
+<text x="16" y="104" font-size="30" fill="#2b2b2b" font-weight="bold" text-anchor="start">諦める</text>
+<text x="16" y="130" font-size="13" fill="#8a8a8a" font-weight="normal" text-anchor="start">あきらめる · 動詞（一段）</text>
+<rect x="298" y="94" width="44" height="44" rx="22" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<polygon points="314,106 314,126 330,116" fill="#555"/>
+<line x1="16" y1="150" x2="342" y2="150" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="16" y="180" font-size="16" fill="#2b2b2b" font-weight="bold" text-anchor="start">意思：放棄</text>
+<text x="16" y="210" font-size="12" fill="#8a8a8a" font-weight="bold" text-anchor="start">例句（範例資料）</text>
+<text x="16" y="234" font-size="14" fill="#2b2b2b" font-weight="normal" text-anchor="start">試験を諦めるわけにはいかない。</text>
+<text x="16" y="256" font-size="13" fill="#8a8a8a" font-weight="normal" text-anchor="start">不能放棄考試。</text>
+<text x="16" y="290" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="start">來源：解析 2026/11/20</text>
+<rect x="292" y="50" width="50" height="20" rx="10" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="317.0" y="64" font-size="11" fill="#2b2b2b" font-weight="normal" text-anchor="middle">查 4</text>
+<text x="16" y="314" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="start">卡片上的備註（範例）：和「諦めがつく」一起記</text>
+<rect x="0.0" y="386" width="85.0" height="58" rx="8" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="42.5" y="410" font-size="14" fill="#2b2b2b" font-weight="bold" text-anchor="middle">再一次</text>
+<text x="42.5" y="430" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="middle">&lt;1 分</text>
+<rect x="91.0" y="386" width="85.0" height="58" rx="8" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="133.5" y="410" font-size="14" fill="#2b2b2b" font-weight="bold" text-anchor="middle">困難</text>
+<text x="133.5" y="430" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="middle">2 天</text>
+<rect x="182.0" y="386" width="85.0" height="58" rx="8" fill="#d9d9d9" stroke="#555" stroke-width="1.5"/>
+<text x="224.5" y="410" font-size="14" fill="#2b2b2b" font-weight="bold" text-anchor="middle">良好</text>
+<text x="224.5" y="430" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="middle">6 天</text>
+<rect x="273.0" y="386" width="85.0" height="58" rx="8" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="315.5" y="410" font-size="14" fill="#2b2b2b" font-weight="bold" text-anchor="middle">簡單</text>
+<text x="315.5" y="430" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="middle">15 天</text>
+<text x="0" y="468" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="start">按鍵 1–4。下次間隔是 FSRS 預覽，範例數字。</text>
+</g>
+<rect x="40" y="800" width="390" height="64" rx="0" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<rect x="69.0" y="812" width="20" height="16" rx="4" fill="#555" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="79.0" y="846" font-size="11" fill="#2b2b2b" font-weight="bold" text-anchor="middle">今日複習</text>
+<rect x="147.0" y="812" width="20" height="16" rx="4" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="157.0" y="846" font-size="11" fill="#8a8a8a" font-weight="normal" text-anchor="middle">解析</text>
+<rect x="225.0" y="812" width="20" height="16" rx="4" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="235.0" y="846" font-size="11" fill="#8a8a8a" font-weight="normal" text-anchor="middle">卡片</text>
+<rect x="303.0" y="812" width="20" height="16" rx="4" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="313.0" y="846" font-size="11" fill="#8a8a8a" font-weight="normal" text-anchor="middle">朗讀</text>
+<rect x="381.0" y="812" width="20" height="16" rx="4" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="391.0" y="846" font-size="11" fill="#8a8a8a" font-weight="normal" text-anchor="middle">就活</text>
+<rect x="470" y="124" width="860" height="680" rx="10" fill="#fff" stroke="#555" stroke-width="2.5"/>
+<rect x="470" y="124" width="170" height="680" rx="10" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="490" y="164" font-size="20" fill="#2b2b2b" font-weight="bold" text-anchor="start">拾い語</text>
+<rect x="480" y="198" width="150" height="34" rx="8" fill="#fff" stroke="#555" stroke-width="1.5"/>
+<rect x="492" y="207" width="16" height="16" rx="4" fill="#555" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="518" y="222" font-size="14" fill="#2b2b2b" font-weight="bold" text-anchor="start">今日複習</text>
+<rect x="492" y="251" width="16" height="16" rx="4" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="518" y="266" font-size="14" fill="#8a8a8a" font-weight="normal" text-anchor="start">解析</text>
+<rect x="492" y="295" width="16" height="16" rx="4" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="518" y="310" font-size="14" fill="#8a8a8a" font-weight="normal" text-anchor="start">卡片</text>
+<rect x="492" y="339" width="16" height="16" rx="4" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="518" y="354" font-size="14" fill="#8a8a8a" font-weight="normal" text-anchor="start">朗讀</text>
+<rect x="492" y="383" width="16" height="16" rx="4" fill="#fff" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="518" y="398" font-size="14" fill="#8a8a8a" font-weight="normal" text-anchor="start">就活</text>
+<g transform="translate(725.0,154)">
+<text x="0" y="18" font-size="13" fill="#8a8a8a" font-weight="normal" text-anchor="start">3 / 34</text>
+<rect x="60" y="10" width="460" height="8" rx="4" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<rect x="60" y="10" width="41.4" height="8" rx="4" fill="#555" stroke="#555" stroke-width="1.5"/>
+<rect x="0" y="34" width="520" height="336" rx="12" fill="#fff" stroke="#555" stroke-width="2"/>
+<rect x="16" y="48" width="44" height="24" rx="12" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="25" y="65" font-size="12" fill="#2b2b2b" font-weight="normal" text-anchor="start">單字</text>
+<text x="16" y="104" font-size="30" fill="#2b2b2b" font-weight="bold" text-anchor="start">諦める</text>
+<text x="16" y="130" font-size="13" fill="#8a8a8a" font-weight="normal" text-anchor="start">あきらめる · 動詞（一段）</text>
+<rect x="460" y="94" width="44" height="44" rx="22" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<polygon points="476,106 476,126 492,116" fill="#555"/>
+<line x1="16" y1="150" x2="504" y2="150" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="16" y="180" font-size="16" fill="#2b2b2b" font-weight="bold" text-anchor="start">意思：放棄</text>
+<text x="16" y="210" font-size="12" fill="#8a8a8a" font-weight="bold" text-anchor="start">例句（範例資料）</text>
+<text x="16" y="234" font-size="14" fill="#2b2b2b" font-weight="normal" text-anchor="start">試験を諦めるわけにはいかない。</text>
+<text x="16" y="256" font-size="13" fill="#8a8a8a" font-weight="normal" text-anchor="start">不能放棄考試。</text>
+<text x="16" y="290" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="start">來源：解析 2026/11/20</text>
+<rect x="454" y="50" width="50" height="20" rx="10" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="479.0" y="64" font-size="11" fill="#2b2b2b" font-weight="normal" text-anchor="middle">查 4</text>
+<text x="16" y="314" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="start">卡片上的備註（範例）：和「諦めがつく」一起記</text>
+<rect x="0.0" y="386" width="125.5" height="58" rx="8" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="62.75" y="410" font-size="14" fill="#2b2b2b" font-weight="bold" text-anchor="middle">再一次</text>
+<text x="62.75" y="430" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="middle">&lt;1 分</text>
+<rect x="131.5" y="386" width="125.5" height="58" rx="8" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="194.25" y="410" font-size="14" fill="#2b2b2b" font-weight="bold" text-anchor="middle">困難</text>
+<text x="194.25" y="430" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="middle">2 天</text>
+<rect x="263.0" y="386" width="125.5" height="58" rx="8" fill="#d9d9d9" stroke="#555" stroke-width="1.5"/>
+<text x="325.75" y="410" font-size="14" fill="#2b2b2b" font-weight="bold" text-anchor="middle">良好</text>
+<text x="325.75" y="430" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="middle">6 天</text>
+<rect x="394.5" y="386" width="125.5" height="58" rx="8" fill="#ececec" stroke="#b5b5b5" stroke-width="1.5"/>
+<text x="457.25" y="410" font-size="14" fill="#2b2b2b" font-weight="bold" text-anchor="middle">簡單</text>
+<text x="457.25" y="430" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="middle">15 天</text>
+<text x="0" y="468" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="start">按鍵 1–4。下次間隔是 FSRS 預覽，範例數字。</text>
+</g>
+<text x="40" y="916" font-size="12" fill="#8a8a8a" font-weight="normal" text-anchor="start">低保真線稿・範例資料，不是真實內容或最終視覺</text>
+</svg>

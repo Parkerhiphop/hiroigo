@@ -19,5 +19,6 @@ export type LibraryCard = {
   notes: string | null;
   tags: string[];
   createdAt: string;
+  lookupCount: number;
   contexts: LibraryContext[];
 };

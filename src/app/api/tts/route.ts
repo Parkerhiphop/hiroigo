@@ -6,6 +6,7 @@ import { resolveClip } from "@/lib/tts/resolve-clip";
 const bodySchema = z.object({
   text: z.string().trim().min(1).max(8_000),
   regenerate: z.boolean().optional(),
+  synthesize: z.boolean().optional(),
 });
 
 export async function POST(request: Request) {
@@ -30,6 +31,7 @@ export async function POST(request: Request) {
     store: context.store,
     bucket: context.bucket,
     cap: context.cap,
+    allowSynthesis: parsed.data.synthesize !== false,
   });
   if (!result.ok) return ttsJson({ error: result.error }, resolveStatus(result.error));
   return ttsJson(
