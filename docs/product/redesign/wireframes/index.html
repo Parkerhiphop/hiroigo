@@ -493,6 +493,7 @@
       ];
       const STATES = [
         ["input", "home", "I1 首頁"],
+        ["input", "typing", "I1b 查單字下拉"],
         ["input", "matching", "I2 本機比對中"],
         ["input", "matched", "I3 卡片命中＋沒對到"],
         ["input", "allhit", "I4 全部命中"],
@@ -742,7 +743,31 @@
             <h3>最近查詢</h3>
             <div class="item row between" data-go="input:matched" style="cursor:pointer"><span class="ja">${SENT}</span><span class="badge">解析</span></div>
             <div class="item row between"><span class="ja">締め切り、延ばせる？</span><span class="badge">日文怎麼說</span></div>
-            <div class="item row between"><span class="ja">都合</span><span class="row">${nBadge(6)}<span class="badge">卡片</span></span></div>`,
+            <div class="item row between"><span class="ja">都合</span><span class="row">${nBadge(6)}<span class="badge">卡片</span></span></div>
+            <button class="btn sm" data-go="input:typing">（模擬）打一個字</button>`,
+          typing: () => `
+            <h2>今天想查什麼？</h2>
+            <div class="input filled ja" style="border-radius:10px 10px 0 0">あきら<span aria-hidden="true" style="border-left:1px solid var(--ink)"></span></div>
+            <div class="box" style="border-top:0;border-radius:0 0 8px 8px;padding:0;overflow:hidden">
+              ${[
+                ["諦める", "あきらめる", "放棄", 4],
+                ["諦めがつく", "あきらめがつく", "死心、想得開", 1],
+                ["明らか", "あきらか", "明顯、清楚", 0],
+              ]
+                .map(
+                  ([word, reading, meaning, count], index) => `
+                    <button class="row between" data-go="cards:detail" style="width:100%;border:0;padding:8px 12px;text-align:left;background:var(${index === 0 ? "--muted" : "--surface"})">
+                      <span><b class="ja">${word}</b> <span class="sub">${reading}</span><span class="sub" style="display:block">${meaning}</span></span>
+                      <span class="row" style="flex-shrink:0">${nBadge(count)}<span class="badge">單字</span></span>
+                    </button>`,
+                )
+                .join("")}
+              <button class="row between" data-go="input:ai-loading" style="width:100%;border:0;border-top:1px solid var(--line);padding:8px 12px;text-align:left;background:var(--surface)">
+                <span>沒有想要的？送出查詢</span><span class="badge">AI</span>
+              </button>
+            </div>
+            <p class="sub">只有輸入是一個字（無空白、無句讀）時才出下拉；依「查 N」排序。鍵盤 ↑↓ 選、Enter 開卡片、Esc 關閉。選到卡片不叫 AI，該卡 查 +1。</p>
+            <div class="note">貼上句子或文章不會出下拉，送出後到 I3、I4。</div>`,
           matching: () => `
             ${inputBox(SENT, "清除")}
             <div class="box" style="margin-top:12px"><div class="row"><span class="spin"></span><span>在本機比對你的卡片…</span></div>
