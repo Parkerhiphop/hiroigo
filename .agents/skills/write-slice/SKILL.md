@@ -15,4 +15,4 @@ Write `docs/product/slices/<id>.md` using the slice ID and add or update its [in
 6. **Test plan** — identify unit, pgTAP, and Playwright coverage to add or update.
 7. **Wireframe** — for new or changed UI, link the wireframes and diagrams for every UI state in the repo docs. Follow AGENTS.md for format and approval before coding. Otherwise, write “no new UI.”
 
-Share the slice doc and acceptance criteria with the owner for review. Do not open an implementation PR or merge anything from this skill.
+Share the slice doc and acceptance criteria with the owner for review. Do not implement or commit code from this skill.

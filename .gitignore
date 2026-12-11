@@ -52,3 +52,6 @@ next-env.d.ts
 /dist/
 .vinext/
 .wrangler/
+
+# Codex delegation briefs and logs
+.codex/

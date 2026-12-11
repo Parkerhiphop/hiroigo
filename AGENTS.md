@@ -12,12 +12,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Product and workflow
 
-- [Product spec](docs/product/spec.md) is the source of truth. Slice docs, status, and PR links live in [the slice index](docs/product/slices/README.md).
+- [Product spec](docs/product/spec.md) is the source of truth. Slice docs, status, and commit links live in [the slice index](docs/product/slices/README.md).
 - Use [write-slice](.agents/skills/write-slice/SKILL.md) before [implement-slice](.agents/skills/implement-slice/SKILL.md). The canonical skills live in `.agents/skills/`; `.claude/skills/` entries are symlinks.
 - For new or changed UI, include low-fi clickable wireframes with fake data at 390px and desktop widths and diagrams of every UI state in the repo docs. Parker must approve them before coding starts.
 - For unresolved slice questions, use the recommended default documented in the spec or slice doc. Ask Parker only when neither documents a default.
-- One vertical slice per PR. Keep the next slice’s tables, screens, and API calls out of scope. Parker reviews and merges every PR.
-- Update `## Parker 待辦` in [README.md](README.md) in the same PR that creates or finishes an owner task.
+- Since 2026/12/12, do not open PRs. Develop locally and commit directly on `main`. Push only when Parker asks, because pushes to `main` deploy.
+- Delegate implementation to Codex with the `codex` skill: Claude writes the brief and reviews the diff and test results; Codex writes the code.
+- One vertical slice per commit or short commit series. Keep the next slice’s tables, screens, and API calls out of scope.
+- Update `## Parker 待辦` in [README.md](README.md) in the same commit that creates or finishes an owner task.
 - Write code, comments, and technical docs in English. Write UI copy and `docs/product/` in Traditional Chinese (zh-Hant), using 就活 and never 求職.
 - Use Asia/Tokyo only via `APP_TIME_ZONE` in `src/lib/time.ts`. Use `formatAppDateTime` for display without a JST label.
 - Use only AI APIs that do not train on user data. Exclude free tiers that use content to improve the product. AI and TTS share a US$100 monthly budget. Verify facts and cite a source and verification date for prices.
@@ -42,7 +44,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## Tests
 
 - Add or update a failing test before implementing behavior changes. Use Vitest for pure rules, Playwright for user-visible flows and redirects, and pgTAP for RLS, triggers, and unique constraints.
-- Before opening a PR, pass `pnpm check`, any tests listed in the slice doc, and `pnpm test:e2e` and `pnpm test:db` when the change requires them.
+- Before committing, pass `pnpm check`, any tests listed in the slice doc, and `pnpm test:e2e` and `pnpm test:db` when the change requires them.
 
 <!-- BEGIN:nextjs-agent-upgrade -->
 

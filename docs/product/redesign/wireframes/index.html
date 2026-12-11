@@ -1,0 +1,1152 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>拾い語線稿</title>
+    <meta
+      name="claude:search"
+      content="Low-fidelity clickable wireframe of a Japanese study app with five tabs: input, review, shadowing, cards, and job hunting. Pick a state from the chip list or click inside the phone and desktop frames, which share one state. Grey boxes, sample Japanese sentences, and a shadowing player with speed and loop controls."
+    />
+    <style>
+      :root {
+        --bg: #fafafa;
+        --surface: #ffffff;
+        --muted: #f3f3f3;
+        --line: #b5b5b5;
+        --frame: #555555;
+        --ink: #2b2b2b;
+        --sub: #8a8a8a;
+        --accent: #2b2b2b;
+        --accent-ink: #ffffff;
+        --hit: #e9f1e9;
+        --miss: #fbeeee;
+        --note: #fff7d6;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --bg: #1b1b1b;
+          --surface: #242424;
+          --muted: #2e2e2e;
+          --line: #555555;
+          --frame: #9a9a9a;
+          --ink: #ececec;
+          --sub: #9a9a9a;
+          --accent: #ececec;
+          --accent-ink: #1b1b1b;
+          --hit: #24352a;
+          --miss: #3a2626;
+          --note: #3a3520;
+        }
+      }
+      :root[data-theme="dark"] {
+        --bg: #1b1b1b;
+        --surface: #242424;
+        --muted: #2e2e2e;
+        --line: #555555;
+        --frame: #9a9a9a;
+        --ink: #ececec;
+        --sub: #9a9a9a;
+        --accent: #ececec;
+        --accent-ink: #1b1b1b;
+        --hit: #24352a;
+        --miss: #3a2626;
+        --note: #3a3520;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family:
+          "Hiragino Sans", "Noto Sans TC", "Noto Sans JP", "PingFang TC",
+          "Microsoft JhengHei", sans-serif;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+      }
+      .page {
+        padding: 24px 16px 48px;
+        max-width: 1360px;
+        margin: 0 auto;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0 0 4px;
+      }
+      .lede {
+        color: var(--sub);
+        margin: 0 0 16px;
+      }
+      .jump {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 14px;
+        margin-bottom: 20px;
+        padding: 12px;
+        border: 1px dashed var(--line);
+        border-radius: 8px;
+      }
+      .jump .grp {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        align-items: center;
+      }
+      .jump .grp b {
+        font-size: 12px;
+        color: var(--sub);
+        margin-right: 2px;
+      }
+      .jump button {
+        border: 1px solid var(--line);
+        background: var(--surface);
+        border-radius: 999px;
+        padding: 2px 10px;
+        font-size: 12px;
+      }
+      .jump button[aria-current="true"] {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: var(--accent);
+      }
+      .stage {
+        display: flex;
+        gap: 32px;
+        align-items: flex-start;
+        flex-wrap: wrap;
+      }
+      .label {
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--sub);
+        margin-bottom: 6px;
+      }
+      .scrollx {
+        overflow-x: auto;
+        max-width: 100%;
+      }
+      .frame {
+        background: var(--surface);
+        border: 2.5px solid var(--frame);
+        overflow: hidden;
+        position: relative;
+        display: flex;
+      }
+      .frame.m {
+        width: 390px;
+        max-width: 100%;
+        height: 760px;
+        border-radius: 28px;
+        flex-direction: column;
+      }
+      .frame.d {
+        width: 860px;
+        height: 640px;
+        border-radius: 10px;
+      }
+      .top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 14px 18px 8px;
+      }
+      .wordmark {
+        font-weight: 700;
+        font-size: 17px;
+      }
+      .gear {
+        border: 1px solid var(--line);
+        background: var(--muted);
+        border-radius: 999px;
+        width: 32px;
+        height: 24px;
+        font-size: 12px;
+      }
+      .main {
+        flex: 1;
+        overflow-y: auto;
+        padding: 6px 18px 18px;
+      }
+      .frame.d .main {
+        padding: 22px 32px;
+      }
+      .frame.d .main > .inner {
+        max-width: 620px;
+      }
+      .tabbar {
+        display: flex;
+        border-top: 1.5px solid var(--line);
+        background: var(--surface);
+      }
+      .tabbar button {
+        flex: 1;
+        border: 0;
+        background: none;
+        padding: 8px 0 12px;
+        font-size: 11px;
+        color: var(--sub);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+      }
+      .tabbar button .ic,
+      .side button .ic {
+        width: 20px;
+        height: 20px;
+        border: 1.5px solid currentColor;
+        border-radius: 5px;
+        display: inline-block;
+      }
+      .tabbar button[aria-current="true"],
+      .side button[aria-current="true"] {
+        color: var(--ink);
+        font-weight: 700;
+      }
+      .side {
+        width: 180px;
+        border-right: 1.5px solid var(--line);
+        padding: 18px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      .side .wordmark {
+        padding: 0 8px 14px;
+      }
+      .side button {
+        border: 0;
+        background: none;
+        text-align: left;
+        padding: 8px;
+        border-radius: 6px;
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        color: var(--sub);
+      }
+      .side button[aria-current="true"] {
+        background: var(--muted);
+      }
+      .side .spacer {
+        flex: 1;
+      }
+      h2 {
+        font-size: 20px;
+        margin: 4px 0 2px;
+      }
+      h3 {
+        font-size: 14px;
+        margin: 16px 0 6px;
+      }
+      .sub {
+        color: var(--sub);
+        font-size: 12px;
+      }
+      .box {
+        border: 1.5px solid var(--line);
+        border-radius: 8px;
+        padding: 10px 12px;
+        background: var(--surface);
+      }
+      .muted {
+        background: var(--muted);
+      }
+      .input {
+        border: 2px solid var(--frame);
+        border-radius: 10px;
+        padding: 10px 12px;
+        min-height: 70px;
+        color: var(--sub);
+      }
+      .input.filled {
+        color: var(--ink);
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .between {
+        justify-content: space-between;
+      }
+      .wrap {
+        flex-wrap: wrap;
+      }
+      .stack > * + * {
+        margin-top: 8px;
+      }
+      .chip {
+        border: 1.5px solid var(--line);
+        border-radius: 999px;
+        padding: 2px 10px;
+        font-size: 12px;
+        background: var(--surface);
+      }
+      .chip.on {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: var(--accent);
+      }
+      .btn {
+        border: 1.5px solid var(--frame);
+        background: var(--surface);
+        border-radius: 8px;
+        padding: 6px 12px;
+        font-size: 13px;
+      }
+      .btn.primary {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: var(--accent);
+      }
+      .btn.sm {
+        padding: 2px 8px;
+        font-size: 12px;
+        border-radius: 6px;
+      }
+      .btn[disabled] {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .badge {
+        font-size: 11px;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 0 5px;
+        color: var(--sub);
+        white-space: nowrap;
+      }
+      .badge.n {
+        border-color: var(--frame);
+        color: var(--ink);
+        font-weight: 700;
+      }
+      .ja {
+        font-size: 16px;
+      }
+      .big {
+        font-size: 22px;
+        line-height: 1.4;
+      }
+      .hit {
+        background: var(--hit);
+      }
+      .miss {
+        background: var(--miss);
+      }
+      .note {
+        background: var(--note);
+        border: 1px dashed var(--line);
+        border-radius: 6px;
+        padding: 6px 10px;
+        font-size: 12px;
+      }
+      .item {
+        border: 1.5px solid var(--line);
+        border-radius: 8px;
+        padding: 8px 10px;
+      }
+      .item + .item {
+        margin-top: 6px;
+      }
+      .tok {
+        border-bottom: 2px solid var(--frame);
+        padding: 0 1px;
+      }
+      .tok.missing {
+        border-bottom: 2px dashed var(--sub);
+        background: var(--miss);
+      }
+      .seg {
+        display: inline-flex;
+        border: 1.5px solid var(--line);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .seg button {
+        border: 0;
+        background: var(--surface);
+        padding: 4px 10px;
+        font-size: 12px;
+      }
+      .seg button.on {
+        background: var(--accent);
+        color: var(--accent-ink);
+      }
+      .ctrl {
+        display: flex;
+        justify-content: center;
+        gap: 14px;
+        align-items: center;
+        margin: 14px 0;
+      }
+      .round {
+        width: 48px;
+        height: 48px;
+        border-radius: 999px;
+        border: 2px solid var(--frame);
+        background: var(--surface);
+        font-size: 12px;
+      }
+      .round.play {
+        width: 64px;
+        height: 64px;
+        background: var(--accent);
+        color: var(--accent-ink);
+      }
+      .bar {
+        height: 6px;
+        background: var(--muted);
+        border-radius: 3px;
+        overflow: hidden;
+      }
+      .bar > i {
+        display: block;
+        height: 100%;
+        background: var(--frame);
+      }
+      .toast {
+        position: absolute;
+        left: 50%;
+        bottom: 76px;
+        transform: translateX(-50%);
+        background: var(--accent);
+        color: var(--accent-ink);
+        padding: 8px 14px;
+        border-radius: 8px;
+        font-size: 13px;
+        white-space: nowrap;
+      }
+      .frame.d .toast {
+        bottom: 24px;
+      }
+      .banner {
+        background: var(--note);
+        border-bottom: 1px solid var(--line);
+        padding: 6px 18px;
+        font-size: 12px;
+      }
+      .spin {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        border: 2px solid var(--line);
+        border-top-color: var(--frame);
+        border-radius: 50%;
+        animation: s 0.8s linear infinite;
+      }
+      @keyframes s {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      .skel {
+        height: 12px;
+        background: var(--muted);
+        border-radius: 4px;
+        margin: 6px 0;
+      }
+      .grid2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      textarea {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <h1>拾い語 redesign 線稿</h1>
+      <p class="lede">
+        低保真、可點擊，範例資料。上方選狀態，或直接在畫面裡點按鈕。手機 390px 與桌機
+        860px 共用同一個狀態。
+      </p>
+      <div class="jump" id="jump"></div>
+      <div class="stage">
+        <div>
+          <div class="label">手機 390px</div>
+          <div class="frame m" id="m"></div>
+        </div>
+        <div class="scrollx">
+          <div class="label">桌機 860px</div>
+          <div class="frame d" id="d"></div>
+        </div>
+      </div>
+    </div>
+    <script>
+      const TABS = [
+        ["input", "輸入"],
+        ["review", "複習"],
+        ["shadow", "跟讀"],
+        ["cards", "卡片"],
+        ["shukatsu", "就活"],
+      ];
+      const STATES = [
+        ["input", "home", "I1 首頁"],
+        ["input", "matching", "I2 本機比對中"],
+        ["input", "matched", "I3 卡片命中＋沒對到"],
+        ["input", "allhit", "I4 全部命中"],
+        ["input", "ai-loading", "I5 AI 解析中"],
+        ["input", "ai-result", "I6 AI 結果＋建議卡片"],
+        ["input", "ai-error", "I7 AI 失敗"],
+        ["input", "zh", "I8 中文 → 日文怎麼說"],
+        ["input", "conv", "I9 對話模式"],
+        ["input", "conv-result", "I9b 對話結果"],
+        ["input", "offline", "I10 離線"],
+        ["review", "home", "V1 複習（S3）"],
+        ["shadow", "queue", "S1 跟讀佇列"],
+        ["shadow", "player", "S2 跟讀播放"],
+        ["shadow", "done", "S3 一輪結束"],
+        ["shadow", "empty", "S4 佇列空"],
+        ["shadow", "history", "S5 朗讀紀錄"],
+        ["cards", "list", "C1 卡片庫"],
+        ["cards", "detail", "C2 卡片詳情"],
+        ["cards", "imports", "C3 匯入紀錄"],
+        ["cards", "nores", "C4 搜尋無結果"],
+        ["shukatsu", "home", "J1 就活（沿用）"],
+      ];
+      const GROUP = {
+        input: "輸入",
+        review: "複習",
+        shadow: "跟讀",
+        cards: "卡片",
+        shukatsu: "就活",
+      };
+
+      const SENT = "先方の都合で納期が前倒しになった。";
+      const HITS = [
+        {
+          w: "先方",
+          r: "せんぽう",
+          m: "對方（客戶、合作方）",
+          t: "單字",
+          src: "Anki 單字書",
+          n: 3,
+        },
+        {
+          w: "都合",
+          r: "つごう",
+          m: "情況、方便與否",
+          t: "單字",
+          src: "Anki 單字書",
+          n: 6,
+        },
+        {
+          w: "納期",
+          r: "のうき",
+          m: "交貨期限",
+          t: "單字",
+          src: "手動收藏",
+          n: 2,
+        },
+        {
+          w: "〜になる",
+          r: "",
+          m: "變成～（狀態改變）",
+          t: "文法",
+          src: "Anki 藍寶書",
+          n: 2,
+        },
+      ];
+      const QUEUE = [
+        {
+          id: "q1",
+          ja: "締め切りを延ばしていただけないでしょうか。",
+          kana: "しめきりをのばしていただけないでしょうか",
+          zh: "能否請您延後截止日？",
+          src: "日文怎麼說",
+          audio: "TTS",
+        },
+        {
+          id: "q2",
+          ja: SENT,
+          kana: "せんぽうのつごうでのうきがまえだおしになった",
+          zh: "因為對方的關係，交期提前了。",
+          src: "解析",
+          audio: "TTS",
+        },
+        {
+          id: "q3",
+          ja: "急に都合が悪くなってしまいました。",
+          kana: "きゅうにつごうがわるくなってしまいました",
+          zh: "突然不方便了。",
+          src: "卡片・Anki",
+          audio: "Anki 音檔",
+        },
+        {
+          id: "q4",
+          ja: "お手数ですが、ご確認いただけますか。",
+          kana: "おてすうですが、ごかくにんいただけますか",
+          zh: "麻煩您確認一下好嗎？",
+          src: "卡片",
+          audio: "TTS",
+        },
+        {
+          id: "q5",
+          ja: "石の上にも三年",
+          kana: "いしのうえにもさんねん",
+          zh: "有恆為成功之本。",
+          src: "卡片・諺語",
+          audio: "Anki 音檔",
+        },
+      ];
+      const CARDS = [
+        {
+          id: "c1",
+          f: "都合",
+          r: "つごう",
+          m: "情況、方便與否",
+          t: "單字",
+          src: "Anki",
+          n: 6,
+          due: "明天",
+        },
+        {
+          id: "c2",
+          f: "先方",
+          r: "せんぽう",
+          m: "對方（客戶、合作方）",
+          t: "單字",
+          src: "Anki",
+          n: 3,
+          due: "12/18",
+        },
+        {
+          id: "c3",
+          f: "〜わけにはいかない",
+          r: "",
+          m: "不能～（基於道理或情理）",
+          t: "文法",
+          src: "Anki",
+          n: 1,
+          due: "12/20",
+        },
+        {
+          id: "c4",
+          f: "石の上にも三年",
+          r: "いしのうえにもさんねん",
+          m: "有恆為成功之本",
+          t: "句子",
+          src: "Anki",
+          n: 0,
+          due: "新卡",
+        },
+        {
+          id: "c5",
+          f: "前倒し",
+          r: "まえだおし",
+          m: "提前（把預定時程往前移）",
+          t: "單字",
+          src: "AI",
+          n: 1,
+          due: "新卡",
+        },
+      ];
+
+      const st = {
+        tab: "input",
+        view: "home",
+        toast: "",
+        idx: 1,
+        speed: "1.0",
+        loop: "one",
+        kana: true,
+        zh: false,
+        filter: "全部",
+        added: new Set(["q1", "q2", "q3", "q4", "q5"]),
+        saved: new Set(),
+        mode: "自動",
+      };
+      const prevView = {
+        input: "home",
+        review: "home",
+        shadow: "queue",
+        cards: "list",
+        shukatsu: "home",
+      };
+      let toastTimer;
+
+      const esc = (s) => String(s);
+      const nBadge = (n) =>
+        n > 0 ? `<span class="badge n" title="查過 ${n} 次">查 ${n}</span>` : "";
+      const play = (label = "▶") =>
+        `<button class="btn sm" data-act="toast:播放中（範例，沒有聲音）">${label}</button>`;
+      const addShadow = (id) =>
+        st.added.has(id)
+          ? `<button class="btn sm" disabled>已在跟讀</button>`
+          : `<button class="btn sm" data-act="shadow:${id}">＋跟讀</button>`;
+
+      function modes() {
+        return `<div class="row wrap" style="margin:8px 0">${[
+          "自動",
+          "查詢",
+          "日文怎麼說",
+          "對話",
+        ]
+          .map(
+            (m) =>
+              `<button class="chip ${st.mode === m ? "on" : ""}" data-act="mode:${m}">${m}</button>`,
+          )
+          .join("")}</div>`;
+      }
+
+      function inputBox(text, btn = "送出") {
+        return `<div class="input ${text ? "filled" : ""} ja">${text || "貼上或輸入日文、中文…"}</div>
+          ${modes()}
+          <div class="row between"><span class="sub">${text ? "自動判斷：" + (/[぀-ヿ]/.test(text) ? "日文句子 → 先比對卡片" : "中文 → 日文怎麼說") : "日文先比對自己的卡片，沒對到才問 AI"}</span>
+          <button class="btn primary" data-go="input:${btn === "送出" ? "matching" : "home"}">${btn}</button></div>`;
+      }
+
+      function tokens(missing = true) {
+        return `<div class="big ja"><span class="tok">先方</span>の<span class="tok">都合</span>で<span class="tok">納期</span>が<span class="tok ${missing ? "missing" : ""}">前倒し</span><span class="tok">になった</span>。</div>`;
+      }
+
+      function hitList(extra = []) {
+        return [...HITS, ...extra]
+          .map(
+            (h) => `<div class="item hit"><div class="row between">
+              <div><span class="ja"><b>${h.w}</b></span> <span class="sub">${h.r}</span></div>
+              <div class="row">${nBadge(h.n)}<span class="badge">${h.t}</span></div></div>
+              <div class="row between"><span>${h.m}</span><span class="sub">${h.src}</span></div></div>`,
+          )
+          .join("");
+      }
+
+      const V = {
+        input: {
+          home: () => `
+            <h2>今天想查什麼？</h2>
+            ${inputBox("")}
+            <div class="box muted row between" style="margin-top:14px">
+              <div><b>今日複習</b><div class="sub">24 張到期 · 新卡 10 張</div></div>
+              <button class="btn" data-go="review:home">開始複習</button></div>
+            <h3>最近查詢</h3>
+            <div class="item row between" data-go="input:matched" style="cursor:pointer"><span class="ja">${SENT}</span><span class="badge">解析</span></div>
+            <div class="item row between"><span class="ja">締め切り、延ばせる？</span><span class="badge">日文怎麼說</span></div>
+            <div class="item row between"><span class="ja">都合</span><span class="row">${nBadge(6)}<span class="badge">卡片</span></span></div>`,
+          matching: () => `
+            ${inputBox(SENT, "清除")}
+            <div class="box" style="margin-top:12px"><div class="row"><span class="spin"></span><span>在本機比對你的卡片…</span></div>
+            <div class="skel" style="width:80%"></div><div class="skel" style="width:60%"></div></div>
+            <p class="sub">本機斷詞，不叫 AI；通常不到 1 秒。</p>`,
+          matched: () => `
+            ${inputBox(SENT, "清除")}
+            <h3>結果</h3>
+            ${tokens(true)}
+            <div class="row" style="margin:6px 0">${play("▶ 整句")}${addShadow("q2")}</div>
+            <h3>對到你的卡片（4）</h3>
+            ${hitList()}
+            <h3>沒對到（1）</h3>
+            <div class="item miss row between"><span class="ja"><b>前倒し</b></span><span class="sub">卡片庫沒有</span></div>
+            <div class="row" style="margin-top:10px"><button class="btn primary" data-go="input:ai-loading">請 AI 解析沒對到的 1 個</button>
+            <button class="btn" data-go="input:ai-loading">整句請 AI 解析</button></div>`,
+          allhit: () => `
+            ${inputBox("都合が悪くなった", "清除")}
+            <h3>結果</h3>
+            <div class="big ja"><span class="tok">都合</span>が<span class="tok">悪くなった</span></div>
+            <div class="row" style="margin:6px 0">${play("▶ 整句")}<button class="btn sm" data-act="toast:已加入跟讀（第 6 句）">＋跟讀</button></div>
+            <div class="note">全部對到你的卡片，沒有呼叫 AI。</div>
+            <h3>對到你的卡片（2）</h3>
+            <div class="item hit"><div class="row between"><div><b class="ja">都合</b> <span class="sub">つごう</span></div><div class="row">${nBadge(7)}<span class="badge">單字</span></div></div><div>情況、方便與否</div></div>
+            <div class="item hit"><div class="row between"><div><b class="ja">悪い</b> <span class="sub">わるい</span></div><div class="row">${nBadge(1)}<span class="badge">單字</span></div></div><div>不好、壞</div></div>
+            <div class="row" style="margin-top:10px"><button class="btn" data-go="input:ai-loading">仍要請 AI 解析</button></div>`,
+          "ai-loading": () => `
+            ${inputBox(SENT, "清除")}
+            <h3>對到你的卡片（4）</h3><div class="sub">已收合 · <a href="#" data-go="input:matched">展開</a></div>
+            <h3>AI 解析</h3>
+            <div class="box"><div class="row"><span class="spin"></span><span>AI 解析「前倒し」中…</span></div>
+            <div class="skel"></div><div class="skel" style="width:70%"></div><div class="skel" style="width:85%"></div></div>
+            <div class="row" style="margin-top:8px"><button class="btn sm" data-go="input:ai-result">（模擬）完成</button><button class="btn sm" data-go="input:ai-error">（模擬）失敗</button></div>`,
+          "ai-result": () => `
+            ${inputBox(SENT, "清除")}
+            <div class="row between"><h3>對到你的卡片（4）</h3><span class="sub" data-go="input:matched" style="cursor:pointer">展開</span></div>
+            <div class="row between"><h3>AI 解析</h3><span class="badge">AI</span></div>
+            <div class="box stack">
+              <div><b class="ja">前倒し</b> <span class="sub">まえだおし · 名詞・する動詞</span></div>
+              <div>提前：把原本預定的時程往前移。常見於工作、專案。</div>
+              <div class="sub">例：会議を一週間前倒しする。</div>
+              <div><b>整句：</b>因為對方的關係，交期提前了。</div>
+            </div>
+            <h3>建議卡片</h3>
+            ${[
+              ["s1", "前倒し", "單字", "提前"],
+              ["s2", SENT, "句子", "因為對方的關係，交期提前了。"],
+            ]
+              .map(
+                ([
+                  id,
+                  f,
+                  t,
+                  m,
+                ]) => `<div class="item"><div class="row between"><span class="ja"><b>${f}</b></span><span class="badge">${t}</span></div>
+              <div class="row between"><span class="sub">${m}</span><span class="row">${play()}${
+                st.saved.has(id)
+                  ? `<button class="btn sm" disabled>已收藏</button>`
+                  : `<button class="btn sm primary" data-act="save:${id}">收藏</button>`
+              }</span></div></div>`,
+              )
+              .join("")}
+            <p class="sub">收藏後下次輸入「前倒し」會直接對到卡片。</p>`,
+          "ai-error": () => `
+            ${inputBox(SENT, "清除")}
+            <h3>對到你的卡片（4）</h3><div class="sub">本機結果仍可用 · <span data-go="input:matched" style="cursor:pointer;text-decoration:underline">展開</span></div>
+            <h3>AI 解析</h3>
+            <div class="box miss"><b>AI 解析失敗</b><div class="sub">連線逾時，已自動重試 1 次。這次沒有扣用量。</div>
+            <div class="row" style="margin-top:8px"><button class="btn primary" data-go="input:ai-loading">再試一次</button></div></div>`,
+          zh: () => `
+            <div class="input filled ja">可以把截止日延後嗎？</div>
+            ${((st.mode = "日文怎麼說"), modes())}
+            <div class="sub">自動判斷：中文 → 日文怎麼說</div>
+            <h3>日文怎麼說</h3>
+            ${[
+              ["タメ口", "締め切り、延ばせる？", false],
+              ["丁寧語", "締め切りを延ばしてもらえますか。", true],
+              ["敬語", "締め切りを延ばしていただけないでしょうか。", false],
+            ]
+              .map(
+                ([
+                  k,
+                  j,
+                  rec,
+                ]) => `<div class="item ${rec ? "hit" : ""}"><div class="row between"><span class="badge">${k}</span>${rec ? '<span class="badge n">推薦</span>' : ""}</div>
+              <div class="ja" style="margin:4px 0">${j}</div>
+              <div class="row">${play()}<button class="btn sm" data-act="toast:已複製">複製</button>${addShadow(rec ? "x1" : k === "敬語" ? "q1" : "x2")}</div></div>`,
+              )
+              .join("")}
+            <div class="sub" style="margin-top:6px">推薦理由：預設語域為丁寧語（設定可改）。</div>
+            <h3>建議卡片</h3>
+            <div class="item row between"><span class="ja"><b>締め切り</b> <span class="sub">已收藏 · 查 4</span></span><button class="btn sm" disabled>已收藏</button></div>
+            <div class="item row between"><span class="ja"><b>〜ていただけないでしょうか</b></span><button class="btn sm primary" data-act="toast:已收藏">收藏</button></div>`,
+          conv: () => `
+            ${((st.mode = "對話"), modes())}
+            <div class="stack">
+              <div><div class="sub">A 對方說什麼（日文，選填）</div><div class="input filled ja" style="min-height:44px">明日の打ち合わせ、15時からでも大丈夫ですか？</div></div>
+              <div><div class="sub">B 我打算怎麼回（中文）</div><div class="input filled" style="min-height:44px">可以，不過可能會晚 10 分鐘</div></div>
+              <div><div class="sub">C 我打算怎麼回（日文，選填）</div><div class="input" style="min-height:44px">選填</div></div>
+              <div class="row between"><span class="sub">語域：<span class="chip on">自動判斷</span></span><button class="btn primary" data-go="input:conv-result">送出</button></div>
+            </div>
+            <div class="note" style="margin-top:12px">結果畫面細節屬於 S5；R1 只把入口移到輸入分頁。</div>`,
+          "conv-result": () => `
+            ${((st.mode = "對話"), modes())}
+            <div class="sub">A 對方說</div>
+            <div class="big ja" style="font-size:18px">明日の<span class="tok">打ち合わせ</span>、15時からでも<span class="tok">大丈夫</span>ですか？</div>
+            <div class="row" style="margin:6px 0">${play("▶ 對方的話")}<button class="btn sm" data-go="input:conv">← 改輸入</button></div>
+            <div class="box muted" style="margin:8px 0"><b>語氣：丁寧語</b><div class="sub">對方用「です・ます」、沒有敬語動詞，像是熟一點的同事。</div></div>
+            <h3>對方的話對到你的卡片（2）</h3>
+            <div class="item hit"><div class="row between"><div><b class="ja">打ち合わせ</b> <span class="sub">うちあわせ</span></div><div class="row">${nBadge(5)}<span class="badge">單字</span></div></div><div class="row between"><span>開會、討論</span><span class="sub">查 +1</span></div></div>
+            <div class="item hit"><div class="row between"><div><b class="ja">大丈夫</b> <span class="sub">だいじょうぶ</span></div><div class="row">${nBadge(9)}<span class="badge">單字</span></div></div><div class="row between"><span>沒問題</span><span class="sub">查 +1</span></div></div>
+            <div class="sub" style="margin-top:4px">全部對到，沒有要另外解說的詞。</div>
+            <h3>回覆</h3>
+            ${[
+              ["タメ口", "いいよ、でも10分くらい遅れるかも。", false, ""],
+              [
+                "丁寧語",
+                "大丈夫です。ただ、10分ほど遅れるかもしれません。",
+                true,
+                "大丈夫・〜かもしれない",
+              ],
+              [
+                "敬語",
+                "承知いたしました。ただ、10分ほど遅れてしまうかもしれません。",
+                false,
+                "承知・〜かもしれない",
+              ],
+            ]
+              .map(
+                ([
+                  k,
+                  j,
+                  rec,
+                  used,
+                ]) => `<div class="item ${rec ? "hit" : ""}"><div class="row between"><span class="badge">${k}</span>${rec ? '<span class="badge n">推薦</span>' : ""}</div>
+              <div class="ja" style="margin:4px 0">${j}</div>
+              ${used ? `<div class="sub">用到你的卡片：${used}（不加查 N）</div>` : ""}
+              <div class="row" style="margin-top:4px">${play()}<button class="btn sm" data-act="toast:已複製">複製</button><button class="btn sm" data-act="toast:已加入跟讀">＋跟讀</button></div></div>`,
+              )
+              .join("")}
+            <h3>建議卡片</h3>
+            <div class="item row between"><span class="ja"><b>〜かもしれない</b> <span class="sub">已收藏</span></span><button class="btn sm" data-act="toast:已把這句加到卡片的例句">加入新例句</button></div>
+            <div class="item row between"><span class="ja"><b>大丈夫です。ただ、10分ほど遅れるかもしれません。</b></span><button class="btn sm primary" data-act="toast:已收藏">收藏</button></div>`,
+          offline: () => `
+            ${inputBox(SENT, "清除")}
+            <h3>對到你的卡片（4）</h3>${hitList()}
+            <h3>沒對到（1）</h3>
+            <div class="item miss row between"><span class="ja"><b>前倒し</b></span><span class="sub">卡片庫沒有</span></div>
+            <div class="row" style="margin-top:10px"><button class="btn" disabled>請 AI 解析（需要連網）</button></div>`,
+        },
+        review: {
+          home: () => `
+            <h2>今日複習</h2><div class="sub">2026/12/11（五）· 範例資料</div>
+            <div class="grid2" style="margin:12px 0"><div class="box muted"><b style="font-size:22px">24</b><div class="sub">到期</div></div><div class="box muted"><b style="font-size:22px">10</b><div class="sub">新卡</div></div></div>
+            <button class="btn primary" style="width:100%" data-act="toast:複習流程沿用 S3 線稿">開始複習</button>
+            <div class="note" style="margin-top:12px">複習頁內容沿用 S3 已畫的線稿（docs/product/slices/s3/wireframes），redesign 只改它在導覽中的位置。背面多一個「＋跟讀」按鈕。</div>`,
+        },
+        shadow: {
+          queue: () => {
+            const items = QUEUE.filter((q) => st.added.has(q.id));
+            if (!items.length) return V.shadow.empty();
+            return `
+            <div class="row between"><h2>跟讀</h2><div class="seg"><button class="on">佇列</button><button data-go="shadow:history">朗讀紀錄</button></div></div>
+            <div class="sub">${items.length} 句 · 約 ${items.length * 20} 秒一輪</div>
+            <button class="btn primary" style="width:100%;margin:12px 0" data-act="start">開始跟讀</button>
+            ${items
+              .map(
+                (
+                  q,
+                  i,
+                ) => `<div class="item"><div class="row between"><span class="sub">${i + 1}</span><span class="row"><span class="badge">${q.src}</span><span class="badge">${q.audio}</span></span></div>
+              <div class="ja" style="margin:4px 0">${q.ja}</div>
+              <div class="row">${play()}<button class="btn sm" data-act="unshadow:${q.id}">移除</button></div></div>`,
+              )
+              .join("")}
+            <p class="sub">卡片、例句、輸入結果、朗讀紀錄都能按「＋跟讀」加進來。</p>`;
+          },
+          player: () => {
+            const items = QUEUE.filter((q) => st.added.has(q.id));
+            const q = items[Math.min(st.idx, items.length) - 1] || items[0];
+            return `
+            <div class="row between"><button class="btn sm" data-go="shadow:queue">← 佇列</button><span class="sub">${st.idx} / ${items.length}</span></div>
+            <div class="bar" style="margin:10px 0"><i style="width:${(st.idx / items.length) * 100}%"></i></div>
+            <div class="row" style="justify-content:center;gap:6px"><span class="badge">${q.src}</span><span class="badge">${q.audio}</span></div>
+            <div style="text-align:center;margin:18px 0 6px">
+              ${st.kana ? `<div class="sub">${q.kana}</div>` : ""}
+              <div class="big ja"><b>${q.ja}</b></div>
+              ${st.zh ? `<div class="sub" style="margin-top:4px">${q.zh}</div>` : ""}
+            </div>
+            <div class="ctrl">
+              <button class="round" data-act="prev">上一句</button>
+              <button class="round" data-act="toast:重播這句">重播</button>
+              <button class="round play" data-act="toast:播放中（範例，沒有聲音）">▶</button>
+              <button class="round" data-act="next">下一句</button>
+            </div>
+            <div class="stack">
+              <div class="row between"><span class="sub">語速</span><div class="seg">${["0.75", "1.0", "1.25"].map((s) => `<button class="${st.speed === s ? "on" : ""}" data-act="speed:${s}">${s}×</button>`).join("")}</div></div>
+              <div class="row between"><span class="sub">循環</span><div class="seg">${[
+                ["one", "單句"],
+                ["all", "整輪"],
+                ["off", "不循環"],
+              ]
+                .map(
+                  ([k, l]) =>
+                    `<button class="${st.loop === k ? "on" : ""}" data-act="loop:${k}">${l}</button>`,
+                )
+                .join("")}</div></div>
+              <div class="row between"><span class="sub">顯示</span><div class="row"><button class="chip ${st.kana ? "on" : ""}" data-act="kana">假名</button><button class="chip ${st.zh ? "on" : ""}" data-act="zh">中文</button></div></div>
+            </div>
+            <div class="note" style="margin-top:12px">錄音比對在 v1.1；這裡先只放播放控制。</div>`;
+          },
+          done: () => `
+            <h2>這輪跟讀完成</h2>
+            <div class="box muted" style="margin:12px 0"><b>5 句</b> · 約 2 分鐘 · 語速 ${st.speed}×</div>
+            <div class="row"><button class="btn primary" data-act="start">再一輪</button><button class="btn" data-go="shadow:queue">回佇列</button></div>`,
+          empty: () => `
+            <div class="row between"><h2>跟讀</h2><div class="seg"><button class="on">佇列</button><button data-go="shadow:history">朗讀紀錄</button></div></div>
+            <div class="box muted" style="text-align:center;padding:28px 12px;margin-top:16px">
+              <b>佇列是空的</b><div class="sub" style="margin:6px 0 12px">在卡片、輸入結果或朗讀紀錄按「＋跟讀」，句子會排到這裡。</div>
+              <div class="row" style="justify-content:center"><button class="btn" data-go="cards:list">去卡片庫</button><button class="btn" data-act="refill">（模擬）加回範例</button></div></div>`,
+          history: () => `
+            <div class="row between"><h2>跟讀</h2><div class="seg"><button data-go="shadow:queue">佇列</button><button class="on">朗讀紀錄</button></div></div>
+            <div class="row between" style="margin:10px 0"><span class="sub">貼上長文逐句朗讀（沿用 S2.6）</span><button class="btn sm" data-act="toast:開啟朗讀輸入（沿用 S2.6）">＋新朗讀</button></div>
+            ${[
+              ["自己紹介 1 分鐘版", "12/10 · 9 句"],
+              ["未命名朗讀", "12/08 · 4 句"],
+              ["NHK やさしいニュース", "12/05 · 12 句"],
+            ]
+              .map(
+                ([t, s]) =>
+                  `<div class="item row between"><div><b>${t}</b><div class="sub">${s}</div></div><span class="row">${play()}<button class="btn sm" data-act="toast:已把 9 句加入跟讀">＋跟讀</button></span></div>`,
+              )
+              .join("")}`,
+        },
+        cards: {
+          list: (empty) => `
+            <div class="row between"><h2>卡片</h2><button class="btn sm" data-go="cards:imports">匯入紀錄</button></div>
+            <div class="input ${empty ? "filled" : ""}" style="min-height:38px;margin:8px 0">${empty ? "ふくろう" : "搜尋日文、讀音、中文…"}</div>
+            <div class="row wrap">${["全部", "單字", "文法", "句子"].map((f) => `<button class="chip ${st.filter === f ? "on" : ""}" data-act="filter:${f}">${f}</button>`).join("")}<span class="sub">· 來源：全部 ▾</span></div>
+            <div class="sub" style="margin:8px 0">10,337 張 · 範例只列 5 張 · <span class="badge n">查 N</span> = 查過幾次</div>
+            ${
+              empty
+                ? `<div class="box muted" style="text-align:center;padding:24px"><b>沒有符合「ふくろう」的卡片</b><div class="sub" style="margin:6px 0 10px">可以拿去輸入分頁查。</div><button class="btn" data-go="input:home">在輸入分頁查</button></div>`
+                : CARDS.filter((c) => st.filter === "全部" || c.t === st.filter)
+                    .map(
+                      (
+                        c,
+                      ) => `<div class="item" data-go="cards:detail" style="cursor:pointer"><div class="row between"><div><b class="ja">${c.f}</b> <span class="sub">${c.r}</span></div><div class="row">${nBadge(c.n)}<span class="badge">${c.t}</span></div></div>
+              <div class="row between"><span class="sub">${c.m}</span><span class="sub">${c.src} · ${c.due}</span></div></div>`,
+                    )
+                    .join("")
+            }`,
+          detail: () => `
+            <button class="btn sm" data-go="cards:list">← 卡片庫</button>
+            <div class="row between" style="margin-top:10px"><div><span class="big ja"><b>都合</b></span> <span class="sub">つごう</span></div><div class="row">${nBadge(6)}<span class="badge">單字</span></div></div>
+            <div style="margin:6px 0">情況、方便與否</div>
+            <div class="row">${play("▶ 發音")}<span class="sub">Anki 音檔</span></div>
+            <h3>例句</h3>
+            <div class="item"><div class="ja">急に都合が悪くなってしまいました。</div><div class="sub">突然不方便了。</div><div class="row" style="margin-top:4px">${play()}${addShadow("q3")}</div></div>
+            <h3>在哪裡遇到（2）</h3>
+            <div class="item"><div class="ja">先方の都合で納期が前倒しになった。</div><div class="sub">12/11 · 輸入分頁解析</div></div>
+            <div class="item"><div class="ja">ご都合のよい日時を教えてください。</div><div class="sub">12/02 · 公司 Slack</div></div>
+            <h3>複習</h3>
+            <div class="sub">來源：Anki 單字書（含 Anki 複習紀錄） · 下次：明天 · 已複習 14 次</div>
+            <div class="row" style="margin-top:10px"><button class="btn sm" data-act="toast:編輯（v1.1）">編輯</button></div>`,
+          imports: () => `
+            <button class="btn sm" data-go="cards:list">← 卡片庫</button>
+            <h2 style="margin-top:10px">匯入紀錄</h2>
+            <h3>Anki</h3>
+            ${[
+              ["單字書", "9,205 張 · 複習紀錄 34,601 筆", "單字"],
+              ["藍寶書日語文法", "988 張 · 含句型發音", "文法"],
+              ["自動詞・他動詞", "44 張", "單字"],
+              ["諺語", "100 張", "句子"],
+            ]
+              .map(
+                ([n, s, t]) =>
+                  `<div class="item row between"><div><b>${n}</b><div class="sub">${s}</div></div><span class="row"><span class="badge">${t}</span><span class="badge">完成 12/09</span></span></div>`,
+              )
+              .join("")}
+            <h3>Obsidian</h3>
+            <div class="item row between"><div><b>Obsidian 日文筆記</b><div class="sub">切片 R3，先分析筆記格式</div></div><button class="btn sm" disabled>尚未開始</button></div>
+            <div class="note" style="margin-top:12px">匯入流程本身（欄位對應、進度、部分失敗）沿用 S3.5 的線稿。</div>`,
+          nores: () => V.cards.list(true),
+        },
+        shukatsu: {
+          home: () => `
+            <h2>就活</h2>
+            <div class="stack" style="margin-top:10px">
+              <div class="item row between"><div><b>題庫</b><div class="sub">28 題 · 自己紹介、転職理由…</div></div><span>›</span></div>
+              <div class="item row between"><div><b>擬答與 AI 話稿</b><div class="sub">沿用 S2.5</div></div><span>›</span></div>
+              <div class="item row between"><div><b>面接閃卡</b><div class="sub">S9，依賴 S3</div></div><span class="badge">未開始</span></div>
+            </div>
+            <div class="note" style="margin-top:12px">就活內容不變。原本放在這裡的朗讀紀錄搬到「跟讀」分頁；話稿可以按「＋跟讀」。</div>`,
+        },
+      };
+
+      function nav(layout) {
+        return TABS.map(
+          ([k, l]) =>
+            `<button data-go="${k}:${prevView[k]}" aria-current="${st.tab === k}"><span class="ic"></span><span>${l}</span></button>`,
+        ).join("");
+      }
+
+      function frame(layout) {
+        const body = V[st.tab][st.view]();
+        const offline =
+          st.view === "offline"
+            ? `<div class="banner">離線中：只能比對已有卡片，AI 與 TTS 需要連網</div>`
+            : "";
+        const toast = st.toast ? `<div class="toast">${st.toast}</div>` : "";
+        if (layout === "m") {
+          return `<div class="top"><span class="wordmark">拾い語</span><button class="gear" data-act="toast:設定（右上角）">⚙</button></div>
+            ${offline}<div class="main">${body}</div><nav class="tabbar">${nav()}</nav>${toast}`;
+        }
+        return `<nav class="side"><span class="wordmark">拾い語</span>${nav()}<span class="spacer"></span><button data-act="toast:設定"><span class="ic"></span>設定</button></nav>
+          <div style="flex:1;display:flex;flex-direction:column;min-width:0">${offline}<div class="main"><div class="inner">${body}</div></div></div>${toast}`;
+      }
+
+      function jump() {
+        let html = "";
+        for (const g of Object.keys(GROUP)) {
+          html += `<div class="grp"><b>${GROUP[g]}</b>${STATES.filter((s) => s[0] === g)
+            .map(
+              ([t, v, l]) =>
+                `<button data-go="${t}:${v}" aria-current="${st.tab === t && st.view === v}">${l}</button>`,
+            )
+            .join("")}</div>`;
+        }
+        document.getElementById("jump").innerHTML = html;
+      }
+
+      function render() {
+        if (st.tab === "input" && !["zh", "conv", "conv-result"].includes(st.view))
+          st.mode = st.mode === "日文怎麼說" || st.mode === "對話" ? "自動" : st.mode;
+        document.getElementById("m").innerHTML = frame("m");
+        document.getElementById("d").innerHTML = frame("d");
+        jump();
+      }
+
+      function toast(msg) {
+        st.toast = msg;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          st.toast = "";
+          render();
+        }, 1600);
+      }
+
+      document.addEventListener("click", (e) => {
+        const go = e.target.closest("[data-go]");
+        const act = e.target.closest("[data-act]");
+        if (go) {
+          e.preventDefault();
+          const [t, v] = go.dataset.go.split(":");
+          st.tab = t;
+          st.view = v;
+          prevView[t] = v;
+          if (t === "shadow" && v === "queue" && !st.added.size) st.view = "empty";
+          if (v === "matching")
+            setTimeout(() => {
+              if (st.view === "matching") {
+                st.view = "matched";
+                render();
+              }
+            }, 900);
+          if (t === "input" && v === "zh") st.mode = "日文怎麼說";
+          if (t === "input" && v === "conv") st.mode = "對話";
+        } else if (act) {
+          const [a, arg] = act.dataset.act.split(/:(.*)/s);
+          const items = () => QUEUE.filter((q) => st.added.has(q.id));
+          if (a === "toast") toast(arg);
+          if (a === "shadow") {
+            st.added.add(arg);
+            toast(`已加入跟讀（第 ${st.added.size} 句）`);
+          }
+          if (a === "unshadow") {
+            st.added.delete(arg);
+            if (!st.added.size) st.view = "empty";
+          }
+          if (a === "refill") {
+            QUEUE.forEach((q) => st.added.add(q.id));
+            st.view = "queue";
+          }
+          if (a === "save") {
+            st.saved.add(arg);
+            toast("已收藏，下次會對到這張卡");
+          }
+          if (a === "start") {
+            st.idx = 1;
+            st.view = "player";
+          }
+          if (a === "next") {
+            if (st.idx >= items().length) st.view = "done";
+            else st.idx++;
+          }
+          if (a === "prev") st.idx = Math.max(1, st.idx - 1);
+          if (a === "speed") st.speed = arg;
+          if (a === "loop") st.loop = arg;
+          if (a === "kana") st.kana = !st.kana;
+          if (a === "zh") st.zh = !st.zh;
+          if (a === "filter") st.filter = arg;
+          if (a === "mode") {
+            st.mode = arg;
+            if (arg === "日文怎麼說") st.view = "zh";
+            else if (arg === "對話") st.view = "conv";
+            else if (["zh", "conv", "conv-result"].includes(st.view)) st.view = "home";
+          }
+        } else return;
+        render();
+      });
+
+      render();
+    </script>
+  </body>
+</html>
