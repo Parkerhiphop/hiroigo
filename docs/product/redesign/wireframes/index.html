@@ -503,7 +503,14 @@
         ["input", "conv", "I9 對話模式"],
         ["input", "conv-result", "I9b 對話結果"],
         ["input", "offline", "I10 離線"],
-        ["review", "home", "V1 複習（S3）"],
+        ["review", "home", "V1 今日複習"],
+        ["review", "empty", "V2 沒有到期"],
+        ["review", "front", "V3 卡片正面"],
+        ["review", "back", "V4 翻面與評分"],
+        ["review", "done", "V5 今日完成"],
+        ["review", "offline", "V6 離線複習"],
+        ["review", "pending", "V7 待同步"],
+        ["review", "failed", "V8 同步失敗"],
         ["shadow", "queue", "S1 跟讀佇列"],
         ["shadow", "player", "S2 跟讀播放"],
         ["shadow", "done", "S3 一輪結束"],
@@ -513,6 +520,8 @@
         ["cards", "detail", "C2 卡片詳情"],
         ["cards", "imports", "C3 匯入紀錄"],
         ["cards", "nores", "C4 搜尋無結果"],
+        ["cards", "importing", "C5 匯入中"],
+        ["cards", "import-errors", "C6 匯入部分失敗"],
         ["shukatsu", "home", "J1 就活（沿用）"],
       ];
       const GROUP = {
@@ -886,10 +895,93 @@
         },
         review: {
           home: () => `
+            <h2>今日複習</h2><div class="sub">2026/12/11（五）· 東京時間 · 範例資料</div>
+            <div class="grid2" style="grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0">
+              <div class="box muted"><b style="font-size:22px">24</b><div class="sub">到期</div></div>
+              <div class="box muted"><b style="font-size:22px">10</b><div class="sub">新卡（上限 10）</div></div>
+              <div class="box muted"><b style="font-size:22px">0</b><div class="sub">已完成</div></div></div>
+            <div class="row wrap"><span class="badge">單字 15</span><span class="badge">文法 5</span><span class="badge">句子 4</span></div>
+            <button class="btn primary" style="width:100%;margin:12px 0" data-go="review:front">開始複習（34 張）</button>
+            <div class="row between"><span class="sub">明天到期 18 張</span><span class="sub" data-go="review:pending" style="cursor:pointer">● 已同步 · 剛剛</span></div>
+            <div class="note" style="margin-top:12px">同一天到期的卡片：常查的字排前面（「查 N」只用來排序，不改 FSRS 間隔）。</div>`,
+          empty: () => `
             <h2>今日複習</h2><div class="sub">2026/12/11（五）· 範例資料</div>
-            <div class="grid2" style="margin:12px 0"><div class="box muted"><b style="font-size:22px">24</b><div class="sub">到期</div></div><div class="box muted"><b style="font-size:22px">10</b><div class="sub">新卡</div></div></div>
-            <button class="btn primary" style="width:100%" data-act="toast:複習流程沿用 S3 線稿">開始複習</button>
-            <div class="note" style="margin-top:12px">複習頁內容沿用 S3 已畫的線稿（docs/product/slices/s3/wireframes），redesign 只改它在導覽中的位置。背面多一個「＋跟讀」按鈕。</div>`,
+            <div class="box muted" style="text-align:center;padding:28px 12px;margin-top:16px">
+              <b>今天沒有要複習的卡片</b><div class="sub" style="margin:6px 0 12px">明天到期 18 張 · 今日新卡 10 張已用完</div>
+              <div class="row" style="justify-content:center"><button class="btn" data-go="input:home">去輸入</button><button class="btn" data-go="review:front">多學 5 張新卡</button></div></div>
+            <div class="note" style="margin-top:12px">另一種空狀態：卡片庫還沒有卡 →「先匯入 Anki，或在輸入分頁收藏幾張卡」。</div>`,
+          front: () => `
+            <div class="row between"><button class="btn sm" data-go="review:home">← 結束</button><span class="sub">3 / 34</span></div>
+            <div class="bar" style="margin:10px 0"><i style="width:9%"></i></div>
+            <div class="row between"><span class="badge">單字 · 日文 → 意思</span>${nBadge(4)}</div>
+            <div style="text-align:center;margin:56px 0 24px"><div class="big ja" style="font-size:34px"><b>諦める</b></div>
+            <div style="margin-top:12px">${play("▶ 播放發音")}</div></div>
+            <button class="btn primary" style="width:100%" data-go="review:back">顯示答案（空白鍵）</button>`,
+          back: () => `
+            <div class="row between"><button class="btn sm" data-go="review:home">← 結束</button><span class="sub">3 / 34</span></div>
+            <div class="bar" style="margin:10px 0"><i style="width:9%"></i></div>
+            <div class="row between"><span class="badge">單字</span>${nBadge(4)}</div>
+            <div style="text-align:center;margin:14px 0"><div class="big ja"><b>諦める</b></div><div class="sub">あきらめる · 動詞（一段）</div><div style="margin-top:4px">放棄</div>
+            <div style="margin-top:6px">${play("▶ 發音")}</div></div>
+            <div class="item"><div class="ja">試験を諦めるわけにはいかない。</div><div class="sub">不能放棄考試。</div><div class="row" style="margin-top:4px">${play()}${addShadow("r1")}</div></div>
+            <div class="sub" style="margin:6px 0">遇到的地方：輸入分頁 11/20 · 來源：Anki 單字書</div>
+            <div class="grid2" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-top:12px">
+              ${[
+                ["再一次", "<1 分"],
+                ["困難", "2 天"],
+                ["良好", "6 天"],
+                ["簡單", "15 天"],
+              ]
+                .map(
+                  ([l, d], i) =>
+                    `<button class="btn ${i === 2 ? "primary" : ""}" data-go="review:${i === 3 ? "done" : "front"}" style="padding:6px 2px"><b>${l}</b><div style="font-size:11px">${d}</div></button>`,
+                )
+                .join("")}</div>
+            <div class="sub" style="margin-top:6px">按鍵 1–4。間隔是 FSRS 預覽，範例數字。按「簡單」模擬最後一張。</div>`,
+          done: () => `
+            <h2>今天複習完了</h2><div class="sub">範例資料</div>
+            <div class="grid2" style="margin:12px 0"><div class="box muted"><b style="font-size:22px">34 張</b><div class="sub">用時 11 分</div></div><div class="box muted"><b style="font-size:22px">85%</b><div class="sub">良好以上</div></div></div>
+            ${[
+              ["再一次", 3],
+              ["困難", 2],
+              ["良好", 23],
+              ["簡單", 6],
+            ]
+              .map(
+                ([l, n]) =>
+                  `<div class="row" style="margin:4px 0"><span style="width:48px" class="sub">${l}</span><div class="bar" style="flex:1"><i style="width:${(n / 34) * 100}%"></i></div><span class="sub" style="width:22px;text-align:right">${n}</span></div>`,
+              )
+              .join("")}
+            <div class="sub" style="margin:10px 0">明天到期 18 張 · ● 已同步</div>
+            <div class="row"><button class="btn primary" data-go="review:home">回複習首頁</button><button class="btn" data-go="review:front">多學 5 張新卡</button></div>`,
+          offline: () => `
+            <div class="row between"><button class="btn sm" data-go="review:home">← 結束</button><span class="badge">離線 · 待同步 7</span></div>
+            <div class="row between" style="margin-top:12px"><span class="badge">單字 · 日文 → 意思</span>${nBadge(4)}</div>
+            <div style="text-align:center;margin:56px 0 24px"><div class="big ja" style="font-size:34px"><b>諦める</b></div>
+            <div style="margin-top:12px">${play("▶ 播放（無快取時用瀏覽器語音）")}</div></div>
+            <button class="btn primary" style="width:100%" data-go="review:back">顯示答案（空白鍵）</button>`,
+          pending: (failed) => `
+            <button class="btn sm" data-go="review:home">← 今日複習</button>
+            <h2 style="margin-top:10px">${failed ? "同步失敗" : "7 筆複習待同步"}</h2>
+            <div class="box ${failed ? "miss" : "muted"}" style="margin:10px 0">${
+              failed
+                ? "<b>7 筆紀錄仍保留在這台裝置</b><div class='sub'>原因（範例）：連線逾時。已重試 3 次，下次 5 分鐘後。</div>"
+                : "<b>最早一筆：今天 08:41</b><div class='sub'>重新連線後自動上傳。</div>"
+            }</div>
+            <div class="row">${failed ? `<button class="btn primary" data-go="review:pending">重試</button><button class="btn" data-act="toast:已複製錯誤訊息">複製錯誤訊息</button>` : `<button class="btn primary" data-act="toast:同步完成">立即同步</button><button class="btn" data-go="review:failed">（模擬）失敗</button>`}</div>
+            <h3>待同步清單</h3>
+            ${[
+              ["諦める", "良好", "08:41"],
+              ["確かに", "困難", "08:42"],
+              ["〜わけにはいかない", "再一次", "08:44"],
+            ]
+              .map(
+                ([w, r, t]) =>
+                  `<div class="item row between"><span class="ja">${w} · ${r}</span><span class="sub">${t}</span></div>`,
+              )
+              .join("")}
+            <div class="sub" style="margin-top:8px">複習可以繼續做；紀錄用固定 id 上傳，重送不會重複計算。</div>`,
+          failed: () => V.review.pending(true),
         },
         shadow: {
           queue: () => {
@@ -1016,7 +1108,41 @@
               .join("")}
             <h3>Obsidian</h3>
             <div class="item row between"><div><b>Obsidian 日文筆記</b><div class="sub">切片 R3，先分析筆記格式</div></div><button class="btn sm" disabled>尚未開始</button></div>
-            <div class="note" style="margin-top:12px">匯入流程本身（欄位對應、進度、部分失敗）沿用 S3.5 的線稿。</div>`,
+            <div class="row" style="margin-top:10px"><button class="btn sm" data-go="cards:importing">（模擬）匯入中</button><button class="btn sm" data-go="cards:import-errors">（模擬）部分失敗</button></div>
+            <div class="note" style="margin-top:12px">匯入由本機腳本執行（S3.5 Q1 的預設），欄位對應用腳本的試跑報告確認；網頁只顯示唯讀的匯入紀錄。</div>`,
+          importing: () => `
+            <button class="btn sm" data-go="cards:imports">← 匯入紀錄</button>
+            <h2 style="margin-top:10px">匯入中：單字書</h2>
+            <div class="sub">由本機腳本執行；關掉這頁不影響，腳本中斷後重跑會接續。</div>
+            <div class="bar" style="margin:12px 0;height:10px"><i style="width:58%"></i></div>
+            ${[
+              ["解析檔案", "完成"],
+              ["寫入卡片與例句", "5,340 / 9,205"],
+              ["上傳音檔到 R2", "3,880 / 9,205"],
+              ["帶入複習紀錄", "等待中"],
+            ]
+              .map(
+                ([l, s]) =>
+                  `<div class="item row between"><span>${l}</span><span class="sub">${s}</span></div>`,
+              )
+              .join("")}
+            <div class="sub" style="margin-top:8px">目前處理：都合（第 5,341 筆）· 範例資料</div>`,
+          "import-errors": () => `
+            <button class="btn sm" data-go="cards:imports">← 匯入紀錄</button>
+            <h2 style="margin-top:10px">單字書：匯入完成，有部分失敗</h2>
+            <div class="sub">成功 9,103 · 失敗 42 · 併入重複 60（範例數字）</div>
+            <div class="box miss" style="margin:10px 0"><b>42 筆沒有匯入，其餘不受影響</b></div>
+            ${[
+              ["缺少讀音", "21 筆"],
+              ["音檔遺失（[sound:…] 找不到）", "15 筆 · 卡片已匯入，沒有音檔"],
+              ["單字超過長度上限", "6 筆"],
+            ]
+              .map(
+                ([l, s]) =>
+                  `<div class="item row between"><span>${l}</span><span class="sub">${s}</span></div>`,
+              )
+              .join("")}
+            <div class="sub" style="margin-top:8px">修好來源後重跑腳本，只會處理失敗的項目。錯誤清單在腳本輸出的報告檔。</div>`,
           nores: () => V.cards.list(true),
         },
         shukatsu: {
@@ -1042,8 +1168,12 @@
         const body = V[st.tab][st.view]();
         const offline =
           st.view === "offline"
-            ? `<div class="banner">離線中：只能比對已有卡片，AI 與 TTS 需要連網</div>`
-            : "";
+            ? st.tab === "review"
+              ? `<div class="banner">目前離線，複習紀錄會先存在這台裝置</div>`
+              : `<div class="banner">離線中：只能比對已有卡片，AI 與 TTS 需要連網</div>`
+            : st.view === "failed"
+              ? `<div class="banner">同步失敗，紀錄已保留，可重試</div>`
+              : "";
         const toast = st.toast ? `<div class="toast">${st.toast}</div>` : "";
         if (layout === "m") {
           return `<div class="top"><span class="wordmark">拾い語</span><button class="gear" data-act="toast:設定（右上角）">⚙</button></div>

@@ -41,34 +41,21 @@
 
 ## 線稿
 
-低保真，範例資料，手機 390px 與桌機 860px 並排，SVG 直接在 GitHub 上看。
+2026/12/12 起以 redesign 線稿為準，舊的 SVG 線稿已刪除：[../redesign/wireframes/index.html](../redesign/wireframes/index.html)（可點擊，手機 390px 與桌機 860px）。
 
-| 狀態                        | 線稿                                                                      | 屬於                     |
-| --------------------------- | ------------------------------------------------------------------------- | ------------------------ |
-| 匯入入口                    | [01-import-entry](anki-import/wireframes/01-import-entry.svg)             | S3.5b（見 Q1，可能省略） |
-| 欄位對應確認（含試跑）      | [02-mapping-review](anki-import/wireframes/02-mapping-review.svg)         | S3.5b（見 Q1，可能省略） |
-| 匯入進度                    | [03-progress](anki-import/wireframes/03-progress.svg)                     | S3.5b                    |
-| 部分失敗                    | [04-partial-errors](anki-import/wireframes/04-partial-errors.svg)         | S3.5b                    |
-| 完成摘要                    | [05-done](anki-import/wireframes/05-done.svg)                             | S3.5b                    |
-| 查詢下拉：有符合            | [06-lookup-matches](anki-import/wireframes/06-lookup-matches.svg)         | S3.5c                    |
-| 查詢：沒有符合 → AI         | [07-lookup-no-match-ai](anki-import/wireframes/07-lookup-no-match-ai.svg) | S3.5c                    |
-| 句子分析後的查詢次數徽章    | [08-lookup-count](anki-import/wireframes/08-lookup-count.svg)             | S3.5c                    |
-| 本機比對結果（尚未呼叫 AI） | [09-local-matches](anki-import/wireframes/09-local-matches.svg)           | S3.5d                    |
-| AI 補上沒對到的部分         | [10-ai-fallback](anki-import/wireframes/10-ai-fallback.svg)               | S3.5d                    |
+依 Q1 的預設，匯入由本機腳本執行，欄位對應用腳本的試跑報告確認；網頁不做匯入入口與欄位對應頁，只做唯讀的匯入紀錄。
 
-![匯入欄位對應確認](anki-import/wireframes/02-mapping-review.svg)
+| 狀態                           | 線稿代號 | 屬於  |
+| ------------------------------ | -------- | ----- |
+| 匯入紀錄（完成摘要）           | C3       | S3.5b |
+| 匯入中                         | C5       | S3.5b |
+| 部分失敗                       | C6       | S3.5b |
+| 卡片命中＋沒對到（含「查 N」） | I3       | S3.5c |
+| 全部命中、不叫 AI              | I4       | S3.5d |
+| AI 只補沒對到的部分、可收藏    | I5、I6   | S3.5d |
+| 卡片庫的「查 N」徽章           | C1       | S3.5c |
 
-![部分失敗](anki-import/wireframes/04-partial-errors.svg)
-
-![查詢下拉有符合](anki-import/wireframes/06-lookup-matches.svg)
-
-![查詢沒有符合改用 AI](anki-import/wireframes/07-lookup-no-match-ai.svg)
-
-![句子分析後的查詢次數徽章](anki-import/wireframes/08-lookup-count.svg)
-
-![本機比對結果](anki-import/wireframes/09-local-matches.svg)
-
-![AI 補上沒對到的部分](anki-import/wireframes/10-ai-fallback.svg)
+新線稿沒有打字時的下拉選單（舊線稿 06、07）：輸入分頁送出後直接顯示卡片命中（I3、I4）。下拉要不要保留見 Q12。
 
 ### 匯入流程的狀態轉換
 
@@ -125,7 +112,7 @@ stateDiagram-v2
 - 讀取 `.apkg`／`.colpkg`（含新版 zstd 壓縮的 `collection.anki21b` 與舊版）。
 - 依核准的欄位對應建立 `vocab` 與 `grammar` 卡片（必要時 `sentence`）；例句放進 `card_context`；音檔上傳 R2 並綁到卡片。文法筆記對應 `card.type = 'grammar'`、`card.pattern`，不要把文法筆記改存成單字。
 - 去重：沿用既有規則（見「去重」）。
-- 匯入紀錄頁：進度、部分失敗、完成摘要（線稿 03–05）；可暫停、續傳。
+- 匯入紀錄頁：進度、部分失敗、完成摘要（線稿 C3、C5、C6）；腳本中斷後重跑會接續。
 - 複習紀錄種入（見「複習紀錄種入」）。
 - 重跑同一個檔案不會產生重複資料。
 
@@ -351,8 +338,7 @@ Parker 的 `.apkg` 太大，傳不上聊天，所以**實作前一定要先做�
 
 ### 線稿
 
-- 本機比對、尚未呼叫 AI：[09-local-matches](anki-import/wireframes/09-local-matches.svg)
-- 只對沒對到的部分呼叫 AI，可收藏：[10-ai-fallback](anki-import/wireframes/10-ai-fallback.svg)
+見 redesign 線稿 I2–I7。
 
 來源徽章兩種，與「查 N」並列、用詞固定：
 
@@ -475,17 +461,18 @@ IPADIC（mecab-ipadic 2.7.0）的利用條件不是 Apache：允許使用、重�
 
 ## 開放問題
 
-| #   | 問題                                                                                                                                                                                                                     | 建議                                                                      |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| Q1  | 要不要做網頁端的匯入入口與欄位對應確認（線稿 01、02）？還是用腳本的 dry-run 報表與 `mapping.json` 確認，網頁只做唯讀的匯入紀錄（03–05）？                                                                                | 先做後者，工作量小很多；對應確認用盤點報告的表格                          |
-| Q2  | 腳本在哪裡跑、用什麼身分寫入：本機、雲端 agent 還是讀 Google Drive 檔案？寫 Supabase 的身分（service role 或使用者登入）與寫 R2 的方式（`wrangler r2 object put` 或 S3 相容 API）？金鑰只從環境變數讀，絕不印出或 commit | 由 Parker 決定；要避免依賴他的本機時優先考慮雲端 agent 環境，檔案放 Drive |
-| Q3  | Anki 音檔綁定方式：`card_context.audio_clip_id`（例句音檔）加卡片本身的音檔欄，是否可以？                                                                                                                                | 可以；單字音檔也用同樣機制                                                |
-| Q4  | 沒有讀音的筆記（`vocab` 必須有讀音）：列為失敗、從注音欄位推導，還是用 AI 補（要先估成本，預算是每月 US$100，不可憑空估價）？                                                                                            | 先看盤點的數量再決定；預設列為失敗並下載報告                              |
-| Q5  | `word_lookup` 的比對鍵：只用 lemma，還是 lemma + 讀音？句子拆字常拿不到讀音。                                                                                                                                            | 查詢時以 lemma 比對、讀音有則比對；存的時候有讀音就存                     |
-| Q6  | Anki 的暫停、埋藏卡片與 Cloze 筆記要不要匯入？                                                                                                                                                                           | 先只計數回報                                                              |
-| Q7  | 下拉只在單行短字出現的長度上限（提議 20 字、無換行，數字是提議）                                                                                                                                                         | 以提議值先做，之後依使用感調整                                            |
-| Q10 | 要不要匯入「牌組」對應：Anki 牌組是否對應到拾い語的 `deck`，還是全部放預設牌組、牌組名加成標籤？                                                                                                                         | 全部放預設牌組，牌組名轉成標籤                                            |
-| Q11 | 本機斷詞的辭典檔要放在哪：若單一檔超過 Workers 靜態資產 25 MiB 上限，改放 R2；辭典版本（IPADIC 或其他）以實測後再定                                                                                                      | 先量 Lindera 官方 Release 的 IPADIC 檔案大小，再決定靜態資產或 R2         |
+| #   | 問題                                                                                                                                                                                                                     | 建議                                                                                      |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| Q1  | 要不要做網頁端的匯入入口與欄位對應確認（舊線稿 01、02，已刪除）？還是用腳本的 dry-run 報表與 `mapping.json` 確認，網頁只做唯讀的匯入紀錄（03–05）？                                                                      | 先做後者，工作量小很多；對應確認用盤點報告的表格                                          |
+| Q2  | 腳本在哪裡跑、用什麼身分寫入：本機、雲端 agent 還是讀 Google Drive 檔案？寫 Supabase 的身分（service role 或使用者登入）與寫 R2 的方式（`wrangler r2 object put` 或 S3 相容 API）？金鑰只從環境變數讀，絕不印出或 commit | 由 Parker 決定；要避免依賴他的本機時優先考慮雲端 agent 環境，檔案放 Drive                 |
+| Q3  | Anki 音檔綁定方式：`card_context.audio_clip_id`（例句音檔）加卡片本身的音檔欄，是否可以？                                                                                                                                | 可以；單字音檔也用同樣機制                                                                |
+| Q4  | 沒有讀音的筆記（`vocab` 必須有讀音）：列為失敗、從注音欄位推導，還是用 AI 補（要先估成本，預算是每月 US$100，不可憑空估價）？                                                                                            | 先看盤點的數量再決定；預設列為失敗並下載報告                                              |
+| Q5  | `word_lookup` 的比對鍵：只用 lemma，還是 lemma + 讀音？句子拆字常拿不到讀音。                                                                                                                                            | 查詢時以 lemma 比對、讀音有則比對；存的時候有讀音就存                                     |
+| Q6  | Anki 的暫停、埋藏卡片與 Cloze 筆記要不要匯入？                                                                                                                                                                           | 先只計數回報                                                                              |
+| Q7  | 下拉只在單行短字出現的長度上限（提議 20 字、無換行，數字是提議）                                                                                                                                                         | 以提議值先做，之後依使用感調整                                                            |
+| Q10 | 要不要匯入「牌組」對應：Anki 牌組是否對應到拾い語的 `deck`，還是全部放預設牌組、牌組名加成標籤？                                                                                                                         | 全部放預設牌組，牌組名轉成標籤                                                            |
+| Q11 | 本機斷詞的辭典檔要放在哪：若單一檔超過 Workers 靜態資產 25 MiB 上限，改放 R2；辭典版本（IPADIC 或其他）以實測後再定                                                                                                      | 先量 Lindera 官方 Release 的 IPADIC 檔案大小，再決定靜態資產或 R2                         |
+| Q12 | 2026/12/12 redesign 線稿沒有打字時的下拉選單。S3.5c 還要做下拉嗎？                                                                                                                                                       | 不做：送出後在 I3、I4 直接顯示卡片命中與「查 N」；送出時對到的卡片 +1，取代「在下拉選到」 |
 
 已決議（2026/12/3）：
 
