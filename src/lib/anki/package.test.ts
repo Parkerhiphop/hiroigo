@@ -33,7 +33,7 @@ function archive(...members: string[]) {
 }
 
 describe("Anki packages", () => {
-  it("reads the modern collection, leaves media unopened, and removes the temp database", async () => {
+  it("reads the modern collection and extracts media on demand", async () => {
     database("collection.anki2", 1);
     const real = database("raw.sqlite", 3);
     writeFileSync(join(root, "collection.anki21b"), zstdCompressSync(readFileSync(real)));
@@ -47,14 +47,21 @@ describe("Anki packages", () => {
     const media = Buffer.concat([Buffer.from([10, entry.length]), entry]);
     writeFileSync(join(root, "media"), zstdCompressSync(media));
 
-    const path = archive("collection.anki2", "collection.anki21b", "meta", "media");
-    const extracted = await withAnkiPackage(path, ({ db, version, media }) => {
-      expect(version).toBe(3);
-      expect(db.prepare("SELECT value FROM fixture").get()).toEqual({ value: 3 });
-      expect(() => db.exec("DELETE FROM fixture")).toThrow(/readonly/);
-      expect(media).toEqual([{ name: "声.MP3", size: 42, extension: "mp3" }]);
-      return String(db.prepare("PRAGMA database_list").get()?.file);
-    });
+    const audio = Buffer.alloc(42, 1);
+    writeFileSync(join(root, "0"), zstdCompressSync(audio));
+    const path = archive("collection.anki2", "collection.anki21b", "meta", "media", "0");
+    const extracted = await withAnkiPackage(
+      path,
+      ({ db, version, media, readMediaFile }) => {
+        expect(version).toBe(3);
+        expect(db.prepare("SELECT value FROM fixture").get()).toEqual({ value: 3 });
+        expect(() => db.exec("DELETE FROM fixture")).toThrow(/readonly/);
+        expect(media).toEqual([{ name: "声.MP3", size: 42, extension: "mp3" }]);
+        expect(readMediaFile("声.MP3")).toEqual(audio);
+        expect(readMediaFile("not-in-package.mp3")).toBeNull();
+        return String(db.prepare("PRAGMA database_list").get()?.file);
+      },
+    );
     expect(existsSync(extracted)).toBe(false);
   });
 
@@ -72,6 +79,8 @@ describe("Anki packages", () => {
       const members = version === 2 ? ["collection.anki2", member] : [member];
       await withAnkiPackage(archive(...members, "media", "0"), (pkg) => {
         expect(pkg.version).toBe(version);
+        expect(pkg.readMediaFile("clip.ogg")?.toString()).toBe("abc");
+        expect(pkg.readMediaFile("missing")).toBeNull();
         expect(pkg.db.prepare("SELECT value FROM fixture").get()).toEqual({
           value: version,
         });

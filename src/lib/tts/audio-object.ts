@@ -1,3 +1,5 @@
+import { audioContentType } from "./audio-content-type.ts";
+
 export type StoredObject = {
   body: ReadableStream<Uint8Array>;
   size: number;
@@ -37,7 +39,10 @@ export async function serveStoredAudio(
   }
   const object = await bucket.get(key);
   if (!object) return new Response("Not found", { status: 404 });
-  const contentType = object.httpMetadata?.contentType || "application/octet-stream";
+  const contentType =
+    audioContentType(key) ??
+    object.httpMetadata?.contentType ??
+    "application/octet-stream";
   return new Response(object.body, {
     status: 200,
     headers: {

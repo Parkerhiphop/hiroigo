@@ -15,7 +15,7 @@ export async function listCards(
   let query = supabase
     .from("card")
     .select(
-      "id, type, lemma, reading, pattern, text, meaning_zh, notes, tags, created_at",
+      "id, type, lemma, reading, pattern, text, meaning_zh, notes, tags, created_at, audio_clip_id",
     );
   if (type) query = query.eq("type", type);
 
@@ -46,7 +46,7 @@ export async function listCards(
   const { data: contextRows, error: contextError } = await selectAll(
     supabase
       .from("card_context")
-      .select("id, card_id, snippet, translation, note, created_at"),
+      .select("id, card_id, snippet, translation, note, created_at, audio_clip_id"),
     [{ column: "created_at" }, { column: "id" }],
   );
   if (contextError) return { cards: [], error: "卡片沒有載入成功。" };
@@ -56,6 +56,7 @@ export async function listCards(
     const list = byCard.get(context.card_id) ?? [];
     list.push({
       id: context.id,
+      audioClipId: context.audio_clip_id,
       snippet: context.snippet,
       translation: context.translation,
       note: context.note,
@@ -69,6 +70,7 @@ export async function listCards(
     if (!isCardType(row.type)) continue;
     cards.push({
       id: row.id,
+      audioClipId: row.audio_clip_id,
       type: row.type,
       lemma: row.lemma,
       reading: row.reading,

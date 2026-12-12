@@ -35,6 +35,29 @@ describe("cloud tts client", () => {
     expect(audio.playbackRate).toBe(0.75);
   });
 
+  test("plays a linked Anki clip without calling the synthesis endpoint", async () => {
+    const audio = fakeAudio();
+    const browser = fakeBrowser();
+    const statuses: string[] = [];
+    let fetches = 0;
+    const tts = createCloudTts(browser.provider, {
+      createAudio: () => audio,
+      fetchImpl: async () => {
+        fetches++;
+        return Response.json({});
+      },
+      onStatus: ({ engine }) => statuses.push(engine),
+      unlock: false,
+    });
+    tts.speak("試験を受ける。", { audioClipId: "fixture-id", rate: 0.75 });
+    await waitFor(() => statuses.length > 0);
+    expect(statuses).toEqual(["anki"]);
+    expect(audio.src).toBe("/api/tts/audio/fixture-id");
+    expect(audio.playbackRate).toBe(0.75);
+    expect(fetches).toBe(0);
+    expect(browser.spoken).toEqual([]);
+  });
+
   test("falls back to browser speech when generation is unavailable or the browser is offline", async () => {
     const browser = fakeBrowser();
     const reasons: string[] = [];

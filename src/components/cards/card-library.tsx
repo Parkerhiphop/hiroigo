@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 
+import { buttonVariants } from "@/components/ui/button";
 import { LookupBadge, LookupLegend } from "@/components/lookup-badge";
 import { TtsEngineNotice } from "@/components/tts/engine-notice";
 import {
@@ -37,19 +38,27 @@ export function CardLibrary({
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
-      <header className="flex items-end justify-between gap-3">
+      <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-4xl tracking-tight">卡片</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {cards.length === 0 ? "還沒有卡片" : `${cards.length} 張，新的在前面`}
           </p>
         </div>
-        <Link
-          href="/cards/new"
-          className="inline-flex h-11 items-center rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground"
-        >
-          新增卡片
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/cards/imports"
+            className={buttonVariants({ variant: "outline", className: "h-11" })}
+          >
+            匯入紀錄
+          </Link>
+          <Link
+            href="/cards/new"
+            className="inline-flex h-11 items-center rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground"
+          >
+            新增卡片
+          </Link>
+        </div>
       </header>
 
       <nav aria-label="卡片種類" className="flex flex-wrap gap-2">
@@ -136,11 +145,19 @@ function CardRow({
           ) : null}
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2">
-          <SpeakButton text={spoken} rate={rate} voiceURI={voiceURI || undefined} />
-          <RegenerateButton text={spoken} rate={rate} />
+          <SpeakButton
+            text={spoken}
+            rate={rate}
+            voiceURI={voiceURI || undefined}
+            audioClipId={card.audioClipId}
+          />
+          {!card.audioClipId && <RegenerateButton text={spoken} rate={rate} />}
         </div>
       </div>
       {card.meaningZh ? <p className="mt-3 text-sm leading-6">{card.meaningZh}</p> : null}
+      {card.notes && (
+        <p className="mt-3 text-sm leading-6 whitespace-pre-wrap">{card.notes}</p>
+      )}
       {card.tags.length > 0 ? (
         <ul className="mt-3 flex flex-wrap gap-1.5">
           {card.tags.map((tag) => (
@@ -160,7 +177,19 @@ function CardRow({
               key={context.id}
               className="rounded-xl bg-muted px-3 py-2 text-sm leading-6"
             >
-              <p>{context.snippet}</p>
+              <div className="flex items-start justify-between gap-2">
+                <p className="min-w-0 whitespace-pre-wrap break-words">
+                  {context.snippet}
+                </p>
+                {context.audioClipId && (
+                  <SpeakButton
+                    text={context.snippet}
+                    rate={rate}
+                    voiceURI={voiceURI || undefined}
+                    audioClipId={context.audioClipId}
+                  />
+                )}
+              </div>
               {context.translation ? (
                 <p className="text-muted-foreground">{context.translation}</p>
               ) : null}

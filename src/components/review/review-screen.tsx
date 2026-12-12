@@ -413,6 +413,7 @@ function CardStage({
             </p>
             <SpeakButton
               text={card.spokenFront}
+              audioClipId={card.frontAudioClipId}
               rate={1}
               synthesize={false}
               label="播放發音"
@@ -429,6 +430,7 @@ function CardStage({
               </div>
               <SpeakButton
                 text={card.spokenBack}
+                audioClipId={card.backAudioClipId}
                 rate={1}
                 synthesize={false}
                 label="播放發音"
@@ -441,6 +443,14 @@ function CardStage({
               <div className="text-sm leading-6">
                 <p className="text-xs text-muted-foreground">例句</p>
                 <p>{card.example}</p>
+                {card.exampleAudioClipId &&
+                  card.exampleAudioClipId !== card.backAudioClipId && (
+                    <SpeakButton
+                      text={card.example}
+                      audioClipId={card.exampleAudioClipId}
+                      rate={1}
+                    />
+                  )}
                 {card.translation ? (
                   <p className="text-muted-foreground">{card.translation}</p>
                 ) : null}

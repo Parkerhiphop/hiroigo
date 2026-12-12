@@ -1,7 +1,14 @@
-import { IPADIC_DICTIONARY_URL } from "@/lib/tokenize/dictionary";
+import { IPADIC_DICTIONARY_URL } from "./dictionary.ts";
 import type { Morpheme, Tokenizer } from "@/lib/tokenize/types";
 
 const DICTIONARY_NAME = "ipadic";
+
+export class TokenizerCoverageError extends Error {
+  constructor() {
+    super("Tokenizer did not cover the sentence.");
+    this.name = "TokenizerCoverageError";
+  }
+}
 
 type LinderaToken = {
   surface?: string;
@@ -101,7 +108,7 @@ function tokenizerFromFiles(
       const tokens: LinderaToken[] = tokenizer.tokenize(text);
       const morphemes = morphemesFromLinderaTokens(text, tokens);
       if (morphemes.map((token) => token.surface).join("") !== text) {
-        throw new Error("Tokenizer did not cover the sentence.");
+        throw new TokenizerCoverageError();
       }
       return morphemes;
     },

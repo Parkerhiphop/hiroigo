@@ -124,47 +124,61 @@ export function createCloudTts(
     onVoicesChanged: (listener) => browser.onVoicesChanged(listener),
   };
 
-  async function run(session: Session, spoken: string, options: TtsSpeakOptions) {
-    try {
-      const response = await fetchImpl("/api/tts", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          text: spoken,
-          regenerate: options.regenerate === true,
-          ...(options.synthesize === false ? { synthesize: false } : {}),
+  async function generatedUrl(
+    session: Session,
+    spoken: string,
+    options: TtsSpeakOptions,
+  ) {
+    const response = await fetchImpl("/api/tts", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        text: spoken,
+        regenerate: options.regenerate === true,
+        ...(options.synthesize === false ? { synthesize: false } : {}),
+      }),
+      signal: session.abort.signal,
+      redirect: "manual",
+      cache: "no-store",
+    });
+    if (session.token !== token) return undefined;
+    const redirected =
+      response.type === "opaqueredirect" ||
+      (response.status >= 300 && response.status < 400);
+    if (!response.ok || redirected) {
+      fallBackToBrowser(
+        session,
+        spoken,
+        options,
+        fallbackReason({
+          offline: false,
+          httpStatus: redirected ? 503 : response.status,
+          networkError: false,
+          unplayable: false,
         }),
-        signal: session.abort.signal,
-        redirect: "manual",
-        cache: "no-store",
-      });
+      );
+      return undefined;
+    }
+    const body = (await response.json()) as GenerateBody;
+    return body.url;
+  }
+
+  async function run(session: Session, spoken: string, options: TtsSpeakOptions) {
+    const engine = options.audioClipId ? "anki" : "ai";
+    const playbackError = options.audioClipId ? "clip-unavailable" : "error";
+    try {
+      const url = options.audioClipId
+        ? `/api/tts/audio/${encodeURIComponent(options.audioClipId)}`
+        : await generatedUrl(session, spoken, options);
       if (session.token !== token) return;
-      const redirected =
-        response.type === "opaqueredirect" ||
-        (response.status >= 300 && response.status < 400);
-      if (!response.ok || redirected) {
-        fallBackToBrowser(
-          session,
-          spoken,
-          options,
-          fallbackReason({
-            offline: false,
-            httpStatus: redirected ? 503 : response.status,
-            networkError: false,
-            unplayable: false,
-          }),
-        );
-        return;
-      }
-      const body = (await response.json()) as GenerateBody;
-      if (session.token !== token || !body.url) {
-        fallBackToBrowser(session, spoken, options, "error");
+      if (!url) {
+        fallBackToBrowser(session, spoken, options, playbackError);
         return;
       }
       const audio = (deps.createAudio ?? defaultAudio)();
       session.audio = audio;
       session.mode = "audio";
-      audio.src = body.url;
+      audio.src = url;
       audio.playbackRate = playbackRate;
       audio.onended = () => {
         if (session.token !== token) return;
@@ -172,24 +186,24 @@ export function createCloudTts(
       };
       audio.onerror = () => {
         if (session.token !== token) return;
-        fallBackToBrowser(session, spoken, options, "error");
+        fallBackToBrowser(session, spoken, options, playbackError);
       };
       if (session.paused) {
-        report({ engine: "ai", reason: null });
+        report({ engine, reason: null });
         return;
       }
       try {
         await audio.play();
       } catch {
         if (session.token !== token) return;
-        fallBackToBrowser(session, spoken, options, "error");
+        fallBackToBrowser(session, spoken, options, playbackError);
         return;
       }
       if (session.token !== token) return;
-      report({ engine: "ai", reason: null });
+      report({ engine, reason: null });
     } catch {
       if (session.token !== token || session.abort.signal.aborted) return;
-      fallBackToBrowser(session, spoken, options, "error");
+      fallBackToBrowser(session, spoken, options, playbackError);
     }
   }
 }

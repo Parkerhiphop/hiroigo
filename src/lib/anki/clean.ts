@@ -44,10 +44,10 @@ export function restoreReading(value: string): string {
   return htmlToText(value).replace(SOUND, "").normalize("NFKC").replace(FURIGANA, "$1");
 }
 
-export function cleanField(value: string) {
+function cleanText(value: string) {
   const readings: string[] = [];
   const sounds: string[] = [];
-  const text = htmlToText(value)
+  const text = value
     .replace(SOUND, (_, name: string) => {
       sounds.push(name);
       return "";
@@ -76,4 +76,12 @@ export function inspectField(value: string) {
     cloze: value.includes("{{c1::"),
     empty: !text.trim() && !image,
   };
+}
+
+export function cleanField(value: string) {
+  return cleanText(htmlToText(value));
+}
+
+export function cleanFieldLines(value: string) {
+  return htmlToText(value).split(/\r?\n/).map(cleanText);
 }

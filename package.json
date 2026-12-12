@@ -32,7 +32,8 @@
     "deploy:workers": "node scripts/deploy-workers.mjs",
     "ai:fixtures": "node --experimental-strip-types scripts/review-analyze-fixtures.ts",
     "tts:samples": "node scripts/tts-samples.mjs",
-    "anki:analyze": "node --experimental-strip-types scripts/anki-analyze.ts"
+    "anki:analyze": "node --experimental-strip-types scripts/anki-analyze.ts",
+    "anki:import": "node --experimental-strip-types scripts/anki-import.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

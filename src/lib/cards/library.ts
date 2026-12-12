@@ -2,6 +2,7 @@ import type { CardType } from "@/lib/cards/types";
 
 export type LibraryContext = {
   id: string;
+  audioClipId: string | null;
   snippet: string;
   translation: string | null;
   note: string | null;
@@ -10,6 +11,7 @@ export type LibraryContext = {
 
 export type LibraryCard = {
   id: string;
+  audioClipId: string | null;
   type: CardType;
   lemma: string | null;
   reading: string | null;

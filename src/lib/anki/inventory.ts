@@ -12,7 +12,7 @@ import type { AnkiPackage } from "./package.ts";
 import { protobufFields } from "./protobuf.ts";
 
 type FieldCounts = Record<keyof ReturnType<typeof inspectField>, number>;
-type NoteType = { name: string; fields: string[]; templates: number };
+type NoteType = { name: string; fields: string[]; templates: number; cloze?: boolean };
 type Deck = { id: number; name: string; preset?: number; retention?: number };
 type Preset = {
   id: number;
@@ -20,7 +20,7 @@ type Preset = {
   weights: Partial<Record<number, number[]>>;
   retention?: number;
 };
-type Col = {
+export type Col = {
   crt: number;
   ver: number;
   conf: string;
@@ -71,28 +71,54 @@ function json(value: string) {
   return JSON.parse(value || "{}");
 }
 
-function readNoteTypes(db: DatabaseSync, col: Col) {
+export function readNoteTypes(db: DatabaseSync, col: Col) {
   const types = new Map<number, NoteType>();
   if (!hasTable(db, "notetypes")) {
     const models: Record<
       string,
-      { name: string; flds: { name: string; ord: number }[]; tmpls: unknown[] }
+      {
+        name: string;
+        type?: number;
+        flds: { name: string; ord: number }[];
+        tmpls: unknown[];
+      }
     > = json(col.models);
     for (const [id, model] of Object.entries(models)) {
       const fields = model.flds
         .toSorted((a, b) => a.ord - b.ord)
         .map((field) => field.name);
-      types.set(Number(id), { name: model.name, fields, templates: model.tmpls.length });
+      types.set(Number(id), {
+        name: model.name,
+        fields,
+        templates: model.tmpls.length,
+        cloze: model.type === 1,
+      });
     }
     return types;
   }
 
   // Only sort/group numeric IDs and ordinals. Stock SQLite lacks Anki's unicase collation.
-  for (const { id, name } of rows<{ id: number; name: string }>(
+  for (const { id, name, config } of rows<{
+    id: number;
+    name: string;
+    config: Uint8Array;
+  }>(
     db,
-    "SELECT id, name FROM notetypes ORDER BY id",
+    db
+      .prepare("PRAGMA table_info(notetypes)")
+      .all()
+      .some((column) => column.name === "config")
+      ? "SELECT id, name, config FROM notetypes ORDER BY id"
+      : "SELECT id, name, X'' AS config FROM notetypes ORDER BY id",
   )) {
-    types.set(id, { name, fields: [], templates: 0 });
+    types.set(id, {
+      name,
+      fields: [],
+      templates: 0,
+      cloze: [...protobufFields(Buffer.from(config))].some(
+        (field) => field.number === 1 && field.wire === 0 && field.value === 1,
+      ),
+    });
   }
   for (const { ntid, name } of rows<{ ntid: number; name: string }>(
     db,
@@ -110,7 +136,7 @@ function readNoteTypes(db: DatabaseSync, col: Col) {
   return types;
 }
 
-function readDeckOptions(db: DatabaseSync, col: Col) {
+export function readDeckOptions(db: DatabaseSync, col: Col) {
   if (!hasTable(db, "deck_config")) {
     const decks: Record<string, { name: string; conf?: number }> = json(col.decks);
     const presets: Record<

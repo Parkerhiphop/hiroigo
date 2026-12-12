@@ -44,7 +44,7 @@ export async function loadReview(now = new Date()): Promise<ReviewPayload> {
     supabase
       .from("card")
       .select(
-        "id, type, lemma, reading, pattern, text, meaning_zh, notes, created_at, source_id",
+        "id, type, lemma, reading, pattern, text, meaning_zh, notes, created_at, source_id, audio_clip_id",
       ),
     [{ column: "created_at" }, { column: "id" }],
   );
@@ -56,7 +56,7 @@ export async function loadReview(now = new Date()): Promise<ReviewPayload> {
       : selectAll(
           supabase
             .from("card_context")
-            .select("card_id, snippet, translation, created_at"),
+            .select("card_id, snippet, translation, created_at, audio_clip_id"),
           [{ column: "created_at" }, { column: "id" }],
         ),
     selectAll(
@@ -87,13 +87,14 @@ export async function loadReview(now = new Date()): Promise<ReviewPayload> {
 
   const contextByCard = new Map<
     string,
-    { snippet: string; translation: string | null }
+    { snippet: string; translation: string | null; audioClipId: string | null }
   >();
   for (const context of contexts.data ?? []) {
     if (!contextByCard.has(context.card_id)) {
       contextByCard.set(context.card_id, {
         snippet: context.snippet,
         translation: context.translation,
+        audioClipId: context.audio_clip_id,
       });
     }
   }
@@ -144,7 +145,11 @@ export async function loadReview(now = new Date()): Promise<ReviewPayload> {
       notes: faces.notes,
       source: row.source_id ? `解析 ${formatAppDate(row.created_at)}` : "手動新增",
       spokenFront: faces.spokenFront,
-      spokenBack: faces.spokenBack,
+      spokenBack: faces.cloze && row.audio_clip_id ? faces.headline : faces.spokenBack,
+      frontAudioClipId: faces.cloze ? null : row.audio_clip_id,
+      backAudioClipId:
+        row.audio_clip_id ?? (faces.cloze ? (context?.audioClipId ?? null) : null),
+      exampleAudioClipId: faces.example ? (context?.audioClipId ?? null) : null,
       fsrs,
     };
     studyCards.push(card);

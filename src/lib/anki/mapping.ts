@@ -34,7 +34,7 @@ function isKanaReading(value: string) {
   return KANA_READING.test(value) && /\p{Script=Hiragana}/u.test(value);
 }
 
-function headwordReading(
+export function headwordReading(
   lemma: string,
   written: string[],
   phonetic: string[],

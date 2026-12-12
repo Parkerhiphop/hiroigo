@@ -43,6 +43,7 @@ export type Database = {
       };
       card: {
         Row: {
+          audio_clip_id: string | null;
           id: string;
           user_id: string;
           type: "vocab" | "grammar" | "sentence";
@@ -61,6 +62,7 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          audio_clip_id?: string | null;
           id?: string;
           user_id: string;
           type: "vocab" | "grammar" | "sentence";
@@ -79,6 +81,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          audio_clip_id?: string | null;
           id?: string;
           user_id?: string;
           type?: "vocab" | "grammar" | "sentence";
@@ -96,7 +99,15 @@ export type Database = {
           created_at?: string;
           updated_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: "card_audio_clip_same_user";
+            columns: ["audio_clip_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "audio_clip";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
       };
       audio_clip: {
         Row: {
@@ -142,6 +153,7 @@ export type Database = {
       };
       card_context: {
         Row: {
+          audio_clip_id: string | null;
           id: string;
           user_id: string;
           card_id: string;
@@ -152,6 +164,7 @@ export type Database = {
           created_at: string;
         };
         Insert: {
+          audio_clip_id?: string | null;
           id?: string;
           user_id: string;
           card_id: string;
@@ -162,6 +175,7 @@ export type Database = {
           created_at?: string;
         };
         Update: {
+          audio_clip_id?: string | null;
           id?: string;
           user_id?: string;
           card_id?: string;
@@ -171,7 +185,125 @@ export type Database = {
           note?: string | null;
           created_at?: string;
         };
+        Relationships: [
+          {
+            foreignKeyName: "card_context_audio_clip_same_user";
+            columns: ["audio_clip_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "audio_clip";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
+      import_batch: {
+        Row: {
+          id: string;
+          user_id: string;
+          source: string;
+          filename: string;
+          status: string;
+          mapping: Json;
+          counts: Json;
+          started_at: string;
+          finished_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          source?: string;
+          filename: string;
+          status?: string;
+          mapping?: Json;
+          counts?: Json;
+          started_at?: string;
+          finished_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          source?: string;
+          filename?: string;
+          status?: string;
+          mapping?: Json;
+          counts?: Json;
+          started_at?: string;
+          finished_at?: string | null;
+        };
         Relationships: [];
+      };
+      import_error: {
+        Row: {
+          id: string;
+          user_id: string;
+          batch_id: string;
+          anki_note_id: number;
+          reason: string;
+          detail: string | null;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          batch_id: string;
+          anki_note_id: number;
+          reason: string;
+          detail?: string | null;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          batch_id?: string;
+          anki_note_id?: number;
+          reason?: string;
+          detail?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "import_error_batch_id_user_id_fkey";
+            columns: ["batch_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "import_batch";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
+      anki_import_note: {
+        Row: {
+          user_id: string;
+          anki_guid: string;
+          anki_note_id: number;
+          card_id: string | null;
+          batch_id: string;
+        };
+        Insert: {
+          user_id: string;
+          anki_guid: string;
+          anki_note_id: number;
+          card_id?: string | null;
+          batch_id: string;
+        };
+        Update: {
+          user_id?: string;
+          anki_guid?: string;
+          anki_note_id?: number;
+          card_id?: string | null;
+          batch_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "anki_import_note_batch_id_user_id_fkey";
+            columns: ["batch_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "import_batch";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "anki_import_note_card_id_user_id_fkey";
+            columns: ["card_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "card";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
       };
       source: {
         Row: {
@@ -533,6 +665,16 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      apply_anki_import_chunk: {
+        Args: {
+          p_user_id: string;
+          p_batch_id: string;
+          p_offset: number;
+          p_notes: Json;
+          p_finish: boolean;
+        };
+        Returns: Json;
+      };
       apply_review: {
         Args: {
           p_card_id: string;

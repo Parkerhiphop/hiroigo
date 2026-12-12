@@ -19,6 +19,7 @@ type PackageVersion = keyof typeof COLLECTIONS;
 
 export type AnkiPackage = {
   db: DatabaseSync;
+  readMediaFile(name: string): Buffer | null;
   version: PackageVersion;
   media: { name: string; size: number | null; extension: string }[];
 };
@@ -63,8 +64,8 @@ function readVersion(path: string, members: Map<string, number>): PackageVersion
   throw new Error("Unsupported Anki package metadata version");
 }
 
-function mediaFile(name: string, size: number | null) {
-  return { name, size, extension: extname(name).slice(1).toLowerCase() };
+function mediaFile(name: string, size: number | null, member: string) {
+  return { name, size, member, extension: extname(name).slice(1).toLowerCase() };
 }
 
 function readMedia(path: string, version: PackageVersion, members: Map<string, number>) {
@@ -74,7 +75,8 @@ function readMedia(path: string, version: PackageVersion, members: Map<string, n
     const entries: Record<string, unknown> = JSON.parse(bytes.toString("utf8"));
     return Object.entries(entries).map(([index, name]) => {
       if (typeof name !== "string") throw new Error("Invalid Anki media filename");
-      return mediaFile(name, members.get(index) ?? null);
+      if (!/^\d+$/.test(index)) throw new Error("Invalid Anki media index");
+      return mediaFile(name, members.get(index) ?? null, index);
     });
   }
 
@@ -92,7 +94,7 @@ function readMedia(path: string, version: PackageVersion, members: Map<string, n
       if (entry.number === 2 && entry.wire === 0) size = entry.value;
     }
     if (!name) throw new Error("Invalid Anki media filename");
-    files.push(mediaFile(name, size));
+    files.push(mediaFile(name, size, String(files.length)));
   }
   return files;
 }
@@ -130,13 +132,26 @@ export async function withAnkiPackage<T>(
     throw new Error(`Missing Anki ZIP member ${COLLECTIONS[version]}`);
   }
   const media = readMedia(path, version, members);
+  const mediaMembers = new Map(media.map((file) => [file.name, file.member]));
   const temp = await mkdtemp(join(tmpdir(), "hiroigo-anki-"));
   try {
     const target = join(temp, "collection.sqlite");
     await extractCollection(path, version, target);
     const db = new DatabaseSync(target, { readOnly: true });
     try {
-      return await analyze({ db, version, media });
+      return await analyze({
+        db,
+        version,
+        media: media.map(({ name, size, extension }) => ({ name, size, extension })),
+        readMediaFile(name) {
+          const member = mediaMembers.get(name);
+          if (member === undefined || !members.has(member)) return null;
+          const bytes = readMember(path, member);
+          return version === 3
+            ? zstdDecompressSync(bytes, { maxOutputLength: 64 << 20 })
+            : bytes;
+        },
+      });
     } finally {
       db.close();
     }

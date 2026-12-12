@@ -54,7 +54,9 @@ pnpm exec wrangler r2 bucket create hiroigo-audio
 
 `next dev` has no R2 binding. Outside production it writes the same keys under the temp directory `hiroigo-audio`. Production without the binding refuses to generate and the player falls back to browser speech.
 
-`GET /api/tts/audio/:id` loads the row with the user-scoped Supabase client (`getClaims()`, RLS) and then reads that `r2_key`. Another user's id is a 404. The handler also refuses a key that does not start with `{user_id}/`.
+`GET /api/tts/audio/:id` loads the row with the user-scoped Supabase client (`getClaims()`, RLS) and then reads that `r2_key`. Another user's id is a 404. The handler also refuses a key that does not start with `{user_id}/`. It uses the key extension for the media type.
+
+The local Anki importer uses the same file bucket and stores audio by content hash. A card or example with an explicit clip link plays through the GET endpoint without a synthesis request.
 
 Generate once. The next play returns `synthesized: false`. **重新生成** sends `regenerate: true`, overwrites the object, and logs another usage row.
 

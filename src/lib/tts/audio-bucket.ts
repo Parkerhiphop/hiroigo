@@ -1,9 +1,10 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 
-import type { AudioBucket } from "@/lib/tts/audio-object";
-import { isMp3, isWav } from "@/lib/tts/wav";
+import type { AudioBucket } from "./audio-object.ts";
+import { isMp3, isWav } from "./wav.ts";
 
 /**
  * `cloudflare:workers` exists in the Worker and not under `next dev`.
@@ -48,7 +49,13 @@ export function createFileBucket(root: string): AudioBucket {
       const file = resolveInside(directory, key);
       if (!file) throw new Error("invalid audio key");
       await mkdir(path.dirname(file), { recursive: true });
-      await writeFile(file, value);
+      const temporary = `${file}.${randomUUID()}.tmp`;
+      try {
+        await writeFile(temporary, value, { flag: "wx", mode: 0o600 });
+        await rename(temporary, file);
+      } finally {
+        await rm(temporary, { force: true });
+      }
     },
   };
 }

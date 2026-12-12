@@ -1,7 +1,8 @@
-export type TtsFallbackReason = "offline" | "unavailable" | "limited" | "error";
+export type TtsFallbackReason =
+  "offline" | "unavailable" | "limited" | "error" | "clip-unavailable";
 
 export type TtsEngineStatus = {
-  engine: "ai" | "browser";
+  engine: "ai" | "browser" | "anki";
   reason: TtsFallbackReason | null;
 };
 
@@ -9,6 +10,7 @@ export type TtsSpeakOptions = {
   rate?: number;
   lang?: string;
   voiceURI?: string;
+  audioClipId?: string | null;
   /**
    * Replace the stored clip. The playback rate is not sent: speed changes
    * `playbackRate` on the audio element.

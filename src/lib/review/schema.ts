@@ -56,6 +56,9 @@ export type StudyCard = {
   source: string | null;
   spokenFront: string;
   spokenBack: string;
+  frontAudioClipId?: string | null;
+  backAudioClipId?: string | null;
+  exampleAudioClipId?: string | null;
   fsrs: FsrsSnapshot | null;
 };
 

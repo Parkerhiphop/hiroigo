@@ -13,7 +13,7 @@ Personal Japanese-learning and interview-practice app (code name `hiroigo`). Sli
 
 只列需要你親自處理的事。
 
-- [ ] 提供 Anki 資料：先匯出一份不含媒體、但含複習排程的 `.apkg`，供格式分析（S3.5a）；之後再提供含媒體的完整匯出，供實際匯入（S3.5b）。也請決定匯入腳本要在本機跑，還是從 Google Drive 讀檔。細節見 [docs/product/slices/anki-import.md](docs/product/slices/anki-import.md)。
+- [x] 提供四個含媒體的 Anki 匯出檔，並確認 S3.5b 用本機腳本匯入。細節見 [docs/product/slices/anki-import.md](docs/product/slices/anki-import.md)。
 - [ ] 檢視 [docs/product/slices/s3.md](docs/product/slices/s3.md) 與 [docs/product/slices/anki-import.md](docs/product/slices/anki-import.md) 裡尚未決定的問題。除非你提出不同意見，agent 會依文件中的建議預設實作。
 
 ## Stack
