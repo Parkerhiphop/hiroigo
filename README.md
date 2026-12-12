@@ -15,6 +15,9 @@ Personal Japanese-learning and interview-practice app (code name `hiroigo`). Sli
 
 - [x] 提供四個含媒體的 Anki 匯出檔，並確認 S3.5b 用本機腳本匯入。細節見 [docs/product/slices/anki-import.md](docs/product/slices/anki-import.md)。
 - [ ] 檢視 [docs/product/slices/s3.md](docs/product/slices/s3.md) 與 [docs/product/slices/anki-import.md](docs/product/slices/anki-import.md) 裡尚未決定的問題。除非你提出不同意見，agent 會依文件中的建議預設實作。
+- [ ] 在 Cloudflare 建立只限 `hiroigo-audio` bucket 的 R2 Object Read & Write API 權杖。
+- [ ] 部署成功後，在自己的終端機執行正式環境 Anki 匯入。
+- [ ] 匯入後抽查 20 張卡片，比對單字、讀音、意思、例句與音檔。
 
 ## Stack
 
@@ -79,6 +82,23 @@ The Google button calls Supabase OAuth. The provider is off until you add creden
 4. `pnpm exec supabase stop && pnpm exec supabase start`.
 
 `skip_nonce_check` is already true, which the local Google flow needs.
+
+## Import Anki decks to production
+
+After the deploy succeeds, run the import from the repo root in your own terminal. In the Cloudflare dashboard, open **R2 Object Storage**, choose **Manage** next to **API Tokens**, and create a token with **Object Read & Write** scoped to `hiroigo-audio`. Use its **Access Key ID** and **Secret Access Key** below. [Cloudflare R2 token setup](https://developers.cloudflare.com/r2/api/tokens/)
+
+Replace the placeholders in your terminal and supply the email of your existing production account. The importer reads production credentials from the process environment. Keep them out of repo files.
+
+```bash
+export HIROIGO_PROD_SUPABASE_URL='https://<production-supabase-host>'
+export HIROIGO_PROD_SUPABASE_SERVICE_ROLE_KEY='<production-service-role-key>'
+export HIROIGO_R2_ACCOUNT_ID='<cloudflare-account-id>'
+export HIROIGO_R2_ACCESS_KEY_ID='<r2-access-key-id>'
+export HIROIGO_R2_SECRET_ACCESS_KEY='<r2-secret-access-key>'
+corepack pnpm@10.33.4 run anki:import -- --production --email '<email>' anki/*.apkg
+```
+
+Review the target hostname, account email, and per-deck counts. Type `import` and press Enter to start writing. Add `--dry-run` to view the plan only. If interrupted, rerun the same command with the same packages to resume. Afterward, spot-check 20 cards in the deployed app.
 
 ## Scripts
 

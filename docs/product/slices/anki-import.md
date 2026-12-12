@@ -108,9 +108,9 @@ stateDiagram-v2
 
 ### S3.5b：匯入
 
-- 匯入腳本只連本機 Supabase，以電子郵件查本機帳號。
+- 匯入腳本預設連本機 Supabase，以電子郵件查帳號。正式匯入由 Parker 在自己的終端機執行。
 - 讀取 `.apkg`／`.colpkg`（含新版 zstd 壓縮的 `collection.anki21b` 與舊版）。
-- 依核准的欄位對應建立 `vocab` 與 `grammar` 卡片（必要時 `sentence`）；例句放進 `card_context`；音檔存入本機暫存目錄並綁到卡片。文法筆記對應 `card.type = 'grammar'`、`card.pattern`，不要把文法筆記改存成單字。
+- 依核准的欄位對應建立 `vocab` 與 `grammar` 卡片（必要時 `sentence`）；例句放進 `card_context`；音檔依執行模式存入本機暫存目錄或 R2，並綁到卡片。文法筆記對應 `card.type = 'grammar'`、`card.pattern`，不要把文法筆記改存成單字。
 - 去重：沿用既有規則（見「去重」）。
 - 匯入紀錄頁：進度、部分失敗、完成摘要（線稿 C3、C5、C6）；腳本中斷後重跑會接續。
 - 所有匯入的新卡交由 S3 的新卡流程處理，僅回報原始複習紀錄的筆數。
@@ -118,7 +118,7 @@ stateDiagram-v2
 
 ### Parker 決議（2026/12/12）
 
-- **Q1、Q2**：以本機腳本執行匯入，網頁只顯示唯讀紀錄（C3、C5、C6）。服務角色金鑰僅在本機讀入。正式環境匯入另議。
+- **Q1、Q2**：以本機腳本執行匯入，網頁只顯示唯讀紀錄（C3、C5、C6）。Parker 可從自己的終端機連正式環境，使用環境變數提供服務角色與 R2 API 憑證。
 - **Q3**：詞頭、句型與諺語正文音檔使用 `card.audio_clip_id`，例句音檔使用 `card_context.audio_clip_id`。兩欄皆可空，以 `(audio_clip_id, user_id)` 參照 `audio_clip`；刪除音檔只清空音檔欄。
 - **Q4**：450 筆原始讀音無法確認的筆記，改用本機 Lindera IPADIC 補讀音。Node 版從本機讀取同一份 IPADIC ZIP，直接初始化 WASM，不使用瀏覽器的 OPFS。每個詞頭必須完整對到一個有讀音的 token，成功加上 `reading-derived`；未知詞或拆成多個 token 時列入 `import_error`，原因為 `reading_unresolved`。
 - **Q6、Q10**：保留自他動詞配對為同一張卡，諺語匯入為句子卡。卡片都放預設牌組，保留原標籤並加上來源牌組名及 `anki`。暫停／埋藏視同新卡匯入並計數；Cloze 與未知筆記類型只計數。
@@ -269,6 +269,12 @@ pnpm anki:import --email user@example.com --dry-run /path/to/deck.apkg
 
 確認結果後，可移除 `--dry-run` 執行本機匯入。失敗清單寫到系統暫存目錄下的 `hiroigo-anki-reports`。同一封包中斷後重跑會接續，修正過的封包則依筆記 GUID 略過已匯入的資料。
 
+### 正式環境匯入
+
+部署成功後，由 Parker 在自己的終端機加上 `--production` 執行。先設定 `HIROIGO_PROD_SUPABASE_URL`（正式環境的 HTTPS 網址）、`HIROIGO_PROD_SUPABASE_SERVICE_ROLE_KEY`、`HIROIGO_R2_ACCOUNT_ID`、`HIROIGO_R2_ACCESS_KEY_ID` 與 `HIROIGO_R2_SECRET_ACCESS_KEY`。R2 API 權杖只需 `hiroigo-audio` bucket 的 Object Read & Write 權限。指令見 [README](../../../README.md#import-anki-decks-to-production)。
+
+腳本先試跑，列出目標主機名稱、帳號信箱，以及各牌組的新增、併入、各類失敗與尚未登記的音檔數。同一音檔若出現在不同牌組，會在各牌組各計一次；上傳前會略過 R2 裡已存在且大小相同的物件。核對後輸入 `import` 並按 Enter 才會寫入。加上 `--dry-run` 可只看試跑結果。同一封包中斷後可重跑接續；失敗清單仍寫到系統暫存目錄。本次沿用既有資料表、權限與音檔鍵，沒有新增網頁介面。
+
 ### 複習狀態種入（歷史方案）
 
 原方案（2026/12/3，Q8；已於 2026/12/12 由新卡方案取代）：**直接用 Anki 的記憶狀態種入 `review_state`，不用 `revlog` 重放來算出排程。**
@@ -319,6 +325,7 @@ pnpm anki:import --email user@example.com --dry-run /path/to/deck.apkg
 
 **Vitest**
 
+- 正式匯入：驗證環境變數與目標網址、確認前禁止寫入、偵錯輸出遮蔽憑證、比對 SigV4 官方測試向量，並用模擬回應驗證 R2 已有同尺寸音檔時略過上傳。
 - Anki 封包讀取：新版（含假 `collection.anki2`）、舊版 v1、v2；用小型的測試封包（程式產生，不放真實資料）。
 - 欄位清理：HTML、`[sound:…]`、注音括號、全形半形、片假名讀音。
 - 欄位對應與去重：同檔重複、與既有卡片重複、缺讀音。
@@ -483,7 +490,7 @@ IPADIC（mecab-ipadic 2.7.0）的利用條件不是 Apache：允許使用、重�
 | #   | 問題                                                                                                                | 建議                                                                                                               |
 | --- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | Q1  | 網頁是否提供匯入精靈？                                                                                              | 2026/12/12 決議：網頁只顯示唯讀紀錄，欄位對應由盤點報告與腳本試跑確認。                                            |
-| Q2  | 腳本在哪裡執行，以什麼身分寫入？                                                                                    | 2026/12/12 決議：以本機服務角色連本機 Supabase，音檔使用本機暫存目錄。                                             |
+| Q2  | 腳本在哪裡執行，以什麼身分寫入？                                                                                    | 2026/12/12 決議：由 Parker 在自己的終端機連正式環境，從環境變數讀取 Supabase 服務角色與 R2 API 憑證。              |
 | Q3  | Anki 音檔如何綁定？                                                                                                 | 2026/12/12 決議：卡片與例句各用可空的 `audio_clip_id`，並用組合外鍵檢查擁有者。                                    |
 | Q4  | 缺少詞頭讀音的筆記如何處理？                                                                                        | 2026/12/12 決議：本機 IPADIC 推導，失敗列入 `reading_unresolved`。                                                 |
 | Q5  | `word_lookup` 的比對鍵：只用 lemma，還是 lemma + 讀音？句子拆字常拿不到讀音。                                       | 查詢時以 lemma 比對、讀音有則比對；存的時候有讀音就存                                                              |

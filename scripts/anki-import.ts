@@ -21,6 +21,15 @@ import { loadNodeLinderaTokenizer } from "../src/lib/tokenize/lindera-node.ts";
 import { createFileBucket, localAudioDir } from "../src/lib/tts/audio-bucket.ts";
 import { audioContentType } from "../src/lib/tts/audio-content-type.ts";
 
+import {
+  ImportError,
+  localUrl,
+  productionConfig,
+  redactDebug,
+  runConfirmedProductionImport,
+} from "./anki-import-production.ts";
+import { createR2AudioWriter } from "./anki-import-r2.ts";
+
 const CHUNK_SIZE = 75;
 const REPORT_MODE = 0o600;
 const cliArgs = process.argv.slice(process.argv[2] === "--" ? 3 : 2);
@@ -30,64 +39,7 @@ const debug = cliArgs
   .includes("--debug");
 let adminKey: string | undefined;
 
-class ImportError extends Error {}
-
-function redactDebug(text: string) {
-  const replacement = "[redacted]";
-  const values = new Set<string>();
-  for (const value of [...Object.values(process.env), adminKey]) {
-    if (value) values.add(value);
-  }
-  const literals = [...values]
-    .sort((a, b) => b.length - a.length)
-    .map((value) => {
-      const literal = value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      return value.length < 4 ? `(?<![\\w])${literal}(?![\\w])` : literal;
-    });
-
-  const sanitized = literals.length
-    ? text.replace(new RegExp(literals.join("|"), "g"), replacement)
-    : text;
-
-  return sanitized
-    .replace(
-      /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g,
-      replacement,
-    )
-    .replace(/\bBearer\s+[A-Za-z0-9._~+\/=-]+/gi, `Bearer ${replacement}`)
-    .replace(
-      /\b((?:[\w-]*(?:key|token|secret|password)|authorization)["']?\s*[=:]\s*)(?:"[^"\r\n]*"|'[^'\r\n]*'|[^\s,;'"&]+)/gi,
-      `$1${replacement}`,
-    )
-    .replace(/\/\/[^\s/@]+:[^\s/@]+@/g, `//${replacement}@`)
-    .replace(/\beyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/g, replacement)
-    .replace(/\b(?:[A-Za-z0-9_-]{8,}\.){2,}[A-Za-z0-9_-]{8,}\b/g, replacement)
-    .replace(
-      /\b(?:sb_(?:secret|publishable)_[\w-]+|sk[-_][\w-]+|AIza[\w-]+|gh[pousr]_[\w-]+|xox[baprs]-[\w-]+|(?:AKIA|ASIA)[A-Z0-9]{16})\b/g,
-      replacement,
-    )
-    .replace(/[A-Za-z0-9_+-]{32,}={0,2}/g, replacement);
-}
-
-function localUrl(value: string) {
-  const url = new URL(value);
-  if (
-    !["localhost", "127.0.0.1"].includes(url.hostname) ||
-    !["http:", "https:"].includes(url.protocol) ||
-    url.username ||
-    url.password ||
-    url.search ||
-    url.hash ||
-    url.pathname !== "/"
-  ) {
-    throw new ImportError(
-      "Anki import requires a local Supabase URL (localhost or 127.0.0.1).",
-    );
-  }
-  return url.origin;
-}
-
-function adminClient() {
+function localAdminClient() {
   if (existsSync(".env.local")) process.loadEnvFile(".env.local");
   const configuredUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (configuredUrl) localUrl(configuredUrl);
@@ -120,8 +72,11 @@ function adminClient() {
   }
   if (!url || !key)
     throw new ImportError("Local Supabase URL and service role key are required.");
+  return adminClient(localUrl(url), key);
+}
+
+function adminClient(origin: string, key: string) {
   adminKey = key;
-  const origin = localUrl(url);
   return createClient<Database>(origin, key, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: {
@@ -151,6 +106,42 @@ function checked<T>(
   return result.data as NonNullable<T>;
 }
 
+function loadBatch(admin: Admin, userId: string, id: string) {
+  return admin
+    .from("import_batch")
+    .select("status, counts")
+    .eq("id", id)
+    .eq("user_id", userId)
+    .maybeSingle();
+}
+
+function dryRunCounts() {
+  return {
+    new: 0,
+    merged: 0,
+    failedByReason: { reading_unresolved: 0, required: 0, audio_missing: 0 },
+    skippedNoteTypes: { cloze: 0, unmapped: 0 },
+  };
+}
+
+type DeckPlan = ReturnType<typeof dryRunCounts> & {
+  filename: string;
+  deck: string;
+  audioFiles: number;
+};
+
+function recordOutcome(
+  summary: ReturnType<typeof dryRunCounts>,
+  outcome: ReturnType<typeof planImport>[number],
+  audioMissing: boolean,
+) {
+  if (outcome === "cloze" || outcome === "unmapped") summary.skippedNoteTypes[outcome]++;
+  if (outcome === "required" || outcome === "reading_unresolved")
+    summary.failedByReason[outcome]++;
+  if (outcome === "new" || outcome === "merged") summary[outcome]++;
+  if (audioMissing) summary.failedByReason.audio_missing++;
+}
+
 function batchOffset(counts: Json) {
   if (
     counts &&
@@ -160,20 +151,20 @@ function batchOffset(counts: Json) {
   ) {
     return counts.processed;
   }
-  throw new ImportError("Local import progress is invalid.");
+  throw new ImportError("Import progress is invalid.");
 }
 
-async function findUser(admin: Admin, email: string) {
+async function findUser(admin: Admin, email: string, target: string) {
   const perPage = 200;
   for (let page = 1; ; page++) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage });
-    if (error) throw new ImportError("Could not list local Supabase users.");
+    if (error) throw new ImportError(`Could not list ${target} Supabase users.`);
     const user = data.users.find(
       (user) => user.email?.toLowerCase() === email.toLowerCase(),
     );
-    if (user) return user.id;
+    if (user) return user;
     if (data.users.length < perPage)
-      throw new ImportError("The email was not found in local Supabase.");
+      throw new ImportError(`The email was not found in ${target} Supabase.`);
   }
 }
 
@@ -191,9 +182,8 @@ function mediaResolver(
   pkg: AnkiPackage,
   userId: string,
   existing: Map<string, string>,
-  dryRun: boolean,
+  put?: (key: string, value: Uint8Array) => Promise<unknown>,
 ) {
-  const bucket = createFileBucket(localAudioDir());
   const byName = new Map<string, Clip | null>();
   const newFiles = new Set<string>();
 
@@ -209,7 +199,7 @@ function mediaResolver(
     const hash = createHash("sha256").update(bytes).digest("hex");
     const storedExtension = existing.get(hash) ?? extension;
     if (!existing.has(hash)) {
-      if (!dryRun) await bucket.put(`${userId}/${hash}.${storedExtension}`, bytes);
+      if (put) await put(`${userId}/${hash}.${storedExtension}`, bytes);
       existing.set(hash, storedExtension);
       newFiles.add(hash);
     }
@@ -302,22 +292,29 @@ async function main() {
       email: { type: "string" },
       "dry-run": { type: "boolean" },
       debug: { type: "boolean" },
+      production: { type: "boolean" },
     },
   });
   if (!positionals.length || !values.email?.trim()) {
     throw new ImportError(
-      "Usage: pnpm anki:import --email <email> [--dry-run] [--debug] <package> ...",
+      "Usage: pnpm anki:import --email <email> [--production] [--dry-run] [--debug] <package> ...",
     );
   }
 
-  const admin = adminClient();
-  const userId = await findUser(admin, values.email.trim());
+  const production = values.production ? productionConfig(process.env) : undefined;
+  const target = production ? "production" : "local";
+  const admin = production
+    ? adminClient(production.url.origin, production.serviceRoleKey)
+    : localAdminClient();
+  const email = values.email.trim();
+  const user = await findUser(admin, email, target);
+  const userId = user.id;
   const dryRun = values["dry-run"] ?? false;
   const [notes, cards, clips] = await Promise.all([
     selectAll(admin.from("anki_import_note").select("anki_guid").eq("user_id", userId), [
       { column: "anki_guid" },
     ]),
-    dryRun
+    dryRun || production
       ? selectAll(admin.from("card").select("dedupe_key").eq("user_id", userId), [
           { column: "id" },
         ])
@@ -333,10 +330,10 @@ async function main() {
     ),
   ]);
   if (notes.error || cards.error || clips.error)
-    throw new ImportError("Could not load local import checkpoints.");
-  const completed = new Set(notes.data.map((note) => note.anki_guid));
+    throw new ImportError(`Could not load ${target} import checkpoints.`);
+  const imported = new Set(notes.data.map((note) => note.anki_guid));
   const keys = new Set(cards.data.map((card) => card.dedupe_key));
-  const audio = new Map(
+  const storedAudio = new Map(
     clips.data.map((clip) => [clip.voice, extname(clip.r2_key).slice(1)]),
   );
   let tokenizer: ReturnType<typeof loadNodeLinderaTokenizer> | undefined;
@@ -345,128 +342,171 @@ async function main() {
       (await (tokenizer ??= loadNodeLinderaTokenizer())).tokenize(text),
   };
 
-  for (const path of positionals) {
-    await withAnkiPackage(path, async (pkg) => {
-      const filename = basename(path);
-      const source = readImportSource(pkg.db, basename(path, extname(path)));
-      const counts = {
-        total: source.notes.length,
-        processed: 0,
-        suspended: source.suspended,
-        buried: source.buried,
-        revlog: source.revlog,
-      };
-      const media = mediaResolver(pkg, userId, audio, dryRun);
-      if (dryRun) {
-        const summary = {
-          new: 0,
-          merged: 0,
-          failedByReason: { reading_unresolved: 0, required: 0, audio_missing: 0 },
-          skippedNoteTypes: { cloze: 0, unmapped: 0 },
+  async function runPackages(preview: boolean) {
+    // Planning mutates its own checkpoints so the write pass starts from the database state.
+    const completed = new Set(imported);
+    const audio = new Map(storedAudio);
+    const plans: DeckPlan[] = [];
+    const writer = preview
+      ? undefined
+      : production
+        ? createR2AudioWriter(production.r2)
+        : { put: createFileBucket(localAudioDir()).put, flush: undefined };
+    for (const path of positionals) {
+      await withAnkiPackage(path, async (pkg) => {
+        const filename = basename(path);
+        const source = readImportSource(pkg.db, basename(path, extname(path)));
+        const counts = {
+          total: source.notes.length,
+          processed: 0,
+          suspended: source.suspended,
+          buried: source.buried,
+          revlog: source.revlog,
         };
-        for (const note of source.notes) {
-          if (completed.has(note.guid)) continue;
-          const mapping = await mapImportNote(note, localTokenizer);
-          const [outcome] = planImport([{ guid: note.guid, mapping }], keys, completed);
-          if (outcome === "cloze" || outcome === "unmapped")
-            summary.skippedNoteTypes[outcome]++;
-          if (outcome === "required" || outcome === "reading_unresolved")
-            summary.failedByReason[outcome]++;
-          if (outcome === "new" || outcome === "merged") {
-            summary[outcome]++;
-            const prepared = await media.prepare(note, mapping);
-            if (
-              "issues" in prepared &&
-              prepared.issues.some((issue) => issue.reason === "audio_missing")
-            ) {
-              summary.failedByReason.audio_missing++;
-            }
-          }
-        }
-        console.log(
-          JSON.stringify({
-            ...counts,
-            processed: counts.total,
-            ...summary,
-            audioFiles: media.newFiles.size,
-          }),
-        );
-        return;
-      }
-
-      const id = await packageId(path, userId);
-      const start = await admin.from("import_batch").upsert(
-        {
-          id,
-          user_id: userId,
-          filename,
-          mapping: { decks: source.decks },
-          counts,
-        },
-        { onConflict: "id", ignoreDuplicates: true },
-      );
-      if (start.error) throw new ImportError("Could not start the import batch.");
-      const batch = checked(
-        await admin
-          .from("import_batch")
-          .select("status, counts")
-          .eq("id", id)
-          .eq("user_id", userId)
-          .single(),
-        "Loading import batch",
-      );
-      if (batch.status === "done" || batch.status === "partial") {
-        console.log(JSON.stringify({ new: 0, merged: 0, audioFiles: 0 }));
-        await report(admin, userId, id);
-        return;
-      }
-      let offset = batchOffset(batch.counts);
-      let result = batch.counts;
-      try {
-        do {
-          const chunk = source.notes.slice(offset, offset + CHUNK_SIZE);
-          const prepared = [];
-          const pending = new Set<string>();
-          for (const note of chunk) {
-            if (completed.has(note.guid) || pending.has(note.guid)) {
-              prepared.push({ id: note.id, guid: note.guid });
-              continue;
-            }
-            const entry = await media.prepare(
-              note,
-              await mapImportNote(note, localTokenizer),
-            );
-            if ("card" in entry) pending.add(note.guid);
-            prepared.push(entry);
-          }
-          result = checked(
-            await admin.rpc("apply_anki_import_chunk", {
-              p_user_id: userId,
-              p_batch_id: id,
-              p_offset: offset,
-              p_notes: prepared,
-              p_finish: offset + chunk.length === counts.total,
-            }),
-            "Writing import chunk",
+        const media = mediaResolver(pkg, userId, audio, writer?.put);
+        if (preview) {
+          const summary = dryRunCounts();
+          const decks = new Map(
+            production
+              ? source.decks.map((name) => [
+                  name,
+                  { ...dryRunCounts(), audio: new Set<string>() },
+                ])
+              : [],
           );
-          offset = batchOffset(result);
-          for (const note of prepared) {
-            if ("card" in note) completed.add(note.guid);
+          let offset = 0;
+          if (production) {
+            const batch = await loadBatch(admin, userId, await packageId(path, userId));
+            if (batch.error) throw new ImportError("Could not load the import batch.");
+            if (batch.data) offset = batchOffset(batch.data.counts);
           }
-        } while (offset < counts.total);
-      } catch (error) {
-        await admin
-          .from("import_batch")
-          .update({ status: "failed", finished_at: new Date().toISOString() })
-          .eq("id", id)
-          .eq("user_id", userId)
-          .in("status", ["running", "failed"])
-          .eq("counts->>processed", String(offset));
-        throw error;
-      }
-      console.log(JSON.stringify(result));
-      await report(admin, userId, id);
+          for (const note of source.notes.slice(offset)) {
+            if (completed.has(note.guid)) continue;
+            const mapping = await mapImportNote(note, localTokenizer);
+            const [outcome] = planImport([{ guid: note.guid, mapping }], keys, completed);
+            const prepared =
+              outcome === "new" || outcome === "merged"
+                ? await media.prepare(note, mapping)
+                : undefined;
+            const noteClips = prepared && "clips" in prepared ? prepared.clips : [];
+            const audioMissing =
+              prepared !== undefined &&
+              "issues" in prepared &&
+              prepared.issues.some((issue) => issue.reason === "audio_missing");
+            recordOutcome(summary, outcome, audioMissing);
+            for (const name of note.decks) {
+              const deck = decks.get(name);
+              if (!deck) continue;
+              recordOutcome(deck, outcome, audioMissing);
+              for (const clip of noteClips) {
+                if (!storedAudio.has(clip.hash)) deck.audio.add(clip.hash);
+              }
+            }
+          }
+          if (production) {
+            for (const [deck, { audio, ...counts }] of decks) {
+              plans.push({ filename, deck, ...counts, audioFiles: audio.size });
+            }
+          } else {
+            console.log(
+              JSON.stringify({
+                ...counts,
+                processed: counts.total,
+                ...summary,
+                audioFiles: media.newFiles.size,
+              }),
+            );
+          }
+          return;
+        }
+
+        const id = await packageId(path, userId);
+        const start = await admin.from("import_batch").upsert(
+          {
+            id,
+            user_id: userId,
+            filename,
+            mapping: { decks: source.decks },
+            counts,
+          },
+          { onConflict: "id", ignoreDuplicates: true },
+        );
+        if (start.error) throw new ImportError("Could not start the import batch.");
+        const batch = checked(await loadBatch(admin, userId, id), "Loading import batch");
+        if (batch.status === "done" || batch.status === "partial") {
+          console.log(JSON.stringify({ new: 0, merged: 0, audioFiles: 0 }));
+          await report(admin, userId, id);
+          return;
+        }
+        let offset = batchOffset(batch.counts);
+        let result = batch.counts;
+        try {
+          do {
+            const chunk = source.notes.slice(offset, offset + CHUNK_SIZE);
+            const prepared = [];
+            const pending = new Set<string>();
+            for (const note of chunk) {
+              if (completed.has(note.guid) || pending.has(note.guid)) {
+                prepared.push({ id: note.id, guid: note.guid });
+                continue;
+              }
+              const entry = await media.prepare(
+                note,
+                await mapImportNote(note, localTokenizer),
+              );
+              if ("card" in entry) pending.add(note.guid);
+              prepared.push(entry);
+            }
+            await writer?.flush?.();
+            result = checked(
+              await admin.rpc("apply_anki_import_chunk", {
+                p_user_id: userId,
+                p_batch_id: id,
+                p_offset: offset,
+                p_notes: prepared,
+                p_finish: offset + chunk.length === counts.total,
+              }),
+              "Writing import chunk",
+            );
+            offset = batchOffset(result);
+            for (const note of prepared) {
+              if ("card" in note) completed.add(note.guid);
+            }
+          } while (offset < counts.total);
+        } catch (error) {
+          await admin
+            .from("import_batch")
+            .update({ status: "failed", finished_at: new Date().toISOString() })
+            .eq("id", id)
+            .eq("user_id", userId)
+            .in("status", ["running", "failed"])
+            .eq("counts->>processed", String(offset));
+          throw error;
+        }
+        console.log(JSON.stringify(result));
+        await report(admin, userId, id);
+      });
+    }
+    return plans;
+  }
+
+  if (production) {
+    await runConfirmedProductionImport({
+      plan: async () => {
+        const plans = await runPackages(true);
+        console.log(`Target host: ${production.url.hostname}`);
+        console.log(`User: ${user.email ?? email}`);
+        for (const plan of plans) console.log(JSON.stringify(plan));
+      },
+      prompt: () => console.log('Type "import" and press Enter to write to production.'),
+      input: process.stdin,
+      dryRun,
+      write: async () => {
+        await runPackages(false);
+      },
     });
+  } else {
+    await runPackages(dryRun);
   }
 }
 
@@ -474,7 +514,7 @@ main().catch((error: unknown) => {
   console.error(
     error instanceof ImportError
       ? error.message
-      : "Anki import could not complete. Check the package paths, arguments, and local services.",
+      : "Anki import could not complete. Check the package paths, arguments, and target services.",
   );
   if (debug) {
     if (error instanceof Error) {
@@ -484,10 +524,14 @@ main().catch((error: unknown) => {
         : error.stack
           ? `\n${error.stack}`
           : "";
-      console.error(redactDebug(summary + stack));
+      console.error(redactDebug(summary + stack, process.env, adminKey));
     } else {
       console.error(
-        redactDebug(typeof error === "string" ? error : "A non-Error value was thrown."),
+        redactDebug(
+          typeof error === "string" ? error : "A non-Error value was thrown.",
+          process.env,
+          adminKey,
+        ),
       );
     }
   }
