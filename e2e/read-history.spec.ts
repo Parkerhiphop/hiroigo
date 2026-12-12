@@ -1,5 +1,3 @@
-import { existsSync } from "node:fs";
-
 import { expect, test, type Page } from "@playwright/test";
 
 import { signIn } from "./helpers/sign-in";
@@ -180,7 +178,7 @@ test("expands cards independently and edits the passage in place", async ({ page
   await expect(morning.locator("[data-reading-body]")).toBeVisible();
 
   const beforeCancel = ttsTexts.length;
-  await morning.getByRole("button", { name: "編輯" }).click();
+  await morning.getByRole("button", { name: "編輯", exact: true }).click();
   const editor = page.getByLabel("編輯話稿");
   await editor.fill("這段不會存。");
   await editor.focus();
@@ -194,7 +192,7 @@ test("expands cards independently and edits the passage in place", async ({ page
   await expect(morning.locator("[data-reading-body]")).toHaveText(first);
   expect(ttsTexts).toHaveLength(beforeCancel);
 
-  await morning.getByRole("button", { name: "編輯" }).click();
+  await morning.getByRole("button", { name: "編輯", exact: true }).click();
   await editor.fill("おはようございます。\n初めての文です。");
   await shot(page, "edit");
   let releasePlan = () => {};
@@ -254,7 +252,7 @@ test("refuses an edit that copies another passage", async ({ page }) => {
     }
   });
   await other.locator("button[aria-expanded]").click();
-  await other.getByRole("button", { name: "編輯" }).click();
+  await other.getByRole("button", { name: "編輯", exact: true }).click();
   await page.getByLabel("編輯話稿").fill("甲の文章です。");
   await other.getByRole("button", { name: "儲存並重新生成語音" }).click();
   await expect(
@@ -295,7 +293,7 @@ test("keeps an edited passage when the daily voice cap is spent", async ({ page 
   await expect.poll(() => synthesized).toEqual([true]);
 
   await card.locator("button[aria-expanded]").click();
-  await card.getByRole("button", { name: "編輯" }).click();
+  await card.getByRole("button", { name: "編輯", exact: true }).click();
   await page.getByLabel("編輯話稿").fill("おはようございます。追記です。");
   await card.getByRole("button", { name: "儲存並重新生成語音" }).click();
   await expect(
@@ -316,8 +314,7 @@ async function stopPlayback(page: Page) {
 }
 
 async function shot(page: Page, name: string) {
-  const dir = "/opt/cursor/artifacts";
-  if (!existsSync(dir)) return;
+  const testInfo = test.info();
   await page.addStyleTag({
     content: "nextjs-portal, .fixed.inset-x-0.bottom-0 { display: none !important; }",
   });
@@ -329,7 +326,7 @@ async function shot(page: Page, name: string) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     await history.scrollIntoViewIfNeeded();
     await history.screenshot({
-      path: `${dir}/read-history-${name}-${viewport.label}.png`,
+      path: testInfo.outputPath(`read-history-${name}-${viewport.label}.png`),
     });
   }
 }

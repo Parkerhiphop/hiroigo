@@ -49,7 +49,7 @@ test("switches reading modes and practices a selected word in the passage", asyn
   await expect
     .poll(() =>
       page.evaluate(() =>
-        (window as unknown as { __spokenTexts: string[] }).__spokenTexts.at(-1),
+        (window as unknown as { __spokenTexts?: string[] }).__spokenTexts?.at(-1),
       ),
     )
     .toBe(script);
@@ -62,7 +62,7 @@ test("switches reading modes and practices a selected word in the passage", asyn
   await expect
     .poll(() =>
       page.evaluate(() =>
-        (window as unknown as { __spokenTexts: string[] }).__spokenTexts.at(-1),
+        (window as unknown as { __spokenTexts?: string[] }).__spokenTexts?.at(-1),
       ),
     )
     .toBe("今日はいい天気です。");
@@ -80,7 +80,7 @@ test("switches reading modes and practices a selected word in the passage", asyn
   await expect
     .poll(() =>
       page.evaluate(() =>
-        (window as unknown as { __spokenTexts: string[] }).__spokenTexts.at(-1),
+        (window as unknown as { __spokenTexts?: string[] }).__spokenTexts?.at(-1),
       ),
     )
     .toBe("天気");

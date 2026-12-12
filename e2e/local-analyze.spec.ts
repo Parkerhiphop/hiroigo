@@ -6,8 +6,6 @@ import { adminClient, userIdByEmail } from "./helpers/admin";
 import { shotPair } from "./helpers/shot-pair";
 import { signIn } from "./helpers/sign-in";
 
-const SHOTS = "/opt/cursor/artifacts/s35d";
-
 async function aiInputs(page: import("@playwright/test").Page): Promise<string[]> {
   const body = (await (await page.request.get("/api/e2e/ai-calls")).json()) as {
     inputs?: string[];
@@ -55,7 +53,7 @@ test("matches cards locally before calling AI", async ({ page }) => {
   }
   const beforeFull = await aiInputs(page);
   expect(beforeFull.some((input) => input.includes("試験を諦める"))).toBe(false);
-  await shotPair(page, "local-matches", SHOTS);
+  await shotPair(page, "local-matches");
 
   await page.getByRole("button", { name: "整句交給 AI" }).click();
   await expect(page.getByText("解析完成：試験を諦めるわけにはいかない。")).toBeVisible();
@@ -98,7 +96,7 @@ test("matches cards locally before calling AI", async ({ page }) => {
   expect(
     (await aiInputs(page)).filter((input) => input.includes("ぐだぐだしてる")),
   ).toHaveLength(1);
-  await shotPair(page, "ai-fallback", SHOTS);
+  await shotPair(page, "ai-fallback");
 
   await page.getByRole("checkbox", { name: "收藏：ぐだぐだしてる" }).check();
   await page.getByRole("checkbox", { name: "收藏：場合" }).check();

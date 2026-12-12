@@ -34,27 +34,33 @@ const markdown = [
 test("create and edit questions without a category", async ({ page }) => {
   await signIn(page, `shukatsu-category-${Date.now()}@example.com`);
   await page.goto("/shukatsu");
+  const questionForm = page.locator("form").filter({ has: page.getByLabel("日文題目") });
+  const status = questionForm.getByRole("status");
+  const save = questionForm.getByRole("button", { name: "儲存題目" });
   await page.getByRole("button", { name: "新增題目", exact: true }).click();
   await expect(page.getByLabel("分類（選填）", { exact: true })).not.toHaveAttribute(
     "required",
   );
   await page.getByLabel("日文題目").fill("強みを教えてください");
-  await page.getByRole("button", { name: "儲存題目" }).click();
-  await expect(page.getByRole("status")).toHaveText("已新增題目。");
-  await page.getByRole("button", { name: "取消", exact: true }).click();
+  await save.click();
+  await expect(status).toHaveText("已新增題目。");
+  await questionForm.getByRole("button", { name: "取消", exact: true }).click();
   await page.reload();
   await page.getByRole("button", { name: "未分類", exact: true }).click();
   await page.getByRole("button", { name: "強みを教えてください", exact: true }).click();
   await page.getByRole("button", { name: "編輯題目", exact: true }).click();
   const category = page.getByLabel("分類（選填）", { exact: true });
   await expect(category).toHaveValue("未分類");
-  await category.fill("自己分析");
-  await page.getByRole("button", { name: "儲存題目" }).click();
   await page.getByRole("button", { name: "全部", exact: true }).click();
-  await expect(page.getByRole("status")).toHaveText("已更新題目。");
+  await category.fill("自己分析");
+  await save.click();
+  await expect(status).toHaveText("已更新題目。");
+  await expect(page.getByRole("button", { name: "自己分析", exact: true })).toBeVisible();
+
   await category.fill("   ");
-  await page.getByRole("button", { name: "儲存題目" }).click();
-  await expect(page.getByRole("status")).toHaveText("已更新題目。");
+  await save.click();
+  await expect(page.getByRole("button", { name: "未分類", exact: true })).toBeVisible();
+  await expect(status).toHaveText("已更新題目。");
   await page.reload();
   await page.getByRole("button", { name: "未分類", exact: true }).click();
   await page.getByRole("button", { name: "編輯題目", exact: true }).click();

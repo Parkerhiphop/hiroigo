@@ -17,6 +17,7 @@ test("generates AI audio once and replays the stored clip", async ({ page }) => 
 
   await page.goto("/read");
   await page.getByLabel("朗讀文字").fill("Kafka を使っています。React も書きました。");
+  await page.getByText("預先產生 AI 語音", { exact: true }).click();
   await page.getByRole("button", { name: "全部生成 AI 語音" }).click();
   await expect(page.getByText(/這段共 2 句、\d+ 字/)).toBeVisible();
   expect(synthesized).toEqual([]);
@@ -25,12 +26,13 @@ test("generates AI audio once and replays the stored clip", async ({ page }) => 
   await expect(page.getByText("已生成 2 句。之後播放不會再產生一次。")).toBeVisible();
   await expect.poll(() => synthesized).toEqual([true, true]);
 
-  await page.getByLabel("句間停頓").fill("3");
-  await page.getByRole("button", { name: "播放" }).click();
+  const settings = page.getByRole("region", { name: "朗讀設定" });
+  await settings.getByLabel("句間停頓").fill("3");
+  await settings.getByRole("button", { name: "播放", exact: true }).click();
   await expect(page.getByText("正在使用 AI 語音。")).toBeVisible();
-  await page.getByRole("button", { name: "停止" }).click();
+  await settings.getByRole("button", { name: "停止", exact: true }).click();
   await expect.poll(() => synthesized).toEqual([true, true, false]);
 
-  await page.getByRole("button", { name: /重新生成/ }).click();
+  await settings.getByRole("button", { name: /^重新生成：/ }).click();
   await expect.poll(() => synthesized).toEqual([true, true, false, true]);
 });
