@@ -87,3 +87,34 @@ test("switches reading modes and practices a selected word in the passage", asyn
   await finishUtterance(page);
   await expect(page.getByRole("button", { name: "播放", exact: true })).toBeVisible();
 });
+
+test("keeps the reading controls on screen while scrolling a long passage", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installSpeechMock(page);
+  await signIn(page, `read-sticky-${Date.now()}@example.com`);
+  await page.goto("/shadowing");
+  const script = Array.from(
+    { length: 30 },
+    (_, i) => `これは${i + 1}番目の文です。`,
+  ).join("");
+  await page.getByLabel("朗讀文字").fill(script);
+  await page.getByRole("button", { name: "唸整段", exact: true }).click();
+
+  await page.locator("[data-reading-sentence]").last().scrollIntoViewIfNeeded();
+  const controls = page.getByRole("group", { name: "播放控制" });
+  await expect(
+    controls.getByRole("button", { name: "播放", exact: true }),
+  ).toBeInViewport();
+  await expect(
+    page.getByRole("button", { name: "分段唸", exact: true }),
+  ).toBeInViewport();
+  const top = await controls.evaluate((element) => element.getBoundingClientRect().top);
+  const headerBottom = await page
+    .locator("header")
+    .first()
+    .evaluate((element) => element.getBoundingClientRect().bottom);
+  expect(top).toBeGreaterThanOrEqual(headerBottom - 1);
+  await maybeShot(page, "read-aloud-sticky-mobile");
+});

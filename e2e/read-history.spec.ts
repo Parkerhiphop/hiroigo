@@ -352,3 +352,50 @@ test("a new passage does not inherit the reopened record title", async ({ page }
     "最初の文章です。",
   );
 });
+
+test("clears a replayed passage and renames a card with visible buttons", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.setExtraHTTPHeaders({ "x-tts-provider": "fake" });
+  await signIn(page, `clear-${Date.now()}@example.com`);
+  await page.goto("/shadowing");
+
+  const title = page.getByLabel("標題（選填）");
+  const script = page.getByLabel("朗讀文字");
+  const clear = page.getByRole("button", { name: "清空", exact: true });
+  await expect(clear).toBeDisabled();
+
+  await title.fill("朝");
+  await script.fill("おはようございます。");
+  await page.getByRole("button", { name: "播放", exact: true }).click();
+  const history = page.getByRole("region", { name: "朗讀紀錄" });
+  await expect(history.getByText("朝", { exact: true })).toBeVisible();
+  await stopPlayback(page);
+
+  await history.getByRole("button", { name: "重播" }).click();
+  await expect(script).toHaveValue("おはようございます。");
+  await clear.click();
+  await expect(script).toHaveValue("");
+  await expect(title).toHaveValue("");
+  await expect(page.getByRole("button", { name: "播放", exact: true })).toBeDisabled();
+  await expect(script).toBeFocused();
+  await script.fill("別の文章です。");
+  await expect(title).toHaveValue("");
+
+  const card = history.locator("[data-reading-title='朝']");
+  await card.getByRole("button", { name: "重新命名", exact: true }).click();
+  await card.getByLabel("朗讀標題").fill("朝の挨拶");
+  await card.getByRole("button", { name: "取消", exact: true }).click();
+  await expect(history.getByText("朝", { exact: true })).toBeVisible();
+
+  await card.getByRole("button", { name: "重新命名", exact: true }).click();
+  await card.getByLabel("朗讀標題").fill("朝の挨拶");
+  await card.getByRole("button", { name: "儲存標題", exact: true }).click();
+  const renamed = history.locator("[data-reading-title='朝の挨拶']");
+  await expect(renamed.getByLabel("朗讀標題")).toHaveCount(0);
+  await page.reload();
+  await expect(
+    page.getByRole("region", { name: "朗讀紀錄" }).getByText("朝の挨拶"),
+  ).toBeVisible();
+});

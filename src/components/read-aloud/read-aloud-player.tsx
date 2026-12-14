@@ -43,6 +43,7 @@ export function ReadAloudPlayer() {
   const [mode, setMode] = useState<"whole" | "segments">("segments");
   const [selectedText, setSelectedText] = useState("");
   const passageRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const modeRef = useRef(mode);
   const practiceRef = useRef<string | null>(null);
   const spokenRef = useRef("");
@@ -293,6 +294,13 @@ export function ReadAloudPlayer() {
     writeReadAloudText(value);
   }
 
+  function clearDraft() {
+    loadedRef.current = null;
+    onTitle("");
+    onText("");
+    textareaRef.current?.focus();
+  }
+
   function onTitle(value: string) {
     titleRef.current = value;
     setTitle(value);
@@ -327,8 +335,20 @@ export function ReadAloudPlayer() {
       </div>
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="read-aloud-text">朗讀文字</Label>
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor="read-aloud-text">朗讀文字</Label>
+          <Button
+            type="button"
+            variant="ghost"
+            className="h-11"
+            disabled={!text && !title}
+            onClick={clearDraft}
+          >
+            清空
+          </Button>
+        </div>
         <Textarea
+          ref={textareaRef}
           id="read-aloud-text"
           value={text}
           onChange={(event) => onText(event.target.value)}
@@ -339,7 +359,11 @@ export function ReadAloudPlayer() {
         <ReadingLengthGuide value={text} />
       </div>
 
-      <section aria-label="朗讀設定" className="flex flex-col gap-3 border-y py-4">
+      <div
+        role="group"
+        aria-label="播放控制"
+        className="sticky top-16 z-[5] -mx-4 flex flex-col gap-2 border-y bg-background/95 px-4 py-3 backdrop-blur"
+      >
         <div role="group" aria-label="朗讀模式" className="flex gap-2">
           {(["whole", "segments"] as const).map((value) => (
             <Button
@@ -396,7 +420,15 @@ export function ReadAloudPlayer() {
             {mode === "whole" && !practiceRef.current ? "重複整段" : "重複這句"}
           </Button>
         </div>
-
+        <p className="text-xs text-muted-foreground">
+          {sentences.length === 0
+            ? "還沒有句子"
+            : mode === "whole"
+              ? "整段連續朗讀"
+              : `第 ${current + 1} / ${sentences.length} 句`}
+        </p>
+      </div>
+      <section aria-label="朗讀設定" className="flex flex-col gap-3 border-b pb-4">
         <label className="flex flex-col gap-1 text-sm">
           <span className="flex items-center justify-between font-medium">
             語速
@@ -447,13 +479,6 @@ export function ReadAloudPlayer() {
           }
           rate={rate}
         />
-        <p className="text-xs text-muted-foreground">
-          {sentences.length === 0
-            ? "還沒有句子"
-            : mode === "whole"
-              ? "整段連續朗讀"
-              : `第 ${current + 1} / ${sentences.length} 句`}
-        </p>
       </section>
 
       {sentences.length > 0 ? (
