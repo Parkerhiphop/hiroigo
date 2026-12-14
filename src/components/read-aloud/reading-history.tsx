@@ -121,6 +121,14 @@ function HistoryRow({
     setRenaming(false);
   }
 
+  function startRename() {
+    setTitle(session.title);
+    setRenaming(true);
+    setEditing(false);
+    setConfirming(false);
+    setError(null);
+  }
+
   function cancelRename() {
     setTitle(session.title);
     setRenaming(false);
@@ -199,13 +207,7 @@ function HistoryRow({
           disabled={busy}
           aria-label={`編輯標題：${session.title}`}
           className="h-auto min-h-11 w-full justify-start px-0 text-left text-base leading-7 break-words whitespace-normal"
-          onClick={() => {
-            setTitle(session.title);
-            setRenaming(true);
-            setEditing(false);
-            setConfirming(false);
-            setError(null);
-          }}
+          onClick={startRename}
         >
           {session.title}
         </Button>
@@ -305,6 +307,32 @@ function HistoryRow({
               </Button>
             </div>
           </div>
+        ) : renaming ? (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11"
+              disabled={busy}
+              onClick={(event) => {
+                event.stopPropagation();
+                cancelRename();
+              }}
+            >
+              取消
+            </Button>
+            <Button
+              type="button"
+              className="h-11"
+              disabled={busy}
+              onClick={(event) => {
+                event.stopPropagation();
+                void saveTitle();
+              }}
+            >
+              儲存標題
+            </Button>
+          </div>
         ) : (
           <div className="flex flex-wrap gap-2">
             {editing ? (
@@ -346,7 +374,19 @@ function HistoryRow({
                 >
                   重播
                 </Button>
-                {expanded && !renaming ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11"
+                  disabled={busy}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    startRename();
+                  }}
+                >
+                  重新命名
+                </Button>
+                {expanded ? (
                   <Button
                     type="button"
                     variant="outline"
