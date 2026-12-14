@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  buildFocusQueue,
   buildStudyQueue,
   heldNewCards,
   introducedNewCards,
@@ -208,4 +209,26 @@ test("remaining new cards are limited by both available cards and today's quota"
   expect(remainingNewCards(2, 10, 3)).toBe(2);
   expect(remainingNewCards(30, 10, 12)).toBe(0);
   expect(remainingNewCards(0, 10, 0)).toBe(0);
+});
+
+describe("focused review queue", () => {
+  const items = [
+    item({ id: "later", state: 2, due: "2026-12-20T00:00:00.000Z" }),
+    item({ id: "due", state: 2, due: "2026-12-02T00:00:00.000Z" }),
+    item({ id: "new-a", createdAt: "2026-11-01T00:00:00.000Z" }),
+    item({ id: "new-b", createdAt: "2026-11-02T00:00:00.000Z" }),
+    item({ id: "soon", state: 2, due: "2026-12-10T00:00:00.000Z" }),
+  ];
+
+  test("due scope: due cards and every new card, without the daily new limit", () => {
+    expect(
+      buildFocusQueue({ items, now: NOW, scope: "due" }).map(({ id }) => id),
+    ).toEqual(["due", "new-a", "new-b"]);
+  });
+
+  test("all scope: every card once, most overdue first, then new cards", () => {
+    expect(
+      buildFocusQueue({ items, now: NOW, scope: "all" }).map(({ id }) => id),
+    ).toEqual(["due", "soon", "later", "new-a", "new-b"]);
+  });
 });

@@ -31,6 +31,10 @@ vi.mock("@/lib/ai/actions", () => ({
 }));
 vi.mock("@/lib/dictionary/actions", () => ({ saveDictionaryCard: vi.fn() }));
 vi.mock("@/lib/analyze/actions", () => ({ matchLocalSentence: vi.fn() }));
+vi.mock("@/lib/cards/tag-actions", () => ({
+  applyCardTags: vi.fn(),
+  listTagOptions: vi.fn(),
+}));
 vi.mock("@/lib/lookup/actions", () => ({
   searchLookup: vi.fn(),
   openLookupCard: vi.fn(),

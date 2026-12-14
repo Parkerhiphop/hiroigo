@@ -3,7 +3,10 @@ import "server-only";
 import { isCardType, type CardType } from "@/lib/cards/types";
 import { weightForCard, type LookupWeightRow } from "@/lib/lookup/rank";
 import { reviewFaces, templateFor } from "@/lib/review/faces";
+import { quotePostgrestValue } from "@/lib/cards/search";
+import type { JlptLevel } from "@/lib/cards/tags";
 import {
+  buildFocusQueue,
   buildStudyQueue,
   heldNewCards,
   isDueToday,
@@ -65,7 +68,13 @@ export async function loadReviewOverview(now = new Date()) {
 
 const EMPTY_COUNTS: RatingCounts = { again: 0, hard: 0, good: 0, easy: 0 };
 
-export async function loadReview(now = new Date()): Promise<ReviewPayload> {
+/** Focused review: only cards with this tag, or at this JLPT level. */
+export type ReviewFocus = { tag: string } | { level: JlptLevel };
+
+export async function loadReview(
+  now = new Date(),
+  focus: ReviewFocus | null = null,
+): Promise<ReviewPayload> {
   const supabase = await createClient();
   const dayLabel = formatAppDayLabel(now);
   const empty = emptyPayload(dayLabel);
@@ -78,14 +87,20 @@ export async function loadReview(now = new Date()): Promise<ReviewPayload> {
   if (deckError) return { ...empty, error: "複習沒有載入成功。" };
   const newPerDay = deck?.new_per_day ?? 10;
 
-  const { data: cards, error: cardError } = await selectAll(
-    supabase
-      .from("card")
-      .select(
-        "id, type, lemma, reading, pattern, text, meaning_zh, notes, created_at, source_id, audio_clip_id",
-      ),
-    [{ column: "created_at" }, { column: "id" }],
-  );
+  let cardQuery = supabase
+    .from("card")
+    .select(
+      "id, type, lemma, reading, pattern, text, meaning_zh, notes, created_at, source_id, audio_clip_id",
+    );
+  if (focus && "tag" in focus) {
+    cardQuery = cardQuery.filter("tags", "cs", `{${quotePostgrestValue(focus.tag)}}`);
+  } else if (focus) {
+    cardQuery = cardQuery.eq("jlpt_level", focus.level);
+  }
+  const { data: cards, error: cardError } = await selectAll(cardQuery, [
+    { column: "created_at" },
+    { column: "id" },
+  ]);
   if (cardError || !cards) return { ...empty, error: "複習沒有載入成功。" };
 
   const [contexts, states, lookups, logs] = await Promise.all([
@@ -204,13 +219,15 @@ export async function loadReview(now = new Date()): Promise<ReviewPayload> {
 
   const todayLogs = logs.data ?? [];
   const introduced = introducedToday(todayLogs, now);
-  const queued = buildStudyQueue({
-    items: queueItems,
-    now,
-    newPerDay,
-    introducedToday: introduced,
-  });
-  const held = heldNewCards(queueItems, queued);
+  const queued = focus
+    ? buildFocusQueue({ items: queueItems, now, scope: "due" })
+    : buildStudyQueue({
+        items: queueItems,
+        now,
+        newPerDay,
+        introducedToday: introduced,
+      });
+  const held = focus ? [] : heldNewCards(queueItems, queued);
   const dueCards = queued.filter((item) => item.state != null);
   const summary = summarize(todayLogs, states.data ?? [], now);
 
@@ -226,6 +243,14 @@ export async function loadReview(now = new Date()): Promise<ReviewPayload> {
     totalCards: studyCards.length,
     queue: queued.map((item) => item.card),
     heldNew: held.map((item) => item.card),
+    focus: focus
+      ? {
+          label: "tag" in focus ? focus.tag : `N${focus.level}`,
+          all: buildFocusQueue({ items: queueItems, now, scope: "all" }).map(
+            (item) => item.card,
+          ),
+        }
+      : null,
     error: null,
   };
 }
@@ -334,6 +359,7 @@ function emptyPayload(dayLabel: string): ReviewPayload {
     totalCards: 0,
     queue: [],
     heldNew: [],
+    focus: null,
     error: null,
   };
 }

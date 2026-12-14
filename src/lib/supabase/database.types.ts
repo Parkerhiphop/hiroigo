@@ -57,6 +57,7 @@ export type Database = {
           tags: string[];
           deck_id: string;
           dict_entry_id: string | null;
+          jlpt_level: number | null;
           source_id: string | null;
           created_at: string;
           updated_at: string;
@@ -76,6 +77,7 @@ export type Database = {
           tags?: string[];
           deck_id: string;
           dict_entry_id?: string | null;
+          jlpt_level?: number | null;
           source_id?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -95,6 +97,7 @@ export type Database = {
           tags?: string[];
           deck_id?: string;
           dict_entry_id?: string | null;
+          jlpt_level?: number | null;
           source_id?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -752,6 +755,27 @@ export type Database = {
           stability: number;
           state: number;
         }[];
+      };
+      card_tags_apply: {
+        Args: { p_card_ids: string[]; p_add?: string[]; p_remove?: string[] };
+        Returns: number;
+      };
+      card_tag_summary: {
+        Args: { p_due_before: string };
+        Returns: {
+          tag: string;
+          card_count: number;
+          due_count: number;
+          last_used_at: string;
+        }[];
+      };
+      card_level_summary: {
+        Args: { p_due_before: string };
+        Returns: { jlpt_level: number; card_count: number; due_count: number }[];
+      };
+      jlpt_level_from_tags: {
+        Args: { p_tags: string[] };
+        Returns: number | null;
       };
       dict_import_database_size: {
         Args: Record<PropertyKey, never>;
