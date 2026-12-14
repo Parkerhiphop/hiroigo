@@ -75,13 +75,11 @@ export function CardDetail({
                     </p>
                   )}
                 </div>
-                {context.audio_clip_id && (
-                  <SpeakButton
-                    text={context.snippet}
-                    rate={1}
-                    audioClipId={context.audio_clip_id}
-                  />
-                )}
+                <SpeakButton
+                  text={context.snippet}
+                  rate={1}
+                  audioClipId={context.audio_clip_id}
+                />
               </li>
             ))}
           </ul>

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 
 import { ReviewScreen } from "@/components/review/review-screen";
 import { loadReview } from "@/lib/review/queries";
+import { loadAutoplayAudio } from "@/lib/settings/queries";
 
 export const metadata: Metadata = { title: "複習" };
 
@@ -17,8 +18,8 @@ export default function ReviewPage() {
 
 async function ReviewContent() {
   await connection();
-  const payload = await loadReview();
-  return <ReviewScreen payload={payload} />;
+  const [payload, autoplayAudio] = await Promise.all([loadReview(), loadAutoplayAudio()]);
+  return <ReviewScreen payload={payload} autoplayAudio={autoplayAudio} />;
 }
 
 function ReviewFallback() {

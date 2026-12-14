@@ -5,7 +5,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
 import { LookupBadge, LookupLegend } from "@/components/lookup-badge";
+import { AutoplayToggle } from "@/components/settings/autoplay-toggle";
 import { SpeakButton } from "@/components/tts/speak-button";
+import { useJapaneseVoices, useTts } from "@/components/tts/tts-provider";
 import { Button } from "@/components/ui/button";
 import {
   formatInterval,
@@ -36,8 +38,15 @@ function selectSession(queue: SessionCard[]) {
   return { queue, now, next: nextReadyCard(queue, now) };
 }
 
-export function ReviewScreen({ payload }: { payload: ReviewPayload }) {
+export function ReviewScreen({
+  payload,
+  autoplayAudio = false,
+}: {
+  payload: ReviewPayload;
+  autoplayAudio?: boolean;
+}) {
   const router = useRouter();
+  const [autoplay, setAutoplay] = useState(autoplayAudio);
   const [mode, setMode] = useState<Mode>("home");
   const [session, setSession] = useState(() => selectSession([]));
   const [studiedExtra, setStudiedExtra] = useState<string[]>([]);
@@ -253,6 +262,8 @@ export function ReviewScreen({ payload }: { payload: ReviewPayload }) {
           mode={mode}
           pending={pending}
           error={error}
+          autoplay={autoplay}
+          onAutoplayChange={setAutoplay}
           onReveal={reveal}
           onRate={(rating) => void rate(rating)}
         />
@@ -374,6 +385,8 @@ function CardStage({
   mode,
   pending,
   error,
+  autoplay,
+  onAutoplayChange,
   onReveal,
   onRate,
 }: {
@@ -383,9 +396,12 @@ function CardStage({
   mode: "front" | "back";
   pending: boolean;
   error: string | null;
+  autoplay: boolean;
+  onAutoplayChange: (enabled: boolean) => void;
   onReveal: () => void;
   onRate: (rating: RatingGrade) => void;
 }) {
+  useAutoplay(card, mode, seen, autoplay);
   const progress = total === 0 ? 0 : Math.min(100, ((seen + 1) / total) * 100);
   const preview = usePreview(mode, card);
   return (
@@ -400,6 +416,7 @@ function CardStage({
         >
           <div className="h-full bg-primary" style={{ width: `${progress}%` }} />
         </div>
+        <AutoplayToggle enabled={autoplay} onChange={onAutoplayChange} variant="icon" />
       </div>
       <article className="rounded-2xl border px-4 py-5">
         <div className="flex items-start justify-between gap-3">
@@ -443,14 +460,17 @@ function CardStage({
               <div className="text-sm leading-6">
                 <p className="text-xs text-muted-foreground">例句</p>
                 <p>{card.example}</p>
-                {card.exampleAudioClipId &&
-                  card.exampleAudioClipId !== card.backAudioClipId && (
-                    <SpeakButton
-                      text={card.example}
-                      audioClipId={card.exampleAudioClipId}
-                      rate={1}
-                    />
-                  )}
+                <span data-testid="example-speak" className="inline-flex">
+                  <SpeakButton
+                    text={card.example}
+                    audioClipId={
+                      card.exampleAudioClipId !== card.backAudioClipId
+                        ? card.exampleAudioClipId
+                        : null
+                    }
+                    rate={1}
+                  />
+                </span>
                 {card.translation ? (
                   <p className="text-muted-foreground">{card.translation}</p>
                 ) : null}
@@ -650,4 +670,44 @@ function usePreview(mode: "front" | "back", card: StudyCard) {
 function formatDuration(ms: number): string {
   if (ms < 60_000) return "不到 1 分";
   return `${Math.round(ms / 60_000)} 分`;
+}
+
+/**
+ * Speaks each face once when it appears. `occurrence` changes after every
+ * rating, so a card that returns after 再一次 is spoken again. Moving on
+ * cancels whatever is still playing.
+ */
+function useAutoplay(
+  card: StudyCard,
+  mode: "front" | "back",
+  occurrence: number,
+  enabled: boolean,
+) {
+  const tts = useTts();
+  const { voices } = useJapaneseVoices();
+  const voiceRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    voiceRef.current = voices[0]?.voiceURI;
+  }, [voices]);
+  const text = mode === "front" ? card.spokenFront : card.spokenBack;
+  const clip = mode === "front" ? card.frontAudioClipId : card.backAudioClipId;
+
+  useEffect(() => {
+    if (!enabled) return;
+    const spoken = text.trim();
+    if (!spoken) return;
+    tts.speak(spoken, {
+      rate: 1,
+      lang: "ja-JP",
+      voiceURI: voiceRef.current,
+      synthesize: false,
+      audioClipId: clip ?? null,
+    });
+  }, [tts, enabled, text, clip, mode, occurrence, card.id]);
+
+  useEffect(() => {
+    if (!enabled) tts.cancel();
+  }, [tts, enabled]);
+
+  useEffect(() => () => tts.cancel(), [tts, occurrence]);
 }
