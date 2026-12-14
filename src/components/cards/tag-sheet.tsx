@@ -73,7 +73,10 @@ export function TagSheet({
       <Input
         id={inputId}
         value={value}
-        onChange={(event) => setValue(event.target.value)}
+        onChange={(event) => {
+          setValue(event.target.value);
+          setError(null);
+        }}
         placeholder="輸入新標籤，或點下面的"
         className="h-11"
         onKeyDown={(event) => {
@@ -97,7 +100,10 @@ export function TagSheet({
                 variant={option === tag ? "default" : "outline"}
                 aria-pressed={option === tag}
                 className="min-h-9 rounded-full"
-                onClick={() => setValue(option)}
+                onClick={() => {
+                  setValue(option);
+                  setError(null);
+                }}
               >
                 {option}
               </Button>
