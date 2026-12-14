@@ -304,7 +304,7 @@ export function ReadAloudPlayer() {
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-5">
       <header>
-        <h1 className="font-display text-4xl tracking-tight">朗讀</h1>
+        <h1 className="font-display text-4xl tracking-tight">跟讀</h1>
         <p className="mt-2 text-sm leading-6 text-muted-foreground">
           貼上筆記或面試稿，選擇連續朗讀或分段跟唸。也可以在文章裡點一句，或反白單字練發音。
         </p>

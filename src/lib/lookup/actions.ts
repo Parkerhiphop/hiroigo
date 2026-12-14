@@ -1,12 +1,12 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+
 import {
   canonicalizeGrammarPattern,
   normalizeLemma,
   normalizeReading,
 } from "@/lib/cards/dedupe";
-import { lookupKeyId } from "@/lib/lookup/keys";
-import { cardSpokenText } from "@/lib/cards/spoken";
 import { isCardType, type CardType } from "@/lib/cards/types";
 import { bumpLookupKeys } from "@/lib/lookup/bump";
 import {
@@ -27,17 +27,6 @@ export type LookupMatch = {
   reading: string | null;
   meaning: string | null;
   lookupCount: number;
-};
-
-export type OpenedLookup = {
-  cardId: string;
-  headline: string;
-  reading: string | null;
-  meaning: string | null;
-  example: string | null;
-  translation: string | null;
-  lookupCount: number;
-  spoken: string;
 };
 
 export async function searchLookup(query: string): Promise<LookupMatch[]> {
@@ -91,54 +80,31 @@ export async function searchLookup(query: string): Promise<LookupMatch[]> {
 
 export async function openLookupCard(
   cardId: string,
-): Promise<{ ok: true; card: OpenedLookup } | { ok: false; message: string }> {
+): Promise<{ ok: true } | { ok: false; message: string }> {
   const supabase = await createClient();
   const userId = await getUserId(supabase);
   if (!userId) return { ok: false, message: "請先登入。" };
 
   const { data: card, error } = await supabase
     .from("card")
-    .select("id, type, lemma, reading, pattern, text, meaning_zh")
+    .select("id, type, lemma, reading, pattern, text")
     .eq("id", cardId)
     .maybeSingle();
   if (error || !card || !isCardType(card.type)) {
     return { ok: false, message: "找不到這張卡片。" };
   }
-  const { data: context } = await supabase
-    .from("card_context")
-    .select("snippet, translation")
-    .eq("card_id", cardId)
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-
   const grammar = card.type === "grammar";
   const lemmaKey = grammar
     ? canonicalizeGrammarPattern(card.pattern ?? "")
     : normalizeLemma(card.lemma || card.text || "");
   const readingKey = grammar ? "" : normalizeReading(card.reading ?? "");
   const kind = grammar ? "grammar" : "vocab";
-  let lookupCount = 0;
   if (lemmaKey) {
-    const counts = await bumpLookupKeys(supabase, [
-      { kind, lemmaKey, readingKey, cardId: card.id },
-    ]);
-    lookupCount = counts.get(lookupKeyId({ kind, lemmaKey, readingKey })) ?? 0;
+    await bumpLookupKeys(supabase, [{ kind, lemmaKey, readingKey, cardId: card.id }]);
+    revalidatePath("/");
+    revalidatePath(`/cards/${card.id}`);
   }
-
-  return {
-    ok: true,
-    card: {
-      cardId: card.id,
-      headline: card.lemma || card.pattern || card.text || "",
-      reading: card.reading,
-      meaning: card.meaning_zh,
-      example: context?.snippet ?? null,
-      translation: context?.translation ?? null,
-      lookupCount,
-      spoken: cardSpokenText(card),
-    },
-  };
+  return { ok: true };
 }
 
 function weightRows(

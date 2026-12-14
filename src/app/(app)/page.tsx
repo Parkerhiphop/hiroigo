@@ -1,11 +1,90 @@
-import { PlaceholderPage } from "@/components/placeholder-page";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { connection } from "next/server";
+import { Suspense } from "react";
 
-export default function HomePage() {
+import { AnalyzePanel } from "@/components/analyze/analyze-panel";
+import { buttonVariants } from "@/components/ui/button";
+import { parseInputMode } from "@/lib/analyze/input-mode";
+import { readRecentLookups } from "@/lib/lookup/history";
+import { loadReviewOverview } from "@/lib/review/queries";
+import { createClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "輸入" };
+
+export default function InputPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ mode?: string | string[]; q?: string | string[] }>;
+}) {
   return (
-    <PlaceholderPage
-      kicker="今天"
-      title="把遇到的日文留下來"
-      description="到「解析」貼上日文，看解釋和建議卡片。之後首頁會顯示今天該複習的項目。"
-    />
+    <Suspense
+      fallback={
+        <h1 className="mx-auto max-w-xl font-display text-4xl tracking-tight">
+          今天想查什麼？
+        </h1>
+      }
+    >
+      <InputContent searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function InputContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ mode?: string | string[]; q?: string | string[] }>;
+}) {
+  await connection();
+  const { mode, q } = await searchParams;
+  const initialMode = parseInputMode(mode);
+  const initialInput = (Array.isArray(q) ? q[0] : q)?.slice(0, 8000) ?? "";
+  const recentLookups = readRecentLookups(await createClient());
+  return (
+    <AnalyzePanel
+      key={JSON.stringify([initialMode, initialInput])}
+      initialMode={initialMode}
+      initialInput={initialInput}
+      recentLookups={recentLookups}
+    >
+      <Suspense
+        fallback={<p className="text-sm text-muted-foreground">正在讀取今日複習…</p>}
+      >
+        <TodayReview />
+      </Suspense>
+    </AnalyzePanel>
+  );
+}
+
+async function TodayReview() {
+  const overview = await loadReviewOverview();
+  return (
+    <section
+      aria-labelledby="today-review"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-muted/50 p-4"
+    >
+      <div>
+        <h2 id="today-review" className="font-medium">
+          今日複習
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {overview ? (
+            <>
+              {overview.dueCount > 0
+                ? `${overview.dueCount} 張到期`
+                : "今天沒有要複習的卡片"}
+              {" · 新卡上限 "}
+              {overview.newPerDay}
+              {" 張"}
+            </>
+          ) : (
+            "複習沒有載入成功。"
+          )}
+        </p>
+      </div>
+      <Link className={buttonVariants({ variant: "outline" })} href="/review">
+        開始複習
+      </Link>
+    </section>
   );
 }

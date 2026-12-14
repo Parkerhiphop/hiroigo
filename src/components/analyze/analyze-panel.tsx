@@ -1,8 +1,19 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  Suspense,
+  use,
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 
-import { LookupBadge, LookupLegend } from "@/components/lookup-badge";
+import { LookupBadge } from "@/components/lookup-badge";
 import { SourceBadge } from "@/components/source-badge";
 import { RateControl, SpeakButton } from "@/components/tts/speak-button";
 import { Button } from "@/components/ui/button";
@@ -10,41 +21,68 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { matchLocalSentence, type LocalAnalysis } from "@/lib/analyze/actions";
 import { analyzeInput, saveSuggestedCards } from "@/lib/ai/actions";
+import { INPUT_MODES, type InputMode } from "@/lib/analyze/input-mode";
+import type { RecentLookup } from "@/lib/lookup/history";
 import type { AnalyzeView, SaveActionState, SuggestionView } from "@/lib/ai/view";
 import { canonicalizeGrammarPattern, normalizeLemma } from "@/lib/cards/dedupe";
-import {
-  openLookupCard,
-  searchLookup,
-  type LookupMatch,
-  type OpenedLookup,
-} from "@/lib/lookup/actions";
+import { openLookupCard, searchLookup, type LookupMatch } from "@/lib/lookup/actions";
 import { isImeKey } from "@/lib/lookup/keys-guard";
 import { isLookupQuery } from "@/lib/lookup/rank";
 import { IPADIC_NOTICE_URL } from "@/lib/tokenize/dictionary";
 import { loadTokenizer } from "@/lib/tokenize/load";
 
-export function AnalyzePanel() {
-  const [input, setInput] = useState("");
+function subscribeToConnection(callback: () => void) {
+  window.addEventListener("online", callback);
+  window.addEventListener("offline", callback);
+  return () => {
+    window.removeEventListener("online", callback);
+    window.removeEventListener("offline", callback);
+  };
+}
+
+export function AnalyzePanel({
+  initialInput = "",
+  initialMode = "analyze",
+  recentLookups,
+  children,
+}: {
+  initialInput?: string;
+  initialMode?: InputMode;
+  recentLookups?: Promise<RecentLookup[]>;
+  children?: ReactNode;
+}) {
+  const router = useRouter();
+  const online = useSyncExternalStore(
+    subscribeToConnection,
+    () => navigator.onLine,
+    () => true,
+  );
+  const [input, setInput] = useState(initialInput);
+  const [mode, setMode] = useState(initialMode);
+  const [dismissed, setDismissed] = useState(false);
+  const [lookupAttempt, setLookupAttempt] = useState(0);
+  const [opening, setOpening] = useState(false);
   const [state, action, pending] = useActionState(analyzeInput, null);
   const [lookupResult, setLookupResult] = useState<{
     query: string;
     matches: LookupMatch[];
   } | null>(null);
-  const [opened, setOpened] = useState<OpenedLookup | null>(null);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
   const [local, setLocal] = useState<LocalAnalysis | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
   const [hideAi, setHideAi] = useState(false);
-  const allowAi = useRef(false);
   const sawPending = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
   const modeInput = useRef<HTMLInputElement>(null);
   const view = !hideAi && state?.status === "ok" ? state.view : null;
-  const lookupQuery = isLookupQuery(input);
+  const canQuery = online && mode === "analyze";
+  const lookupQuery = canQuery && isLookupQuery(input);
+  const showLookup = lookupQuery && !dismissed;
+  const busy = pending || preparing || opening;
   const visibleMatches =
-    lookupQuery && lookupResult?.query === input ? lookupResult.matches : null;
+    showLookup && lookupResult?.query === input ? lookupResult.matches : null;
 
   useEffect(() => {
     if (pending) {
@@ -57,34 +95,41 @@ export function AnalyzePanel() {
   }, [pending]);
 
   useEffect(() => {
-    if (!lookupQuery) return;
+    if (!showLookup) return;
     let ignore = false;
     const handle = window.setTimeout(() => {
-      void searchLookup(input.trim()).then((found) => {
-        if (ignore) return;
-        setLookupResult({ query: input, matches: found });
-        setActiveIndex(0);
-      });
+      void searchLookup(input.trim())
+        .then((found) => {
+          if (ignore) return;
+          setLookupResult({ query: input, matches: found });
+          setActiveIndex(0);
+        })
+        .catch(() => {
+          if (!ignore) {
+            setLookupResult({ query: input, matches: [] });
+            setLookupError("卡片沒有載入成功。");
+          }
+        });
     }, 200);
     return () => {
       ignore = true;
       window.clearTimeout(handle);
     };
-  }, [input, lookupQuery]);
+  }, [input, showLookup, lookupAttempt]);
 
   function setSubmitMode(mode: "" | "full" | "misses") {
     if (modeInput.current) modeInput.current.value = mode;
   }
 
   function requestAi() {
-    allowAi.current = true;
+    if (!canQuery || busy) return;
+    setSubmitMode("full");
     setHideAi(true);
     formRef.current?.requestSubmit();
   }
 
-  async function runLocal() {
-    const text = input.trim();
-    if (!text) return;
+  async function runLocal(text = input.trim()) {
+    if (!online || busy || !text) return;
     setPreparing(true);
     setLocalError(null);
     setHideAi(true);
@@ -106,29 +151,49 @@ export function AnalyzePanel() {
     }
   }
 
-  async function choose(match: LookupMatch) {
-    const result = await openLookupCard(match.cardId);
-    if (!result.ok) {
-      setLookupError(result.message);
+  function resetInput(text: string) {
+    setInput(text);
+    setDismissed(false);
+    setLocal(null);
+    setLocalError(null);
+    setLookupError(null);
+    setHideAi(true);
+  }
+
+  function replayLookup(text: string) {
+    if (!online || busy) return;
+    setMode("analyze");
+    resetInput(text);
+    if (!isLookupQuery(text)) {
+      void runLocal(text);
       return;
     }
+    setLookupResult(null);
+    setLookupAttempt((attempt) => attempt + 1);
+  }
+
+  async function choose(match: LookupMatch) {
+    if (!canQuery || busy) return;
+    setOpening(true);
     setLookupError(null);
-    setOpened(result.card);
+    try {
+      const result = await openLookupCard(match.cardId);
+      if (!result.ok) {
+        setLookupError(result.message);
+        return;
+      }
+      router.push(`/cards/${match.cardId}`);
+    } catch {
+      setLookupError("卡片沒有載入成功。");
+    } finally {
+      setOpening(false);
+    }
   }
 
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-8">
       <header>
-        <h1 className="font-display text-4xl tracking-tight">解析</h1>
-        <p className="mt-2 text-sm leading-6 text-muted-foreground">
-          貼上單字、句子或一段話，中文或英文夾在裡面也行。說明用繁體中文。建議卡片要勾了才會存，不會自動收藏。
-        </p>
-        <LookupLegend />
-        <p className="text-xs leading-5 text-muted-foreground">
-          <a className="underline underline-offset-4" href={IPADIC_NOTICE_URL}>
-            斷詞辭典 IPADIC（NAIST／ICOT 聲明）
-          </a>
-        </p>
+        <h1 className="font-display text-4xl tracking-tight">今天想查什麼？</h1>
       </header>
 
       <form
@@ -136,43 +201,78 @@ export function AnalyzePanel() {
         action={action}
         className="flex flex-col gap-3"
         onSubmit={(event) => {
-          const mode = String(new FormData(event.currentTarget).get("mode") ?? "");
-          if (!lookupQuery && mode !== "full" && mode !== "misses") {
-            event.preventDefault();
-            void runLocal();
-            return;
-          }
-          if (lookupQuery && !allowAi.current && mode !== "full") {
+          if (!canQuery || busy) {
             event.preventDefault();
             return;
           }
-          allowAi.current = false;
+          const submitMode = modeInput.current?.value;
+          if (submitMode !== "full" && submitMode !== "misses") {
+            if (!lookupQuery) {
+              event.preventDefault();
+              void runLocal();
+              return;
+            }
+            const match = visibleMatches?.[activeIndex];
+            if (match || !visibleMatches) {
+              event.preventDefault();
+              if (match) void choose(match);
+              return;
+            }
+            setSubmitMode("full");
+          }
           setHideAi(true);
         }}
       >
         <input ref={modeInput} type="hidden" name="mode" defaultValue="" />
-        <Label htmlFor="analyze-input">日文</Label>
+        <div role="group" aria-label="輸入模式" className="flex flex-wrap gap-2">
+          {(Object.keys(INPUT_MODES) as InputMode[]).map((option) => (
+            <Button
+              key={option}
+              type="button"
+              size="sm"
+              variant={mode === option ? "default" : "outline"}
+              className="rounded-full"
+              aria-pressed={mode === option}
+              disabled={busy}
+              onClick={() => setMode(option)}
+            >
+              {INPUT_MODES[option]}
+            </Button>
+          ))}
+        </div>
+        {!online && (
+          <p role="status" className="rounded-xl border bg-muted px-3 py-2 text-sm">
+            目前離線，連線後才能查詢
+          </p>
+        )}
+        <Label htmlFor="analyze-input" className="sr-only">
+          日文
+        </Label>
         <Textarea
           id="analyze-input"
           name="input"
           required
-          rows={lookupQuery ? 2 : 8}
+          rows={showLookup ? 2 : 4}
           value={input}
           maxLength={8000}
-          disabled={pending}
-          placeholder="一行 20 字以內、沒有句號時先找已有卡片。句子會先對你的卡片。"
-          aria-autocomplete={lookupQuery ? "list" : undefined}
-          aria-controls={lookupQuery ? "lookup-matches" : undefined}
+          disabled={busy}
+          placeholder="貼上或輸入日文、中文…"
+          aria-autocomplete={showLookup ? "list" : undefined}
+          aria-controls={showLookup ? "lookup-matches" : undefined}
+          aria-activedescendant={
+            visibleMatches?.[activeIndex] ? `lookup-option-${activeIndex}` : undefined
+          }
           onChange={(event) => {
-            setInput(event.target.value);
-            setOpened(null);
-            setLocal(null);
-            setLocalError(null);
-            setHideAi(true);
+            resetInput(event.target.value);
             setLookupResult(null);
           }}
           onKeyDown={(event) => {
-            if (isImeKey(event)) return;
+            if (isImeKey(event) || !showLookup) return;
+            if (event.key === "Escape") {
+              event.preventDefault();
+              setDismissed(true);
+              return;
+            }
             if (event.key === "Enter" && !event.shiftKey && lookupQuery) {
               event.preventDefault();
               if (visibleMatches === null) return;
@@ -192,7 +292,7 @@ export function AnalyzePanel() {
             }
           }}
         />
-        {lookupQuery ? (
+        {showLookup ? (
           <div
             id="lookup-matches"
             role="listbox"
@@ -210,6 +310,8 @@ export function AnalyzePanel() {
                 key={match.cardId}
                 type="button"
                 role="option"
+                id={`lookup-option-${index}`}
+                disabled={busy}
                 aria-selected={index === activeIndex}
                 className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left ${
                   index === activeIndex ? "bg-muted" : ""
@@ -245,35 +347,57 @@ export function AnalyzePanel() {
                   : "用 AI 解析（會呼叫 AI，計入用量）"}
             </button>
           </div>
-        ) : (
+        ) : null}
+        {mode !== "analyze" && (
+          <p role="status" className="text-sm text-muted-foreground">
+            這個模式會在之後的版本開放
+          </p>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {mode === "analyze" && (
+            <p className="text-sm text-muted-foreground">
+              日文先比對自己的卡片，沒對到才問 AI
+            </p>
+          )}
           <Button
             type="submit"
-            className="h-11"
-            disabled={pending || preparing || input.trim().length === 0}
-            onClick={() => setSubmitMode("")}
+            className="ml-auto h-11"
+            disabled={
+              !canQuery ||
+              busy ||
+              !input.trim() ||
+              (lookupQuery && !visibleMatches && !dismissed)
+            }
+            onClick={() => setSubmitMode(dismissed && lookupQuery ? "full" : "")}
           >
-            {preparing ? "斷詞中…" : "解析"}
+            {preparing ? "斷詞中…" : "送出"}
           </Button>
-        )}
-        {local ? (
+        </div>
+        {mode === "analyze" && local ? (
           <LocalSentence
             analysis={local}
             pending={pending}
+            disabled={!canQuery || busy}
             onMode={setSubmitMode}
             onRetry={() => void runLocal()}
           />
         ) : null}
-        {localError ? (
+        {mode === "analyze" && localError ? (
           <div className="flex flex-col gap-3" role="alert">
             <p className="text-sm leading-6 text-destructive">{localError}</p>
             <div className="flex flex-wrap gap-3">
-              <Button type="button" variant="outline" onClick={() => void runLocal()}>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={!canQuery || busy}
+                onClick={() => void runLocal()}
+              >
                 重試
               </Button>
               <Button
                 type="submit"
                 variant="outline"
-                disabled={pending}
+                disabled={!canQuery || busy}
                 onClick={() => setSubmitMode("full")}
               >
                 整句交給 AI
@@ -288,22 +412,76 @@ export function AnalyzePanel() {
           {lookupError}
         </p>
       ) : null}
-      {opened ? <OpenedCard card={opened} /> : null}
 
-      {state?.status === "error" ? (
+      {mode === "analyze" && !hideAi && state?.status === "error" ? (
         <p className="text-sm leading-6 text-destructive" role="alert">
           {state.message}
         </p>
       ) : null}
 
-      {view ? (
+      {mode === "analyze" && view ? (
         <AnalyzeResult
           key={view.sourceId}
           view={view}
           known={local ? knownFrom(local) : undefined}
         />
       ) : null}
+      {children}
+      {recentLookups && (
+        <Suspense fallback={null}>
+          <RecentLookups
+            lookups={recentLookups}
+            disabled={!online || busy}
+            onReplay={replayLookup}
+          />
+        </Suspense>
+      )}
+      <a
+        className="text-xs text-muted-foreground underline underline-offset-4"
+        href={IPADIC_NOTICE_URL}
+      >
+        斷詞辭典 IPADIC（NAIST／ICOT 聲明）
+      </a>
     </div>
+  );
+}
+
+function RecentLookups({
+  lookups,
+  disabled,
+  onReplay,
+}: {
+  lookups: Promise<RecentLookup[]>;
+  disabled: boolean;
+  onReplay: (text: string) => void;
+}) {
+  const recent = use(lookups);
+  if (recent.length === 0) return null;
+  return (
+    <section aria-labelledby="recent-lookups" className="flex flex-col gap-2">
+      <h2 id="recent-lookups" className="font-medium">
+        最近查詢
+      </h2>
+      <ul className="divide-y rounded-xl border">
+        {recent.map(({ id, text, label }) => (
+          <li key={id}>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => onReplay(text)}
+              className="flex w-full items-start justify-between gap-3 px-3 py-2 text-left text-sm enabled:hover:bg-muted disabled:opacity-60"
+            >
+              <span lang="ja" className="line-clamp-2 min-w-0 wrap-anywhere">
+                {text}
+              </span>
+              <span className="shrink-0 rounded-full border px-2 text-xs text-muted-foreground">
+                {label}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -328,11 +506,13 @@ function knownFrom(analysis: LocalAnalysis): {
 function LocalSentence({
   analysis,
   pending,
+  disabled,
   onMode,
   onRetry,
 }: {
   analysis: LocalAnalysis;
   pending: boolean;
+  disabled: boolean;
   onMode: (mode: "full" | "misses") => void;
   onRetry: () => void;
 }) {
@@ -347,22 +527,24 @@ function LocalSentence({
           <h2 className="text-sm font-medium text-primary">已對到（來自你的字庫）</h2>
           <ul className="flex flex-col gap-2">
             {analysis.matches.map((match) => (
-              <li
-                key={match.cardId}
-                className="flex items-start justify-between gap-3 rounded-2xl border px-4 py-3"
-              >
-                <div>
-                  <p className="text-lg">{match.headline}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {match.reading ? `${match.reading} · ` : ""}
-                    {match.meaningZh ?? ""}
-                    {match.kind === "grammar" ? "（文法）" : ""}
-                  </p>
-                </div>
-                <span className="flex items-center gap-2">
-                  <SourceBadge source="card" />
-                  <LookupBadge count={match.lookupCount} />
-                </span>
+              <li key={match.cardId}>
+                <Link
+                  href={`/cards/${match.cardId}`}
+                  className="flex items-start justify-between gap-3 rounded-2xl border px-4 py-3 hover:bg-muted"
+                >
+                  <div>
+                    <p className="text-lg">{match.headline}</p>
+                    <p className="text-sm text-muted-foreground">
+                      {match.reading ? `${match.reading} · ` : ""}
+                      {match.meaningZh ?? ""}
+                      {match.kind === "grammar" ? "（文法）" : ""}
+                    </p>
+                  </div>
+                  <span className="flex items-center gap-2">
+                    <SourceBadge source="card" />
+                    <LookupBadge count={match.lookupCount} />
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>
@@ -385,7 +567,7 @@ function LocalSentence({
           <Button
             type="submit"
             className="h-11"
-            disabled={pending}
+            disabled={disabled}
             onClick={() => onMode("misses")}
           >
             {pending ? "解析中…" : `用 AI 解析沒對到的 ${misses} 處`}
@@ -401,46 +583,18 @@ function LocalSentence({
       <Button
         type="submit"
         variant="link"
-        disabled={pending}
+        disabled={disabled}
         onClick={() => onMode("full")}
       >
         整句交給 AI
       </Button>
-      <Button type="button" variant="ghost" onClick={onRetry}>
+      <Button type="button" variant="ghost" disabled={disabled} onClick={onRetry}>
         重新斷詞
       </Button>
       <p className="text-xs leading-5 text-muted-foreground">
         「卡片」來自字庫。「查 N」是查詢次數。對到的字已各記一次。
       </p>
     </div>
-  );
-}
-
-function OpenedCard({ card }: { card: OpenedLookup }) {
-  return (
-    <article className="rounded-2xl border px-4 py-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2 className="text-2xl">{card.headline}</h2>
-          {card.reading ? (
-            <p className="text-sm text-muted-foreground">{card.reading}</p>
-          ) : null}
-        </div>
-        <div className="flex items-center gap-2">
-          <LookupBadge count={card.lookupCount} />
-          <SpeakButton text={card.spoken} rate={1} />
-        </div>
-      </div>
-      {card.meaning ? <p className="mt-3 text-sm leading-6">{card.meaning}</p> : null}
-      {card.example ? (
-        <p className="mt-2 text-sm leading-6">
-          {card.example}
-          {card.translation ? (
-            <span className="mt-1 block text-muted-foreground">{card.translation}</span>
-          ) : null}
-        </p>
-      ) : null}
-    </article>
   );
 }
 

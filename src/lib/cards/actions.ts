@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import {
@@ -90,6 +91,7 @@ async function saveCard(formData: FormData): Promise<CardActionState> {
       return { status: "error", message: "卡片已建立，但例句沒有存成功。" };
   }
 
+  revalidatePath("/cards", "layout");
   redirect("/cards");
 }
 
@@ -129,6 +131,7 @@ async function addContext(formData: FormData): Promise<CardActionState> {
   });
   if (error) return { status: "error", message: "例句沒有加成功。" };
 
+  revalidatePath("/cards", "layout");
   redirect("/cards");
 }
 

@@ -1,26 +1,31 @@
+import type { CardSourceFilter } from "@/lib/cards/search";
 import type { CardType } from "@/lib/cards/types";
 
-export type LibraryContext = {
-  id: string;
-  audioClipId: string | null;
-  snippet: string;
-  translation: string | null;
-  note: string | null;
-  createdAt: string;
-};
+export type CardSource = { value: CardSourceFilter; label: string };
 
 export type LibraryCard = {
   id: string;
-  audioClipId: string | null;
   type: CardType;
-  lemma: string | null;
+  front: string;
   reading: string | null;
-  pattern: string | null;
-  text: string | null;
   meaningZh: string | null;
-  notes: string | null;
-  tags: string[];
-  createdAt: string;
   lookupCount: number;
+  sources: CardSource[];
+  due: string | null;
+};
+
+export type LibraryContext = {
+  id: string;
+  audio_clip_id: string | null;
+  snippet: string;
+  translation: string | null;
+  note: string | null;
+};
+
+export type LibraryCardDetail = LibraryCard & {
+  spoken: string;
+  audioClipId: string | null;
   contexts: LibraryContext[];
+  notes: string | null;
+  reviewCount: number;
 };

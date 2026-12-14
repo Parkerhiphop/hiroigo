@@ -2,11 +2,8 @@ import {
   AudioLines,
   BookOpen,
   Briefcase,
-  House,
   Library,
-  MessagesSquare,
   ScanSearch,
-  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 
@@ -17,17 +14,19 @@ export type AppNavItem = {
 };
 
 export const APP_NAV: readonly AppNavItem[] = [
-  { href: "/", label: "首頁", icon: House },
-  { href: "/analyze", label: "解析", icon: ScanSearch },
-  { href: "/cards", label: "卡片", icon: Library },
-  { href: "/read", label: "朗讀", icon: AudioLines },
-  { href: "/assistant", label: "助手", icon: Sparkles },
-  { href: "/conversation", label: "對話", icon: MessagesSquare },
+  { href: "/", label: "輸入", icon: ScanSearch },
   { href: "/review", label: "複習", icon: BookOpen },
+  { href: "/shadowing", label: "跟讀", icon: AudioLines },
+  { href: "/cards", label: "卡片", icon: Library },
   { href: "/shukatsu", label: "就活", icon: Briefcase },
 ];
 
 export function isNavItemActive(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
+  if (
+    href === "/shukatsu" &&
+    (pathname === "/interview" || pathname.startsWith("/interview/"))
+  )
+    return true;
   return pathname === href || pathname.startsWith(`${href}/`);
 }

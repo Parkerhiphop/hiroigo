@@ -140,11 +140,11 @@ test("plays an imported card and context clip without TTS generation", async ({
       if (request.method() === "POST" && new URL(request.url()).pathname === "/api/tts")
         generated.push(request.url());
     });
-    await page.goto("/cards");
+    await page.goto(`/cards/${card.data!.id}`);
     const loaded = page.waitForResponse((response) =>
       response.url().endsWith(`/api/tts/audio/${clipId}`),
     );
-    await page.getByRole("button", { name: "朗讀：しけん" }).click();
+    await page.getByRole("button", { name: "發音" }).click();
     expect((await loaded).headers()["content-type"]).toBe("audio/wav");
     await expect(page.getByText("正在播放 Anki 音檔。")).toBeVisible();
     const contextLoaded = page.waitForResponse((response) =>

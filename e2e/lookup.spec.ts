@@ -17,7 +17,7 @@ test("matches a saved card before AI and badges lookup counts", async ({ page })
   await page.getByRole("button", { name: "儲存" }).click();
   await expect(page).toHaveURL(/\/cards$/);
 
-  await page.goto("/analyze");
+  await page.goto("/");
   await page.getByLabel("日文").fill("あきら");
   await expect(page.getByRole("option", { name: /諦める/ })).toBeVisible();
   await expect(page.getByText("沒有想要的？用 AI 解析")).toBeVisible();
@@ -26,13 +26,16 @@ test("matches a saved card before AI and badges lookup counts", async ({ page })
   await shotPair(page, "lookup-matches");
 
   await page.getByLabel("日文").press("Enter");
-  const opened = page.getByRole("article").filter({ hasText: "諦める" });
-  await expect(opened.getByRole("heading", { name: "諦める" })).toBeVisible();
+  await expect(page).toHaveURL(/\/cards\/[a-f\d-]+$/);
+  const title = page.getByRole("heading", { name: "諦める", exact: true, level: 1 });
+  const opened = page.getByRole("main").locator("header").filter({ has: title });
+  await expect(title).toBeVisible();
   await expect(opened.getByText("放棄")).toBeVisible();
   await expect(opened.getByText("查 1")).toBeVisible();
   const afterMatch = await page.request.get("/api/e2e/ai-calls");
   expect(await afterMatch.json()).toMatchObject({ calls: 0 });
 
+  await page.goto("/");
   await page.getByLabel("日文").fill("ぐだぐだ");
   await expect(page.getByText("沒有符合的單字")).toBeVisible();
   await shotPair(page, "lookup-no-match");
@@ -49,7 +52,7 @@ test("matches a saved card before AI and badges lookup counts", async ({ page })
   await page
     .getByLabel("日文")
     .fill("これはテストのための長い文章で、生物という単語を含んでいます。");
-  await page.getByRole("button", { name: "解析", exact: true }).click();
+  await page.getByRole("button", { name: "送出", exact: true }).click();
   await page.getByRole("button", { name: "整句交給 AI" }).click();
   await expect(page.getByText("解析完成：これはテストのための長い文章")).toBeVisible();
   const content = page

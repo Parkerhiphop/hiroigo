@@ -8,6 +8,8 @@ import { AnalyzePanel } from "@/components/analyze/analyze-panel";
 import { analyzeInput } from "@/lib/ai/actions";
 import { openLookupCard, searchLookup, type LookupMatch } from "@/lib/lookup/actions";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+
 vi.mock("@/lib/ai/actions", () => ({
   analyzeInput: vi.fn(),
   saveSuggestedCards: vi.fn(),

@@ -1,7 +1,14 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useActionState } from "react";
+import {
+  useActionState,
+  useCallback,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import {
   JapaneseVoiceNotice,
@@ -122,7 +129,6 @@ function CardFormFields({ onSaved }: { onSaved: () => void }) {
       {type === "vocab" ? (
         <>
           <Field
-            id="lemma"
             name="lemma"
             label="字典形"
             value={fields.lemma}
@@ -131,7 +137,6 @@ function CardFormFields({ onSaved }: { onSaved: () => void }) {
             required
           />
           <Field
-            id="reading"
             name="reading"
             label="讀音"
             value={fields.reading}
@@ -145,7 +150,6 @@ function CardFormFields({ onSaved }: { onSaved: () => void }) {
 
       {type === "grammar" ? (
         <Field
-          id="pattern"
           name="pattern"
           label="句型"
           value={fields.pattern}
@@ -157,7 +161,6 @@ function CardFormFields({ onSaved }: { onSaved: () => void }) {
 
       {type === "sentence" ? (
         <TextField
-          id="text"
           name="text"
           label="句子"
           value={fields.text}
@@ -170,7 +173,6 @@ function CardFormFields({ onSaved }: { onSaved: () => void }) {
       <div className="flex items-end justify-between gap-3">
         <div className="min-w-0 flex-1">
           <Field
-            id="meaningZh"
             name="meaningZh"
             label="中文意思"
             value={fields.meaningZh}
@@ -184,7 +186,6 @@ function CardFormFields({ onSaved }: { onSaved: () => void }) {
       <RateControl value={rate} onChange={setRate} />
 
       <TextField
-        id="notes"
         name="notes"
         label="筆記"
         value={fields.notes}
@@ -192,7 +193,6 @@ function CardFormFields({ onSaved }: { onSaved: () => void }) {
         onChange={(value) => setField("notes", value)}
       />
       <Field
-        id="tags"
         name="tags"
         label="標籤"
         value={fields.tags}
@@ -209,7 +209,6 @@ function CardFormFields({ onSaved }: { onSaved: () => void }) {
           </p>
         </div>
         <TextField
-          id="snippet"
           name="snippet"
           label="例句"
           value={fields.snippet}
@@ -217,7 +216,6 @@ function CardFormFields({ onSaved }: { onSaved: () => void }) {
           onChange={(value) => setField("snippet", value)}
         />
         <Field
-          id="translation"
           name="translation"
           label="例句翻譯"
           value={fields.translation}
@@ -225,7 +223,6 @@ function CardFormFields({ onSaved }: { onSaved: () => void }) {
           onChange={(value) => setField("translation", value)}
         />
         <TextField
-          id="contextNote"
           name="contextNote"
           label="例句備註"
           value={fields.contextNote}
@@ -290,7 +287,6 @@ function isNextRedirect(error: unknown): boolean {
 }
 
 function Field({
-  id,
   name,
   label,
   value,
@@ -300,7 +296,6 @@ function Field({
   placeholder,
   autoComplete,
 }: {
-  id: string;
   name: string;
   label: string;
   value: string;
@@ -310,6 +305,7 @@ function Field({
   placeholder?: string;
   autoComplete?: string;
 }) {
+  const id = useId();
   return (
     <div className="flex flex-col gap-2">
       <Label htmlFor={id}>{label}</Label>
@@ -334,7 +330,6 @@ function Field({
 }
 
 function TextField({
-  id,
   name,
   label,
   value,
@@ -342,7 +337,6 @@ function TextField({
   onChange,
   required,
 }: {
-  id: string;
   name: string;
   label: string;
   value: string;
@@ -350,6 +344,7 @@ function TextField({
   onChange: (value: string) => void;
   required?: boolean;
 }) {
+  const id = useId();
   return (
     <div className="flex flex-col gap-2">
       <Label htmlFor={id}>{label}</Label>

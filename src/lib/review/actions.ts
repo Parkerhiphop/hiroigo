@@ -31,6 +31,8 @@ export async function submitReview(
   const summary = await loadReviewSummary();
   if (!summary) return { ok: false, message: "評分已記下，摘要沒有載入。" };
   revalidatePath("/review");
+  revalidatePath("/");
+  revalidatePath("/cards", "layout");
   return {
     ok: true,
     duplicate: applied.applied.duplicate,
@@ -55,5 +57,6 @@ export async function updateNewPerDay(
     .eq("is_default", true);
   if (error) return { ok: false, message: "每日新卡上限沒有儲存。" };
   revalidatePath("/review");
+  revalidatePath("/");
   return { ok: true };
 }

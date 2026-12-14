@@ -15,7 +15,7 @@ test("generates AI audio once and replays the stored clip", async ({ page }) => 
     if (flag === "true" || flag === "false") synthesized.push(flag === "true");
   });
 
-  await page.goto("/read");
+  await page.goto("/shadowing");
   await page.getByLabel("朗讀文字").fill("Kafka を使っています。React も書きました。");
   await page.getByText("預先產生 AI 語音", { exact: true }).click();
   await page.getByRole("button", { name: "全部生成 AI 語音" }).click();

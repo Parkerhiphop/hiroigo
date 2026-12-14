@@ -4,14 +4,14 @@ import { Suspense } from "react";
 
 import { CardLibrary } from "@/components/cards/card-library";
 import { listCards } from "@/lib/cards/queries";
-import { isCardType, type CardType } from "@/lib/cards/types";
+import { parseCardSearch, type CardSearchParams } from "@/lib/cards/search";
 
 export const metadata: Metadata = { title: "卡片" };
 
 export default function CardsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string | string[] }>;
+  searchParams: Promise<CardSearchParams>;
 }) {
   return (
     <Suspense fallback={<CardsFallback />}>
@@ -23,16 +23,14 @@ export default function CardsPage({
 async function CardsContent({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string | string[] }>;
+  searchParams: Promise<CardSearchParams>;
 }) {
   // Opt out of prerender before Supabase touches the clock. cookies() alone
   // still left Date.now() inside the client during the static pass.
   await connection();
-  const params = await searchParams;
-  const raw = Array.isArray(params.type) ? params.type[0] : params.type;
-  const activeType: CardType | null = raw && isCardType(raw) ? raw : null;
-  const { cards, error } = await listCards(activeType);
-  return <CardLibrary cards={cards} activeType={activeType} error={error} />;
+  const search = parseCardSearch(await searchParams);
+  const library = await listCards(search);
+  return <CardLibrary {...library} search={search} />;
 }
 
 function CardsFallback() {

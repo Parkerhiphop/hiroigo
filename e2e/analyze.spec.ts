@@ -15,10 +15,10 @@ test("paste, keep the new cards, and leave the saved one unchecked", async ({ pa
   await page.getByRole("button", { name: "儲存" }).click();
   await expect(page).toHaveURL(/\/cards$/);
 
-  await page.getByRole("link", { name: "解析" }).click();
-  await expect(page.getByRole("heading", { name: "解析" })).toBeVisible();
+  await page.getByRole("link", { name: "輸入" }).click();
+  await expect(page.getByRole("heading", { name: "今天想查什麼？" })).toBeVisible();
   await page.getByLabel("日文").fill("私は昨日、映画を見ましたでした。");
-  await page.getByRole("button", { name: "解析", exact: true }).click();
+  await page.getByRole("button", { name: "送出", exact: true }).click();
   await page.getByRole("button", { name: "整句交給 AI" }).click();
 
   await expect(
@@ -46,12 +46,10 @@ test("paste, keep the new cards, and leave the saved one unchecked", async ({ pa
   await expect(page.getByText("已儲存 1 張。")).toBeVisible();
 
   await page.goto("/cards");
-  const grammarCard = page.getByRole("article").filter({
-    has: page.getByRole("heading", { name: "〜わけにはいかない" }),
-  });
-  await expect(grammarCard.getByText("今さら断るわけにはいかない。")).toBeVisible();
   await expect(page.getByRole("heading", { name: "生物", exact: true })).toHaveCount(1);
   await expect(page.getByRole("heading", { name: "昨日、映画を見ました。" })).toHaveCount(
     0,
   );
+  await page.getByRole("link", { name: /〜わけにはいかない/ }).click();
+  await expect(page.getByText("今さら断るわけにはいかない。")).toBeVisible();
 });

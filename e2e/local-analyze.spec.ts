@@ -40,9 +40,9 @@ test("matches cards locally before calling AI", async ({ page }) => {
   await page.getByRole("button", { name: "儲存" }).click();
   await expect(page).toHaveURL(/\/cards$/);
 
-  await page.goto("/analyze");
+  await page.goto("/");
   await page.getByLabel("日文").fill("試験を諦めるわけにはいかない。");
-  await page.getByRole("button", { name: "解析", exact: true }).click();
+  await page.getByRole("button", { name: "送出", exact: true }).click();
   await expect(
     page.getByText("本機斷詞完成 · 對到 3 張卡片、0 處還沒對到"),
   ).toBeVisible();
@@ -74,8 +74,8 @@ test("matches cards locally before calling AI", async ({ page }) => {
   await page
     .getByLabel("日文")
     .fill("試験を諦めるわけにはいかない。ぐだぐだしてる場合じゃない。");
-  await page.getByRole("button", { name: "解析", exact: true }).click();
-  await expect(page.getByText("ぐだぐだしてる")).toBeVisible();
+  await page.getByRole("button", { name: "送出", exact: true }).click();
+  await expect(page.getByText("ぐだぐだしてる", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("button", { name: "用 AI 解析沒對到的 2 處" }),
   ).toBeVisible();
@@ -106,7 +106,7 @@ test("matches cards locally before calling AI", async ({ page }) => {
   await page
     .getByLabel("日文")
     .fill("試験を諦めるわけにはいかない。ぐだぐだしてる場合じゃない。");
-  await page.getByRole("button", { name: "解析", exact: true }).click();
+  await page.getByRole("button", { name: "送出", exact: true }).click();
   await expect(
     page.getByText("本機斷詞完成 · 對到 5 張卡片、0 處還沒對到"),
   ).toBeVisible();
@@ -130,9 +130,9 @@ test("matches cards locally before calling AI", async ({ page }) => {
 test("a tokenizer failure can fall back to the whole sentence", async ({ page }) => {
   test.setTimeout(90_000);
   await signIn(page, `local-fail-${Date.now()}@example.com`);
-  await page.goto("/analyze?tokenizer=fail");
+  await page.goto("/?tokenizer=fail");
   await page.getByLabel("日文").fill("試験を諦めるわけにはいかない。");
-  await page.getByRole("button", { name: "解析", exact: true }).click();
+  await page.getByRole("button", { name: "送出", exact: true }).click();
   await expect(
     page.getByText("斷詞沒有準備好。可以重試，或改把整句交給 AI。"),
   ).toBeVisible();
@@ -169,11 +169,14 @@ test("matches a saved word beyond Supabase's first page", async ({ page }) => {
   const { error } = await admin.from("card").insert(cards);
   if (error) throw new Error("could not seed the card library");
 
-  await page.goto("/analyze");
+  await page.goto("/");
   await page.getByLabel("日文").fill("試験を。");
-  await page.getByRole("button", { name: "解析", exact: true }).click();
+  await page.getByRole("button", { name: "送出", exact: true }).click();
   await expect(
     page.getByRole("listitem").filter({ hasText: "試験" }).getByText("卡片"),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: /用 AI 解析沒對到的/ })).toHaveCount(0);
+  await page.getByRole("link", { name: /試験/ }).click();
+  await expect(page).toHaveURL(/\/cards\/[a-f\d-]+$/);
+  await expect(page.getByRole("heading", { name: "試験" })).toBeVisible();
 });

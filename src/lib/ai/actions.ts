@@ -15,6 +15,7 @@ import {
   type SaveActionState,
 } from "@/lib/ai/view";
 import { lookupKeysAfterAnalyze, withoutSkippedKeys } from "@/lib/lookup/keys";
+import { recordLookupInput } from "@/lib/lookup/history";
 import { bumpLookupKeys } from "@/lib/lookup/bump";
 import type { Json } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
@@ -67,6 +68,7 @@ export async function analyzeInput(
     skip,
   );
   const counts = await bumpLookupKeys(supabase, keys);
+  await recordLookupInput(supabase, userId, text);
   return { status: "ok", view: withLookupCounts(result.view, counts) };
 }
 
@@ -127,7 +129,7 @@ export async function saveSuggestedCards(
     else skipped += 1;
   }
 
-  revalidatePath("/cards");
+  revalidatePath("/cards", "layout");
   return { status: "saved", saved, skipped, handledIndexes };
 }
 

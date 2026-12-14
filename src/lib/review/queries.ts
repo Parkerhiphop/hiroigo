@@ -2,10 +2,11 @@ import "server-only";
 
 import { isCardType, type CardType } from "@/lib/cards/types";
 import { weightForCard, type LookupWeightRow } from "@/lib/lookup/rank";
-import { reviewFaces } from "@/lib/review/faces";
+import { reviewFaces, templateFor } from "@/lib/review/faces";
 import {
   buildStudyQueue,
   heldNewCards,
+  isDueToday,
   introducedNewCards,
   type QueueItem,
 } from "@/lib/review/queue";
@@ -24,6 +25,27 @@ import {
   studyDayStart,
 } from "@/lib/time";
 import type { FsrsSnapshot } from "@/lib/fsrs/schedule";
+
+export async function loadReviewOverview(now = new Date()) {
+  const supabase = await createClient();
+  const [deck, states] = await Promise.all([
+    supabase.from("deck").select("new_per_day").eq("is_default", true).maybeSingle(),
+    selectAll(
+      supabase
+        .from("review_state")
+        .select("template, state, due, card!inner(type)")
+        .lt("due", startOfNextAppDay(now).toISOString()),
+      [{ column: "id" }],
+    ),
+  ]);
+  if (deck.error || states.error) return null;
+  // The database has this FK even though it predates the generated relationship types.
+  const dueCount = states.data.filter((row) => {
+    const card = row.card as unknown as { type: CardType };
+    return row.template === templateFor(card.type) && isDueToday(row, now);
+  }).length;
+  return { dueCount, newPerDay: deck.data?.new_per_day ?? 10 };
+}
 
 const EMPTY_COUNTS: RatingCounts = { again: 0, hard: 0, good: 0, easy: 0 };
 
@@ -99,7 +121,8 @@ export async function loadReview(now = new Date()): Promise<ReviewPayload> {
     }
   }
   const stateByCard = new Map<string, NonNullable<typeof states.data>[number]>();
-  for (const state of states.data ?? []) stateByCard.set(state.card_id, state);
+  for (const state of states.data ?? [])
+    stateByCard.set(`${state.card_id}:${state.template}`, state);
   const weightRows: LookupWeightRow[] = (lookups.data ?? []).map((row) => ({
     cardId: row.card_id,
     kind: row.kind === "grammar" ? "grammar" : "vocab",
@@ -126,9 +149,8 @@ export async function loadReview(now = new Date()): Promise<ReviewPayload> {
       translation: context?.translation ?? null,
     });
     const weight = weightForCard(row, weightRows);
-    const state = stateByCard.get(row.id);
-    const fsrs =
-      state && state.template === faces.template ? snapshotFromState(state) : null;
+    const state = stateByCard.get(`${row.id}:${faces.template}`);
+    const fsrs = state ? snapshotFromState(state) : null;
     const card: StudyCard = {
       id: row.id,
       type: row.type,

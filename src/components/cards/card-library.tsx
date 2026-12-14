@@ -1,208 +1,181 @@
-"use client";
-
-import { useState } from "react";
 import Link from "next/link";
 
-import { buttonVariants } from "@/components/ui/button";
-import { LookupBadge, LookupLegend } from "@/components/lookup-badge";
-import { TtsEngineNotice } from "@/components/tts/engine-notice";
-import {
-  JapaneseVoiceNotice,
-  JapaneseVoiceSelect,
-  RateControl,
-  RegenerateButton,
-  SpeakButton,
-} from "@/components/tts/speak-button";
-import { cardSpokenText } from "@/lib/cards/spoken";
-import { CARD_TYPE_LABEL, type CardType } from "@/lib/cards/types";
-import type { LibraryCard } from "@/lib/cards/library";
-
-const FILTERS: { href: string; label: string; type: CardType | null }[] = [
-  { href: "/cards", label: "全部", type: null },
-  { href: "/cards?type=vocab", label: "單字", type: "vocab" },
-  { href: "/cards?type=grammar", label: "文法", type: "grammar" },
-  { href: "/cards?type=sentence", label: "句子", type: "sentence" },
-];
+import { CardSourceSelect } from "@/components/cards/card-source-select";
+import { CardTags } from "@/components/cards/card-tags";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import type { CardSource, LibraryCard } from "@/lib/cards/library";
+import { CARD_PAGE_SIZE, cardSearchHref, type CardSearch } from "@/lib/cards/search";
+import { CARD_TYPES, CARD_TYPE_LABEL } from "@/lib/cards/types";
+import { formatAppDateTime } from "@/lib/time";
 
 export function CardLibrary({
   cards,
-  activeType,
+  count,
+  search,
+  sources,
   error,
 }: {
   cards: LibraryCard[];
-  activeType: CardType | null;
+  count: number;
+  search: CardSearch;
+  sources: CardSource[];
   error: string | null;
 }) {
-  const [rate, setRate] = useState(1);
-  const [voiceURI, setVoiceURI] = useState("");
-
+  const maxPage = Math.ceil(count / CARD_PAGE_SIZE);
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-display text-4xl tracking-tight">卡片</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {cards.length === 0 ? "還沒有卡片" : `${cards.length} 張，新的在前面`}
-          </p>
-        </div>
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-4xl tracking-tight">卡片</h1>
         <div className="flex flex-wrap gap-2">
-          <Link
-            href="/cards/imports"
-            className={buttonVariants({ variant: "outline", className: "h-11" })}
-          >
-            匯入紀錄
-          </Link>
-          <Link
-            href="/cards/new"
-            className="inline-flex h-11 items-center rounded-lg bg-primary px-3 text-sm font-medium text-primary-foreground"
-          >
+          <Link href="/cards/new" className={buttonVariants({ variant: "ghost" })}>
             新增卡片
+          </Link>
+          <Link href="/cards/imports" className={buttonVariants({ variant: "outline" })}>
+            匯入紀錄
           </Link>
         </div>
       </header>
 
-      <nav aria-label="卡片種類" className="flex flex-wrap gap-2">
-        {FILTERS.map((filter) => {
-          const active = filter.type === activeType;
-          return (
-            <Link
-              key={filter.label}
-              href={filter.href}
-              aria-current={active ? "page" : undefined}
-              className={`rounded-full border px-3 py-1.5 text-sm ${
-                active
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border bg-card text-foreground"
-              }`}
-            >
-              {filter.label}
-            </Link>
-          );
-        })}
-      </nav>
-
-      <div className="flex flex-col gap-3">
-        <RateControl value={rate} onChange={setRate} />
-        <p className="text-xs text-muted-foreground">
-          語速只改變播放速度，不會重新產生 AI 語音。
-        </p>
-        <JapaneseVoiceSelect value={voiceURI} onChange={setVoiceURI} />
-        <JapaneseVoiceNotice />
-        <TtsEngineNotice />
-      </div>
-
-      {cards.some((card) => card.lookupCount > 0) ? <LookupLegend /> : null}
+      <form action="/cards" className="flex flex-col gap-3" key={cardSearchHref(search)}>
+        {search.type && <input type="hidden" name="type" value={search.type} />}
+        <div className="flex gap-2">
+          <Input
+            name="q"
+            type="search"
+            defaultValue={search.q}
+            aria-label="搜尋卡片"
+            placeholder="搜尋日文、讀音、中文…"
+            className="h-11"
+          />
+          <Button type="submit" variant="outline" className="h-11">
+            搜尋
+          </Button>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <nav aria-label="卡片種類" className="flex flex-wrap gap-2">
+            {[null, ...CARD_TYPES].map((type) => (
+              <Link
+                key={type ?? "all"}
+                href={cardSearchHref({ ...search, type, page: 1 })}
+                scroll={false}
+                aria-current={type === search.type ? "page" : undefined}
+                className={buttonVariants({
+                  variant: type === search.type ? "default" : "outline",
+                  size: "sm",
+                  className: "min-h-9 rounded-full",
+                })}
+              >
+                {type ? CARD_TYPE_LABEL[type] : "全部"}
+              </Link>
+            ))}
+          </nav>
+          <CardSourceSelect sources={sources} value={search.source ?? ""} />
+        </div>
+      </form>
 
       {error ? (
-        <p
-          className="rounded-xl border border-destructive/30 bg-card px-4 py-3 text-sm"
-          role="alert"
-        >
+        <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
-      ) : null}
-
-      {cards.length === 0 && !error ? (
-        <p className="rounded-xl border border-dashed border-border bg-card px-4 py-3 text-sm text-muted-foreground">
-          把遇到的單字、句型或句子加進來。同一張卡片不會存兩次。
-        </p>
       ) : (
-        <ul className="flex flex-col gap-3">
-          {cards.map((card) => (
-            <li key={card.id}>
-              <CardRow card={card} rate={rate} voiceURI={voiceURI} />
-            </li>
-          ))}
-        </ul>
+        <>
+          <p role="status" className="text-sm text-muted-foreground">
+            符合 {count.toLocaleString("zh-TW")} 張
+          </p>
+          {count === 0 ? (
+            <div className="rounded-2xl border bg-muted/50 px-4 py-6 text-center">
+              <p className="font-medium wrap-anywhere">
+                {search.q ? `沒有符合「${search.q}」的卡片` : "沒有符合的卡片"}
+              </p>
+              {search.q && (
+                <Link
+                  className={buttonVariants({ variant: "outline", className: "mt-3" })}
+                  href={`/?${new URLSearchParams({ q: search.q })}`}
+                >
+                  在輸入分頁查
+                </Link>
+              )}
+            </div>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {cards.map((card) => (
+                <li key={card.id}>
+                  <CardRow card={card} search={search} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {maxPage > 1 || search.page > 1 ? (
+            <nav
+              aria-label="卡片分頁"
+              className="flex flex-wrap items-center gap-3 text-sm"
+            >
+              {search.page > 1 && (
+                <Link
+                  href={cardSearchHref({
+                    ...search,
+                    page: Math.max(1, Math.min(maxPage, search.page - 1)),
+                  })}
+                  className={buttonVariants({ variant: "outline" })}
+                >
+                  上一頁
+                </Link>
+              )}
+              {search.page <= maxPage && (
+                <span>
+                  第 {search.page} / {maxPage} 頁
+                </span>
+              )}
+              {search.page < maxPage && (
+                <Link
+                  href={cardSearchHref({ ...search, page: search.page + 1 })}
+                  className={buttonVariants({ variant: "outline" })}
+                >
+                  下一頁
+                </Link>
+              )}
+            </nav>
+          ) : null}
+        </>
       )}
     </div>
   );
 }
 
-function CardRow({
-  card,
-  rate,
-  voiceURI,
-}: {
-  card: LibraryCard;
-  rate: number;
-  voiceURI: string;
-}) {
-  const spoken = cardSpokenText(card);
+function CardRow({ card, search }: { card: LibraryCard; search: CardSearch }) {
+  const libraryHref = cardSearchHref(search);
+  const href =
+    libraryHref === "/cards"
+      ? `/cards/${card.id}`
+      : `/cards/${card.id}?${new URLSearchParams({ from: libraryHref })}`;
   return (
-    <article className="rounded-2xl border border-border bg-card px-4 py-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-primary">{CARD_TYPE_LABEL[card.type]}</p>
-          <div className="mt-1 flex items-center gap-2">
-            <h2 className="text-2xl leading-snug tracking-tight break-words">
-              {headline(card)}
+    <article>
+      <Link
+        href={href}
+        className="block rounded-xl border bg-card px-3 py-3 hover:bg-muted/50 sm:px-4"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+            <h2 lang="ja" className="text-lg font-medium wrap-anywhere">
+              {card.front}
             </h2>
-            <LookupBadge count={card.lookupCount} />
+            {card.reading && (
+              <span lang="ja" className="text-sm text-muted-foreground wrap-anywhere">
+                {card.reading}
+              </span>
+            )}
           </div>
-          {card.type === "vocab" && card.reading ? (
-            <p className="mt-1 text-sm text-muted-foreground">{card.reading}</p>
-          ) : null}
+          <CardTags type={card.type} lookupCount={card.lookupCount} />
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-2">
-          <SpeakButton
-            text={spoken}
-            rate={rate}
-            voiceURI={voiceURI || undefined}
-            audioClipId={card.audioClipId}
-          />
-          {!card.audioClipId && <RegenerateButton text={spoken} rate={rate} />}
+        <div className="mt-1 flex flex-wrap justify-between gap-x-3 gap-y-1 text-sm text-muted-foreground">
+          {card.meaningZh && <p className="min-w-0 wrap-anywhere">{card.meaningZh}</p>}
+          <p className="min-w-0 text-xs wrap-anywhere">
+            {card.sources.map(({ label }) => label).join("、")} ·{" "}
+            {card.due ? `下次 ${formatAppDateTime(card.due)}` : "尚未複習"}
+          </p>
         </div>
-      </div>
-      {card.meaningZh ? <p className="mt-3 text-sm leading-6">{card.meaningZh}</p> : null}
-      {card.notes && (
-        <p className="mt-3 text-sm leading-6 whitespace-pre-wrap">{card.notes}</p>
-      )}
-      {card.tags.length > 0 ? (
-        <ul className="mt-3 flex flex-wrap gap-1.5">
-          {card.tags.map((tag) => (
-            <li
-              key={tag}
-              className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground"
-            >
-              {tag}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {card.contexts.length > 0 ? (
-        <ul className="mt-3 flex flex-col gap-2">
-          {card.contexts.map((context) => (
-            <li
-              key={context.id}
-              className="rounded-xl bg-muted px-3 py-2 text-sm leading-6"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <p className="min-w-0 whitespace-pre-wrap break-words">
-                  {context.snippet}
-                </p>
-                {context.audioClipId && (
-                  <SpeakButton
-                    text={context.snippet}
-                    rate={rate}
-                    voiceURI={voiceURI || undefined}
-                    audioClipId={context.audioClipId}
-                  />
-                )}
-              </div>
-              {context.translation ? (
-                <p className="text-muted-foreground">{context.translation}</p>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      </Link>
     </article>
   );
-}
-
-function headline(card: LibraryCard): string {
-  if (card.type === "vocab") return card.lemma ?? "";
-  if (card.type === "grammar") return card.pattern ?? "";
-  return card.text ?? "";
 }

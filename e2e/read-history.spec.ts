@@ -18,7 +18,7 @@ test("saves a passage, replays stored audio, then renames and confirms delete", 
     if (flag === "true" || flag === "false") synthesized.push(flag === "true");
   });
 
-  await page.goto("/read");
+  await page.goto("/shadowing");
   const passage = "おはようございます。";
   await page.getByLabel("朗讀文字").fill(passage);
   await page.getByRole("button", { name: "播放", exact: true }).click();
@@ -73,7 +73,7 @@ test("keeps an optional title and shows the soft length guide", async ({ page })
   test.setTimeout(90_000);
   await page.setExtraHTTPHeaders({ "x-tts-provider": "fake" });
   await signIn(page, `title-${Date.now()}@example.com`);
-  await page.goto("/read");
+  await page.goto("/shadowing");
 
   const title = page.getByLabel("標題（選填）");
   const script = page.getByLabel("朗讀文字");
@@ -132,7 +132,7 @@ test("expands cards independently and edits the passage in place", async ({ page
     ttsTexts.push(body.text ?? "");
   });
 
-  await page.goto("/read");
+  await page.goto("/shadowing");
   const first = "おはようございます。\n\n今日は   いい天気です。";
   const second = "こんばんは。明日も頑張ります。";
   await page.getByLabel("標題（選填）").fill("朝");
@@ -230,7 +230,7 @@ test("refuses an edit that copies another passage", async ({ page }) => {
   test.setTimeout(90_000);
   await page.setExtraHTTPHeaders({ "x-tts-provider": "fake" });
   await signIn(page, `conflict-${Date.now()}@example.com`);
-  await page.goto("/read");
+  await page.goto("/shadowing");
 
   await page.getByLabel("標題（選填）").fill("甲");
   await page.getByLabel("朗讀文字").fill("甲の文章です。");
@@ -284,7 +284,7 @@ test("keeps an edited passage when the daily voice cap is spent", async ({ page 
     if (flag === "true" || flag === "false") synthesized.push(flag === "true");
   });
 
-  await page.goto("/read");
+  await page.goto("/shadowing");
   await page.getByLabel("標題（選填）").fill("上限");
   await page.getByLabel("朗讀文字").fill("おはようございます。");
   await page.getByRole("button", { name: "播放", exact: true }).click();
@@ -334,7 +334,7 @@ async function shot(page: Page, name: string) {
 test("a new passage does not inherit the reopened record title", async ({ page }) => {
   await page.setExtraHTTPHeaders({ "x-tts-provider": "fake" });
   await signIn(page, `fresh-title-${Date.now()}@example.com`);
-  await page.goto("/read");
+  await page.goto("/shadowing");
   await page.getByLabel("朗讀文字").fill("最初の文章です。");
   await page.getByLabel("標題（選填）").fill("前のタイトル");
   await page.getByRole("button", { name: "播放", exact: true }).click();

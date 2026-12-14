@@ -71,7 +71,7 @@ export async function startReadingSession(
       .update({ last_played_at: playedAt, title: nextTitle })
       .eq("id", existing.id);
     if (error) return { ok: false, message: "朗讀紀錄沒有更新。" };
-    revalidatePath("/read");
+    revalidatePath("/shadowing");
     return {
       ok: true,
       session: { ...toView(existing), title: nextTitle, lastPlayedAt: playedAt },
@@ -104,7 +104,7 @@ export async function startReadingSession(
         .update({ last_played_at: playedAt, title: racedTitle })
         .eq("id", winner.id);
       if (updateError) return { ok: false, message: "朗讀紀錄沒有更新。" };
-      revalidatePath("/read");
+      revalidatePath("/shadowing");
       return {
         ok: true,
         session: { ...toView(winner), title: racedTitle, lastPlayedAt: playedAt },
@@ -112,7 +112,7 @@ export async function startReadingSession(
     }
   }
   if (error || !data) return { ok: false, message: "朗讀紀錄沒有寫入。" };
-  revalidatePath("/read");
+  revalidatePath("/shadowing");
   return { ok: true, session: toView(data) };
 }
 
@@ -155,7 +155,7 @@ export async function updateReadingSession(
     };
   }
   if (error || !data) return { ok: false, message: "話稿沒有更新。" };
-  revalidatePath("/read");
+  revalidatePath("/shadowing");
   return { ok: true, session: toView(data) };
 }
 
@@ -173,7 +173,7 @@ export async function renameReadingSession(
     .update({ title: next })
     .eq("id", id);
   if (error) return { ok: false, message: "標題沒有更新。" };
-  revalidatePath("/read");
+  revalidatePath("/shadowing");
   return { ok: true, title: next };
 }
 
@@ -186,7 +186,7 @@ export async function deleteReadingSession(
   if (!userId) return { ok: false, message: "請先登入。" };
   const { error } = await supabase.from("reading_session").delete().eq("id", id);
   if (error) return { ok: false, message: "沒有刪除這段朗讀。" };
-  revalidatePath("/read");
+  revalidatePath("/shadowing");
   return { ok: true };
 }
 

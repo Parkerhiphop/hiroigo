@@ -9,10 +9,10 @@ test("adding the same card offers a merge and keeps both contexts", async ({ pag
   await signIn(page, email);
 
   await page.goto("/cards/new");
-  await page.getByLabel("字典形").fill("生物");
-  await page.getByLabel("讀音").fill("せいぶつ");
-  await page.getByLabel("中文意思").fill("生物、生命");
-  await page.getByLabel("例句", { exact: true }).fill("生物学は面白い。");
+  await page.getByRole("textbox", { name: "字典形", exact: true }).fill("生物");
+  await page.getByRole("textbox", { name: "讀音", exact: true }).fill("せいぶつ");
+  await page.getByRole("textbox", { name: "中文意思", exact: true }).fill("生物、生命");
+  await page.getByRole("textbox", { name: "例句", exact: true }).fill("生物学は面白い。");
   await page.getByRole("button", { name: "儲存" }).click();
 
   await expect(page).toHaveURL(/\/cards$/);
@@ -20,19 +20,27 @@ test("adding the same card offers a merge and keeps both contexts", async ({ pag
     has: page.getByRole("heading", { name: "生物", exact: true }),
   });
   await expect(card.getByText("生物、生命")).toBeVisible();
-  await expect(card.getByText("生物学は面白い。")).toBeVisible();
+  await page.getByRole("link", { name: /生物/ }).click();
+  await expect(page.getByText("生物学は面白い。")).toBeVisible();
+  await page.getByRole("link", { name: /卡片庫/ }).click();
   await maybeShot(page, "s1-cards-mobile");
 
   // Client navigation, so the preserved new-card route is what comes back.
   await page.getByRole("link", { name: "新增卡片" }).click();
   await expect(page).toHaveURL(/\/cards\/new$/);
-  await expect(page.getByLabel("字典形")).toHaveValue("");
-  await expect(page.getByLabel("例句", { exact: true })).toHaveValue("");
+  await expect(page.getByRole("textbox", { name: "字典形", exact: true })).toHaveValue(
+    "",
+  );
+  await expect(page.getByRole("textbox", { name: "例句", exact: true })).toHaveValue("");
 
-  await page.getByLabel("字典形").fill("生物");
-  await page.getByLabel("讀音").fill("セイブツ");
-  await page.getByLabel("中文意思").fill("這不該蓋掉原本的意思");
-  await page.getByLabel("例句", { exact: true }).fill("生物の授業がある。");
+  await page.getByRole("textbox", { name: "字典形", exact: true }).fill("生物");
+  await page.getByRole("textbox", { name: "讀音", exact: true }).fill("セイブツ");
+  await page
+    .getByRole("textbox", { name: "中文意思", exact: true })
+    .fill("這不該蓋掉原本的意思");
+  await page
+    .getByRole("textbox", { name: "例句", exact: true })
+    .fill("生物の授業がある。");
   await page.getByRole("button", { name: "儲存" }).click();
 
   await expect(page.getByText("已收藏", { exact: true })).toBeVisible();
@@ -46,8 +54,12 @@ test("adding the same card offers a merge and keeps both contexts", async ({ pag
 
   await expect(page).toHaveURL(/\/cards$/);
   await expect(card.getByRole("heading", { name: "生物", exact: true })).toHaveCount(1);
-  await expect(card.getByText("生物学は面白い。")).toBeVisible();
-  await expect(card.getByText("生物の授業がある。")).toBeVisible();
   await expect(card.getByText("生物、生命")).toBeVisible();
-  await expect(card.getByText("這不該蓋掉原本的意思")).toHaveCount(0);
+  await card.getByRole("link", { name: /生物/ }).click();
+  const examples = page.getByRole("region", { name: "例句" });
+  await expect(examples.getByText("生物学は面白い。")).toBeVisible();
+  await expect(examples.getByText("生物の授業がある。")).toBeVisible();
+  await expect(
+    page.getByText("這不該蓋掉原本的意思").filter({ visible: true }),
+  ).toHaveCount(0);
 });

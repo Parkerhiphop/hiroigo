@@ -352,7 +352,7 @@ function Empty({
       <p className="text-sm text-muted-foreground">{detail}</p>
       <div className="flex flex-wrap justify-center gap-2">
         <Link
-          href="/analyze"
+          href="/"
           className="inline-flex h-10 items-center rounded-lg border px-3 text-sm"
         >
           去解析

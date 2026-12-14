@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 
 import { ReadAloudPlayer } from "@/components/read-aloud/read-aloud-player";
 
-export const metadata: Metadata = { title: "朗讀" };
+export const metadata: Metadata = { title: "跟讀" };
 
-export default function ReadPage() {
+export default function ShadowingPage() {
   return <ReadAloudPlayer />;
 }

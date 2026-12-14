@@ -8,6 +8,7 @@ import {
   proxyDecision,
   type ProxyDecision,
 } from "@/lib/auth/paths";
+import { isCardId } from "@/lib/cards/id";
 import type { Database } from "@/lib/supabase/database.types";
 import { getPublicSupabaseEnv } from "@/lib/supabase/env";
 
@@ -65,6 +66,39 @@ export async function updateSession(request: NextRequest) {
       !error && typeof data?.claims?.sub === "string" && data.claims.sub.length > 0;
   } catch {
     hasUser = false;
+  }
+
+  // Check ownership before a document can start streaming with a 200 status.
+  // The detail page checks RLS again when loading its data and on client navigation.
+  const cardId = pathname.match(/^\/cards\/([^/]+)\/?$/)?.[1];
+  if (
+    hasUser &&
+    cardId &&
+    isCardId(cardId) &&
+    !request.headers.has("rsc") &&
+    (request.method === "GET" || request.method === "HEAD")
+  ) {
+    const { data: card, error } = await supabase
+      .from("card")
+      .select("id")
+      .eq("id", cardId)
+      .maybeSingle();
+    if (!error && !card) {
+      const response = new NextResponse(
+        request.method === "HEAD"
+          ? null
+          : '<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>找不到這個頁面 · 拾い語</title><main><h1>找不到這個頁面</h1><a href="/cards">回卡片庫</a></main></html>',
+        {
+          status: 404,
+          headers: {
+            "content-type": "text/html; charset=utf-8",
+            "cache-control": "private, no-store",
+          },
+        },
+      );
+      copySessionHeaders(supabaseResponse, response);
+      return response;
+    }
   }
 
   return applyDecision(

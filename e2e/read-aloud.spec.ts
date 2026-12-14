@@ -10,7 +10,7 @@ test("read-aloud keeps the draft and advances the highlighted sentence", async (
   test.setTimeout(60_000);
   await installSpeechMock(page);
   await signIn(page, `read-${Date.now()}@example.com`);
-  await page.goto("/read");
+  await page.goto("/shadowing");
 
   const script = "おはようございます。今日はいい天気です。";
   await page.getByLabel("朗讀文字").fill(script);
@@ -40,7 +40,7 @@ test("switches reading modes and practices a selected word in the passage", asyn
   await installSpeechMock(page);
   await signIn(page, `read-mode-${Date.now()}@example.com`);
   await page.route("**/api/tts", (route) => route.fulfill({ status: 503 }));
-  await page.goto("/read");
+  await page.goto("/shadowing");
   const script = "おはようございます。今日はいい天気です。";
   await page.getByLabel("朗讀文字").fill(script);
   await page.getByRole("button", { name: "唸整段", exact: true }).click();

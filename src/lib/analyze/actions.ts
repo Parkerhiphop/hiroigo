@@ -10,6 +10,7 @@ import {
   type UnmatchedSpan,
 } from "@/lib/analyze/match";
 import { bumpLookupKeys } from "@/lib/lookup/bump";
+import { recordLookupInput } from "@/lib/lookup/history";
 import { lookupKeyId, type LookupKind } from "@/lib/lookup/keys";
 import { weightForCard, type LookupWeightRow } from "@/lib/lookup/rank";
 import { selectAll } from "@/lib/supabase/select-all";
@@ -83,6 +84,7 @@ export async function matchLocalSentence(
   const matched = matchSentence(parsed.data.tokens, sentenceCards);
   const keys = lookupKeysForMatches(matched.matches, sentenceCards);
   const counts = await bumpLookupKeys(supabase, keys);
+  await recordLookupInput(supabase, userId, text);
   const matches = matched.matches.map((match) => {
     const key = keys.find((item) => item.cardId === match.cardId);
     if (!key) return match;

@@ -1,6 +1,14 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  redirects() {
+    return [
+      { source: "/analyze", destination: "/", permanent: true },
+      { source: "/assistant", destination: "/?mode=ja", permanent: true },
+      { source: "/conversation", destination: "/?mode=chat", permanent: true },
+      { source: "/read", destination: "/shadowing", permanent: true },
+    ];
+  },
   serverExternalPackages: ["lindera-wasm"],
   cacheComponents: true,
   partialPrefetching: true,
