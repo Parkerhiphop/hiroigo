@@ -9,18 +9,6 @@ Personal Japanese-learning and interview-practice app (code name `hiroigo`). Sli
 - Agent instructions: [AGENTS.md](AGENTS.md)
 - Auth, AI, TTS, and Workers: [docs/auth.md](docs/auth.md), [docs/ai.md](docs/ai.md), [docs/tts.md](docs/tts.md), [docs/cloudflare.md](docs/cloudflare.md)
 
-## Parker 待辦
-
-只列需要你親自處理的事。
-
-- [x] 提供四個含媒體的 Anki 匯出檔，並確認 S3.5b 用本機腳本匯入。細節見 [docs/product/slices/anki-import.md](docs/product/slices/anki-import.md)。
-- [ ] 檢視 [docs/product/slices/s3.md](docs/product/slices/s3.md) 與 [docs/product/slices/anki-import.md](docs/product/slices/anki-import.md) 裡尚未決定的問題。除非你提出不同意見，agent 會依文件中的建議預設實作。
-- [ ] 在 Cloudflare 建立只限 `hiroigo-audio` bucket 的 R2 Object Read & Write API 權杖。
-- [ ] 部署成功後，在自己的終端機執行正式環境 Anki 匯入。
-- [ ] 部署 R1.5 後，在自己的終端機跑一次 `pnpm dict:import -- --production`。沿用 Anki 匯入的 Supabase 環境變數。
-- [ ] 匯入後抽查 20 張卡片，比對單字、讀音、意思、例句與音檔。
-- [ ] R1.6 Google 翻譯：在 Google Cloud 建專案、開啟計費、啟用 Cloud Translation API，建立只能呼叫 Cloud Translation API 的 API key，再執行 `pnpm exec wrangler secret put GOOGLE_TRANSLATE_API_KEY`。之後在正式站輸入字典查不到的詞，按「Google 翻譯」確認拿到繁體中文（R1.6 驗收 13）。
-
 ## Stack
 
 - Next.js App Router, TypeScript (strict), Tailwind CSS, shadcn/ui
