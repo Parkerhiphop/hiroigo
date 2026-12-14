@@ -2,9 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 
-import { costForUsage } from "@/lib/ai/gemini";
+import { logAnalyzeUsage } from "@/lib/ai/usage";
 import { orchestrateAnalyze } from "@/lib/ai/orchestrate";
-import type { AiUsage } from "@/lib/ai/provider";
 import { analyzeMissesUserPrompt } from "@/lib/ai/prompt";
 import { resolveAiProvider } from "@/lib/ai/resolve-provider";
 import { analyzeResponseSchema, type AnalyzeResponse } from "@/lib/ai/schema";
@@ -54,8 +53,7 @@ export async function analyzeInput(
     userPrompt: mode === "misses" ? analyzeMissesUserPrompt(text, misses) : undefined,
     actor: userId,
     lookupSavedKeys: (response) => lookupSavedKeys(supabase, response),
-    log: (usage) =>
-      logUsage(supabase, userId, usage, resolved.provider.id, resolved.provider.model),
+    log: (usage) => logAnalyzeUsage(supabase, userId, usage, resolved.provider),
     store: (output) => storeSource(supabase, userId, text, output),
   });
   if (!result.ok) return { status: "error", message: result.message };
@@ -77,17 +75,10 @@ export async function saveSuggestedCards(
   formData: FormData,
 ): Promise<SaveActionState> {
   const sourceId = String(formData.get("sourceId") ?? "");
-  const indexes = [
-    ...new Set(
-      formData
-        .getAll("index")
-        .map((value) => Number(value))
-        .filter((value) => Number.isInteger(value) && value >= 0),
-    ),
-  ];
-  if (!sourceId || indexes.length === 0) {
-    return { status: "error", message: "先勾選要留下的卡片。" };
-  }
+  const rawIndex = formData.get("index");
+  const index =
+    typeof rawIndex === "string" && /^\d+$/.test(rawIndex) ? Number(rawIndex) : -1;
+  if (!sourceId || index < 0) return { status: "error", message: "找不到這張建議卡片。" };
 
   const supabase = await createClient();
   const userId = await getUserId(supabase);
@@ -103,11 +94,9 @@ export async function saveSuggestedCards(
   const parsed = analyzeResponseSchema.safeParse(source.ai_output);
   if (!parsed.success) return { status: "error", message: "這次解析的格式無法再讀。" };
 
-  const chosen = indexes.flatMap((index) => {
-    const card = parsed.data.suggestedCards[index];
-    return card ? [prepareSuggestion(card, index)] : [];
-  });
-  if (chosen.length === 0) return { status: "error", message: "找不到勾選的卡片。" };
+  const suggestion = parsed.data.suggestedCards[index];
+  if (!suggestion) return { status: "error", message: "找不到這張建議卡片。" };
+  const card = prepareSuggestion(suggestion, index);
 
   const { data: deck, error: deckError } = await supabase
     .from("deck")
@@ -118,19 +107,11 @@ export async function saveSuggestedCards(
     return { status: "error", message: "還沒有預設牌組。請重新登入一次。" };
   }
 
-  let saved = 0;
-  let skipped = 0;
-  const handledIndexes: number[] = [];
-  for (const card of chosen) {
-    const outcome = await insertSuggestedCard(supabase, userId, deck.id, sourceId, card);
-    if (outcome === "error") return { status: "error", message: "有些卡片沒有存成功。" };
-    handledIndexes.push(card.index);
-    if (outcome === "saved") saved += 1;
-    else skipped += 1;
-  }
-
+  const outcome = await insertSuggestedCard(supabase, userId, deck.id, sourceId, card);
+  if (outcome === "error") return { status: "error", message: "卡片沒有存成功。" };
+  revalidatePath("/");
   revalidatePath("/cards", "layout");
-  return { status: "saved", saved, skipped, handledIndexes };
+  return { status: "saved" };
 }
 
 async function lookupSavedKeys(
@@ -151,25 +132,6 @@ async function lookupSavedKeys(
     .in("dedupe_key", keys);
   if (error) return new Set();
   return new Set((data ?? []).map((row) => row.dedupe_key));
-}
-
-async function logUsage(
-  supabase: AppClient,
-  userId: string,
-  usage: AiUsage | null,
-  providerId: string,
-  model: string,
-): Promise<void> {
-  const { error } = await supabase.from("usage_event").insert({
-    user_id: userId,
-    kind: "analyze",
-    provider: usage?.provider ?? providerId,
-    model: usage?.model ?? model,
-    input_tokens: usage?.inputTokens ?? 0,
-    output_tokens: usage?.outputTokens ?? 0,
-    est_cost: costForUsage(usage),
-  });
-  if (error) console.error("Failed to log AI usage:", error.message);
 }
 
 async function storeSource(

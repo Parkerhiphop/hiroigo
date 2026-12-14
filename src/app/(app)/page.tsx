@@ -68,18 +68,11 @@ async function TodayReview() {
           今日複習
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          {overview ? (
-            <>
-              {overview.dueCount > 0
-                ? `${overview.dueCount} 張到期`
-                : "今天沒有要複習的卡片"}
-              {" · 新卡上限 "}
-              {overview.newPerDay}
-              {" 張"}
-            </>
-          ) : (
-            "複習沒有載入成功。"
-          )}
+          {overview
+            ? overview.dueCount + overview.newCount > 0
+              ? `${overview.dueCount} 張到期 · ${overview.newCount} 張新卡`
+              : "今天沒有要複習的卡片"
+            : "複習沒有載入成功。"}
         </p>
       </div>
       <Link className={buttonVariants({ variant: "outline" })} href="/review">

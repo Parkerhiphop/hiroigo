@@ -36,12 +36,12 @@ test("matches a saved card before AI and badges lookup counts", async ({ page })
   expect(await afterMatch.json()).toMatchObject({ calls: 0 });
 
   await page.goto("/");
-  await page.getByLabel("日文").fill("ぐだぐだ");
-  await expect(page.getByText("沒有符合的單字")).toBeVisible();
+  await page.getByLabel("日文").fill("ぬぺぽぴ");
+  await expect(page.getByText("沒有符合的卡片，字典也查不到")).toBeVisible();
   await shotPair(page, "lookup-no-match");
   await page.getByLabel("日文").press("Enter");
-  await expect(page.getByText("解析完成：ぐだぐだ")).toBeVisible();
-  const word = page.getByRole("listitem").filter({ hasText: "ぐだぐだ" });
+  await expect(page.getByText("解析完成：ぬぺぽぴ")).toBeVisible();
+  const word = page.getByRole("listitem").filter({ hasText: "ぬぺぽぴ" });
   await expect(word.getByText("查 1")).toBeVisible();
   await expect(page.getByText("常查未收藏")).toHaveCount(0);
   await shotPair(page, "lookup-ai-badge");

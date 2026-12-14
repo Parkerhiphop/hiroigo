@@ -6,6 +6,7 @@ import {
   introducedNewCards,
   isDueToday,
   nextReadyCard,
+  remainingNewCards,
   type QueueItem,
 } from "@/lib/review/queue";
 import { selectAll } from "@/lib/supabase/select-all";
@@ -200,4 +201,11 @@ describe("nextReadyCard", () => {
   test("returns null when the queue is empty", () => {
     expect(nextReadyCard([], NOW)).toBeNull();
   });
+});
+
+test("remaining new cards are limited by both available cards and today's quota", () => {
+  expect(remainingNewCards(30, 10, 3)).toBe(7);
+  expect(remainingNewCards(2, 10, 3)).toBe(2);
+  expect(remainingNewCards(30, 10, 12)).toBe(0);
+  expect(remainingNewCards(0, 10, 0)).toBe(0);
 });

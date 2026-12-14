@@ -5,8 +5,23 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { AnalyzePanel } from "@/components/analyze/analyze-panel";
-import { analyzeInput } from "@/lib/ai/actions";
-import { openLookupCard, searchLookup, type LookupMatch } from "@/lib/lookup/actions";
+import { analyzeInput, saveSuggestedCards } from "@/lib/ai/actions";
+import { saveDictionaryCard, type DictionaryCardState } from "@/lib/dictionary/actions";
+import {
+  openLookupCard,
+  searchLookup,
+  type LookupMatch,
+  type LookupResult,
+} from "@/lib/lookup/actions";
+
+vi.mock("@/components/tts/speak-button", () => ({
+  RateControl: () => null,
+  SpeakButton: () => null,
+}));
+vi.mock("@/lib/tokenize/load", async () => {
+  const { fakeTokenizer } = await import("@/lib/tokenize/fake");
+  return { loadTokenizer: async () => fakeTokenizer };
+});
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
@@ -14,6 +29,7 @@ vi.mock("@/lib/ai/actions", () => ({
   analyzeInput: vi.fn(),
   saveSuggestedCards: vi.fn(),
 }));
+vi.mock("@/lib/dictionary/actions", () => ({ saveDictionaryCard: vi.fn() }));
 vi.mock("@/lib/analyze/actions", () => ({ matchLocalSentence: vi.fn() }));
 vi.mock("@/lib/lookup/actions", () => ({
   searchLookup: vi.fn(),
@@ -41,10 +57,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function renderLookup() {
+function renderLookup(query = "あきら") {
   render(<AnalyzePanel />);
   const input = screen.getByRole("textbox", { name: "日文" });
-  fireEvent.change(input, { target: { value: "あきら" } });
+  fireEvent.change(input, { target: { value: query } });
   return input;
 }
 
@@ -55,10 +71,10 @@ async function finishDebounce() {
 test.each([{ isComposing: true }, { keyCode: 229 }])(
   "leaves IME Enter to the input method (%j)",
   async (imeEvent) => {
-    vi.mocked(searchLookup).mockResolvedValue([]);
-    const input = renderLookup();
+    vi.mocked(searchLookup).mockResolvedValue({ matches: [], dictionary: [] });
+    const input = renderLookup("ぬぺぽぴ");
     await finishDebounce();
-    expect(screen.getByText("沒有符合的單字")).toBeTruthy();
+    expect(screen.getByText("沒有符合的卡片，字典也查不到")).toBeTruthy();
 
     expect(fireEvent.keyDown(input, { key: "Enter", ...imeEvent })).toBe(true);
     expect(HTMLFormElement.prototype.requestSubmit).not.toHaveBeenCalled();
@@ -67,7 +83,7 @@ test.each([{ isComposing: true }, { keyCode: 229 }])(
 );
 
 test("leaves IME arrow keys to the input method without moving the selection", async () => {
-  vi.mocked(searchLookup).mockResolvedValue([savedMatch]);
+  vi.mocked(searchLookup).mockResolvedValue({ matches: [savedMatch], dictionary: [] });
   const input = renderLookup();
   await finishDebounce();
 
@@ -80,7 +96,7 @@ test("leaves IME arrow keys to the input method without moving the selection", a
 });
 
 test("ignores Enter during the debounce and while the lookup is in flight", async () => {
-  const lookup = Promise.withResolvers<LookupMatch[]>();
+  const lookup = Promise.withResolvers<LookupResult>();
   vi.mocked(searchLookup).mockReturnValue(lookup.promise);
   const input = renderLookup();
 
@@ -93,22 +109,100 @@ test("ignores Enter during the debounce and while the lookup is in flight", asyn
   expect(analyzeInput).not.toHaveBeenCalled();
   expect(openLookupCard).not.toHaveBeenCalled();
 
-  await act(async () => lookup.resolve([savedMatch]));
+  await act(async () => lookup.resolve({ matches: [savedMatch], dictionary: [] }));
   expect(screen.getByRole("option", { selected: true }).textContent).toContain("諦める");
 });
 
 test("discards a late response for an older query", async () => {
-  const older = Promise.withResolvers<LookupMatch[]>();
-  vi.mocked(searchLookup).mockReturnValueOnce(older.promise).mockResolvedValueOnce([]);
+  const older = Promise.withResolvers<LookupResult>();
+  vi.mocked(searchLookup)
+    .mockReturnValueOnce(older.promise)
+    .mockResolvedValueOnce({ matches: [], dictionary: [] });
   const input = renderLookup();
   await finishDebounce();
 
-  fireEvent.change(input, { target: { value: "ぐだぐだ" } });
+  fireEvent.change(input, { target: { value: "ぬぺぽぴ" } });
   await finishDebounce();
-  expect(searchLookup).toHaveBeenLastCalledWith("ぐだぐだ");
-  expect(screen.getByText("沒有符合的單字")).toBeTruthy();
+  expect(searchLookup).toHaveBeenLastCalledWith("ぬぺぽぴ");
+  expect(screen.getByText("沒有符合的卡片，字典也查不到")).toBeTruthy();
 
-  await act(async () => older.resolve([savedMatch]));
+  await act(async () => older.resolve({ matches: [savedMatch], dictionary: [] }));
   expect(screen.queryByRole("option", { name: /諦める/ })).toBeNull();
-  expect(screen.getByText("沒有符合的單字")).toBeTruthy();
+  expect(screen.getByText("沒有符合的卡片，字典也查不到")).toBeTruthy();
+});
+
+test("saves one suggested card and replaces its plus with the saved status", async () => {
+  vi.mocked(analyzeInput).mockResolvedValue({
+    status: "ok",
+    view: {
+      sourceId: "test-source",
+      summaryZh: "解析完成",
+      words: [],
+      grammarPoints: [],
+      corrections: [],
+      register: null,
+      suggestions: ["試験", "昨日、映画を見ました。"].map((headline, index) => ({
+        index,
+        type: index ? "sentence" : "vocab",
+        typeLabel: index ? "句子" : "單字",
+        headline,
+        reading: "",
+        meaningZh: "測試",
+        notes: "",
+        spoken: headline,
+        saved: false,
+      })),
+    },
+  });
+  vi.mocked(saveSuggestedCards).mockResolvedValue({ status: "saved" });
+  const { container } = render(<AnalyzePanel />);
+  fireEvent.change(screen.getByRole("textbox", { name: "日文" }), {
+    target: { value: "試験" },
+  });
+  vi.mocked(searchLookup).mockResolvedValue({ matches: [], dictionary: [] });
+  await finishDebounce();
+  await act(async () => fireEvent.submit(container.querySelector("form")!));
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  const sentence = screen.getByRole("button", { name: "收藏：昨日、映画を見ました。" });
+  await act(async () => fireEvent.submit(sentence.closest("form")!));
+  expect(vi.mocked(saveSuggestedCards).mock.calls[0]?.[1].getAll("index")).toEqual(["1"]);
+  expect(screen.getByText("✓ 已收藏")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "收藏：試験" })).toBeTruthy();
+});
+
+test("opens the prefilled manual form after a failed dictionary completion", async () => {
+  const result = Promise.withResolvers<DictionaryCardState>();
+  vi.mocked(saveDictionaryCard)
+    .mockReturnValueOnce(result.promise)
+    .mockResolvedValueOnce({ status: "added", cardId: "manual-card" });
+  vi.mocked(searchLookup).mockResolvedValue({
+    matches: [],
+    dictionary: [
+      {
+        id: "dict-id",
+        writing: "忖度",
+        reading: "そんたく",
+        pos: ["n"],
+        gloss: "surmise",
+        common: true,
+      },
+    ],
+  });
+  render(<AnalyzePanel initialInput="忖度" />);
+  await finishDebounce();
+  const add = screen.getByRole("button", { name: "加入卡片：忖度" });
+  await act(async () => fireEvent.submit(add.closest("form")!));
+  expect(screen.getByRole("button", { name: "建立中…" })).toBeTruthy();
+  await act(async () => result.resolve({ status: "manual" }));
+  expect(screen.getByLabelText<HTMLInputElement>("寫法").value).toBe("忖度");
+  expect(screen.getByLabelText<HTMLInputElement>("讀音").value).toBe("そんたく");
+  const meaning = screen.getByLabelText<HTMLInputElement>("中文意思");
+  expect(meaning.value).toBe("");
+  expect(meaning.placeholder).toBe("surmise");
+  fireEvent.change(meaning, { target: { value: "揣測" } });
+  await act(async () => fireEvent.submit(meaning.form!));
+  expect(vi.mocked(saveDictionaryCard).mock.calls[1]?.[3].get("meaningZh")).toBe("揣測");
+  expect(screen.getByRole("link", { name: "查看卡片" }).getAttribute("href")).toBe(
+    "/cards/manual-card",
+  );
 });

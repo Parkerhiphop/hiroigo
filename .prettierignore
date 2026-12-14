@@ -13,3 +13,7 @@ public/icons
 src/app/icon.png
 src/app/apple-icon.png
 next-env.d.ts
+
+# Approved wireframe is kept byte-for-byte
+docs/product/slices/r1.5-wireframes.html
+.cache

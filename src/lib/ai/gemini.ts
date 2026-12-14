@@ -44,7 +44,7 @@ export class GeminiAiProvider implements AiProvider {
         system: request.system,
         parts: [{ text: request.user }],
         jsonSchema: request.jsonSchema,
-        maxOutputTokens: 8192,
+        maxOutputTokens: request.task === "dictionary_card" ? 512 : 8192,
       }),
       20_000,
     );

@@ -8,6 +8,7 @@ import {
   heldNewCards,
   isDueToday,
   introducedNewCards,
+  remainingNewCards,
   type QueueItem,
 } from "@/lib/review/queue";
 import type {
@@ -28,23 +29,38 @@ import type { FsrsSnapshot } from "@/lib/fsrs/schedule";
 
 export async function loadReviewOverview(now = new Date()) {
   const supabase = await createClient();
-  const [deck, states] = await Promise.all([
+  const [deck, cards, states, logs] = await Promise.all([
     supabase.from("deck").select("new_per_day").eq("is_default", true).maybeSingle(),
+    selectAll(supabase.from("card").select("id, type"), [{ column: "id" }]),
+    selectAll(supabase.from("review_state").select("card_id, template, state, due"), [
+      { column: "id" },
+    ]),
     selectAll(
       supabase
-        .from("review_state")
-        .select("template, state, due, card!inner(type)")
-        .lt("due", startOfNextAppDay(now).toISOString()),
+        .from("review_log")
+        .select("state_before, reviewed_at")
+        .eq("state_before", 0)
+        .gte("reviewed_at", studyDayStart(now)),
       [{ column: "id" }],
     ),
   ]);
-  if (deck.error || states.error) return null;
-  // The database has this FK even though it predates the generated relationship types.
-  const dueCount = states.data.filter((row) => {
-    const card = row.card as unknown as { type: CardType };
-    return row.template === templateFor(card.type) && isDueToday(row, now);
-  }).length;
-  return { dueCount, newPerDay: deck.data?.new_per_day ?? 10 };
+  if (deck.error || cards.error || states.error || logs.error) return null;
+  const stateByCard = new Map(
+    states.data.map((state) => [`${state.card_id}:${state.template}`, state]),
+  );
+  let dueCount = 0;
+  let available = 0;
+  for (const card of cards.data) {
+    if (!isCardType(card.type)) continue;
+    const state = stateByCard.get(`${card.id}:${templateFor(card.type)}`);
+    if (!state) available += 1;
+    else if (isDueToday(state, now)) dueCount += 1;
+  }
+  const introduced = introducedToday(logs.data, now);
+  return {
+    dueCount,
+    newCount: remainingNewCards(available, deck.data?.new_per_day ?? 10, introduced),
+  };
 }
 
 const EMPTY_COUNTS: RatingCounts = { again: 0, hard: 0, good: 0, easy: 0 };
@@ -187,13 +203,7 @@ export async function loadReview(now = new Date()): Promise<ReviewPayload> {
   }
 
   const todayLogs = logs.data ?? [];
-  const introduced = introducedNewCards(
-    todayLogs.map((log) => ({
-      stateBefore: log.state_before,
-      reviewedAt: log.reviewed_at,
-    })),
-    now,
-  );
+  const introduced = introducedToday(todayLogs, now);
   const queued = buildStudyQueue({
     items: queueItems,
     now,
@@ -235,6 +245,16 @@ export async function loadReviewSummary(now = new Date()): Promise<ReviewSummary
     ]);
   if (logError || stateError || !logs || !states) return null;
   return summarize(logs, states, now);
+}
+
+function introducedToday(
+  logs: readonly { state_before: number; reviewed_at: string }[],
+  now: Date,
+) {
+  return introducedNewCards(
+    logs.map((log) => ({ stateBefore: log.state_before, reviewedAt: log.reviewed_at })),
+    now,
+  );
 }
 
 function summarize(

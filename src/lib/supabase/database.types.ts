@@ -107,6 +107,13 @@ export type Database = {
             referencedRelation: "audio_clip";
             referencedColumns: ["id", "user_id"];
           },
+          {
+            foreignKeyName: "card_dict_entry_id_fkey";
+            columns: ["dict_entry_id"];
+            isOneToOne: false;
+            referencedRelation: "dict_entry";
+            referencedColumns: ["id"];
+          },
         ];
       };
       audio_clip: {
@@ -149,6 +156,42 @@ export type Database = {
           bytes?: number;
           created_at?: string;
         };
+        Relationships: [];
+      };
+      dict_entry: {
+        Row: {
+          id: string;
+          jmdict_seq: number;
+          kanji: string[];
+          kana: string[];
+          common: boolean;
+          senses: Json;
+        };
+        Insert: {
+          id?: string;
+          jmdict_seq: number;
+          kanji?: string[];
+          kana: string[];
+          common?: boolean;
+          senses: Json;
+        };
+        Update: Partial<Database["public"]["Tables"]["dict_entry"]["Insert"]>;
+        Relationships: [];
+      };
+      dict_import: {
+        Row: {
+          version: string;
+          sha256: string;
+          entry_count: number;
+          imported_at: string;
+        };
+        Insert: {
+          version: string;
+          sha256: string;
+          entry_count: number;
+          imported_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["dict_import"]["Insert"]>;
         Relationships: [];
       };
       card_context: {
@@ -709,6 +752,24 @@ export type Database = {
           stability: number;
           state: number;
         }[];
+      };
+      dict_import_database_size: {
+        Args: Record<PropertyKey, never>;
+        Returns: number;
+      };
+      save_dictionary_card: {
+        Args: {
+          p_entry_id: string;
+          p_dedupe_key: string;
+          p_lemma: string;
+          p_reading: string;
+          p_meaning: string;
+          p_snippet: string;
+          p_translation: string;
+          p_lemma_key: string;
+          p_reading_key: string;
+        };
+        Returns: { card_id: string; duplicate: boolean }[];
       };
       bump_word_lookup: {
         Args: {

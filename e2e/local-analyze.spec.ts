@@ -61,7 +61,7 @@ test("matches cards locally before calling AI", async ({ page }) => {
     page.getByRole("listitem").filter({ hasText: "諦める" }).getByText("卡片"),
   ).toBeVisible();
   await expect(
-    page.getByRole("checkbox", { name: "收藏：〜わけにはいかない" }),
+    page.getByRole("button", { name: "收藏：〜わけにはいかない" }),
   ).toHaveCount(0);
   expect(
     (await aiInputs(page)).some(
@@ -89,19 +89,16 @@ test("matches cards locally before calling AI", async ({ page }) => {
   await expect(
     page.getByRole("listitem").filter({ hasText: "試験" }).getByText("卡片"),
   ).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: "收藏：試験" })).toHaveCount(0);
-  await expect(
-    page.getByRole("checkbox", { name: "收藏：ぐだぐだしてる" }),
-  ).toBeEnabled();
+  await expect(page.getByRole("button", { name: "收藏：試験" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "收藏：ぐだぐだしてる" })).toBeEnabled();
   expect(
     (await aiInputs(page)).filter((input) => input.includes("ぐだぐだしてる")),
   ).toHaveLength(1);
   await shotPair(page, "ai-fallback");
 
-  await page.getByRole("checkbox", { name: "收藏：ぐだぐだしてる" }).check();
-  await page.getByRole("checkbox", { name: "收藏：場合" }).check();
-  await page.getByRole("button", { name: "儲存勾選的卡片" }).click();
-  await expect(page.getByText("已儲存 2 張。")).toBeVisible();
+  await page.getByRole("button", { name: "收藏：ぐだぐだしてる" }).click();
+  await page.getByRole("button", { name: "收藏：場合" }).click();
+  await expect(page.getByText("✓ 已收藏")).toHaveCount(2);
 
   await page
     .getByLabel("日文")

@@ -54,6 +54,29 @@ export class FakeAiProvider implements AiProvider {
       count: current.count + 1,
       inputs: [...current.inputs, request.user].slice(-40),
     });
+    if (request.task === "dictionary_card") {
+      const { writing } = JSON.parse(request.user) as { writing: string };
+      const usage = {
+        provider: this.id,
+        model: this.model,
+        inputTokens: 0,
+        outputTokens: 0,
+      };
+      if (writing === "失敗測試") return { ok: false, message: "解析沒有成功。", usage };
+      const card =
+        writing === "忖度"
+          ? {
+              meaningZh: "揣測、體察（別人的意思）",
+              snippet: "相手の意向を忖度した。",
+              translation: "揣測了對方的意向。",
+            }
+          : {
+              meaningZh: `「${writing}」的意思`,
+              snippet: `「${writing}」という言葉を使った。`,
+              translation: `用了「${writing}」這個詞。`,
+            };
+      return { ok: true, text: JSON.stringify(card), usage };
+    }
     if (request.user.startsWith(ANALYZE_MISSES_MARK)) {
       return {
         ok: true,

@@ -58,9 +58,7 @@ export type AnalyzeActionState =
   null | { status: "error"; message: string } | { status: "ok"; view: AnalyzeView };
 
 export type SaveActionState =
-  | null
-  | { status: "error"; message: string }
-  | { status: "saved"; saved: number; skipped: number; handledIndexes: number[] };
+  null | { status: "error"; message: string } | { status: "saved" };
 
 export function toAnalyzeView(
   sourceId: string,

@@ -56,6 +56,14 @@ export function introducedNewCards(
   }).length;
 }
 
+export function remainingNewCards(
+  available: number,
+  newPerDay: number,
+  introduced: number,
+) {
+  return Math.min(available, Math.max(0, newPerDay - introduced));
+}
+
 /**
  * Due cards first. Inside one Tokyo day, a higher lookup count wins, then
  * a more recent lookup. Across days, the earlier due day stays first.
@@ -82,7 +90,7 @@ export function buildStudyQueue<T extends QueueItem>(input: {
     .slice()
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
   const slots =
-    Math.max(0, input.newPerDay - input.introducedToday) +
+    remainingNewCards(fresh.length, input.newPerDay, input.introducedToday) +
     Math.max(0, input.extraNew ?? 0);
   return [...due, ...fresh.slice(0, slots)];
 }

@@ -6,6 +6,7 @@ import path from "node:path";
 import init, { Tokenizer, loadDictionaryFromBytes } from "lindera-wasm";
 import { describe, expect, test } from "vitest";
 
+import { dictionaryBaseForm } from "@/lib/dictionary/lookup";
 import { matchSentence } from "@/lib/analyze/match";
 import { IPADIC_ZIP_BYTES } from "@/lib/tokenize/dictionary";
 import { morphemesFromLinderaTokens } from "@/lib/tokenize/lindera";
@@ -42,11 +43,19 @@ describe("lindera-wasm IPADIC", () => {
       bytes("unk.bin"),
     );
     const text = "試験を諦めるわけにはいかない。ぐだぐだしてる場合じゃない。";
-    const raw = new Tokenizer(dictionary).tokenize(text) as {
+    const tokenizer = new Tokenizer(dictionary);
+    const raw = tokenizer.tokenize(text) as {
       surface: string;
       details: string[];
     }[];
     const tokens = morphemesFromLinderaTokens(text, raw);
+    const conjugated = "食べた";
+    expect(
+      dictionaryBaseForm(
+        conjugated,
+        morphemesFromLinderaTokens(conjugated, tokenizer.tokenize(conjugated)),
+      ),
+    ).toBe("食べる");
     expect(tokens.map((token) => token.surface).join("")).toBe(text);
     expect(tokens.find((token) => token.surface === "試験")?.lemma).toBe("試験");
     expect(tokens.find((token) => token.surface === "諦める")?.lemma).toBe("諦める");

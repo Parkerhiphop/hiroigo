@@ -17,6 +17,7 @@ Personal Japanese-learning and interview-practice app (code name `hiroigo`). Sli
 - [ ] 檢視 [docs/product/slices/s3.md](docs/product/slices/s3.md) 與 [docs/product/slices/anki-import.md](docs/product/slices/anki-import.md) 裡尚未決定的問題。除非你提出不同意見，agent 會依文件中的建議預設實作。
 - [ ] 在 Cloudflare 建立只限 `hiroigo-audio` bucket 的 R2 Object Read & Write API 權杖。
 - [ ] 部署成功後，在自己的終端機執行正式環境 Anki 匯入。
+- [ ] 部署 R1.5 後，在自己的終端機跑一次 `pnpm dict:import -- --production`。沿用 Anki 匯入的 Supabase 環境變數。
 - [ ] 匯入後抽查 20 張卡片，比對單字、讀音、意思、例句與音檔。
 
 ## Stack
@@ -99,6 +100,12 @@ corepack pnpm@10.33.4 run anki:import -- --production --email '<email>' anki/*.a
 ```
 
 Review the target hostname, account email, and per-deck counts. Type `import` and press Enter to start writing. Add `--dry-run` to view the plan only. If interrupted, rerun the same command with the same packages to resume. Afterward, spot-check 20 cards in the deployed app.
+
+## Import the JMdict dictionary
+
+With local Supabase running and the R1.5 migrations applied, run `pnpm dict:import` from the repo root. The script downloads the pinned English release to `.cache/jmdict/` and verifies its SHA-256. It upserts by JMdict sequence number, so interrupted imports can be rerun. A completed import with the same version and checksum is skipped.
+
+After deploying R1.5, set `HIROIGO_PROD_SUPABASE_URL` and `HIROIGO_PROD_SUPABASE_SERVICE_ROLE_KEY` in your terminal as for the Anki import. Run `pnpm dict:import -- --production`, review the host, version, entry count and database size, then type `import` to proceed. Allow roughly 100 MB for the entries and indexes.
 
 ## Scripts
 

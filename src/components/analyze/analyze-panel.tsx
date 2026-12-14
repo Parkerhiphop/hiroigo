@@ -7,12 +7,14 @@ import {
   use,
   useActionState,
   useEffect,
+  useId,
   useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
 
+import { DictionaryRow } from "@/components/analyze/dictionary-row";
 import { LookupBadge } from "@/components/lookup-badge";
 import { SourceBadge } from "@/components/source-badge";
 import { RateControl, SpeakButton } from "@/components/tts/speak-button";
@@ -23,9 +25,15 @@ import { matchLocalSentence, type LocalAnalysis } from "@/lib/analyze/actions";
 import { analyzeInput, saveSuggestedCards } from "@/lib/ai/actions";
 import { INPUT_MODES, type InputMode } from "@/lib/analyze/input-mode";
 import type { RecentLookup } from "@/lib/lookup/history";
-import type { AnalyzeView, SaveActionState, SuggestionView } from "@/lib/ai/view";
+import type { AnalyzeView, SuggestionView } from "@/lib/ai/view";
 import { canonicalizeGrammarPattern, normalizeLemma } from "@/lib/cards/dedupe";
-import { openLookupCard, searchLookup, type LookupMatch } from "@/lib/lookup/actions";
+import {
+  openLookupCard,
+  searchLookup,
+  type LookupMatch,
+  type LookupResult,
+} from "@/lib/lookup/actions";
+import { dictionaryBaseForm } from "@/lib/dictionary/lookup";
 import { isImeKey } from "@/lib/lookup/keys-guard";
 import { isLookupQuery } from "@/lib/lookup/rank";
 import { IPADIC_NOTICE_URL } from "@/lib/tokenize/dictionary";
@@ -65,7 +73,8 @@ export function AnalyzePanel({
   const [state, action, pending] = useActionState(analyzeInput, null);
   const [lookupResult, setLookupResult] = useState<{
     query: string;
-    matches: LookupMatch[];
+    result: LookupResult;
+    dictionaryQuery: string;
   } | null>(null);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -74,15 +83,17 @@ export function AnalyzePanel({
   const [preparing, setPreparing] = useState(false);
   const [hideAi, setHideAi] = useState(false);
   const sawPending = useRef(false);
+  const formId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const modeInput = useRef<HTMLInputElement>(null);
   const view = !hideAi && state?.status === "ok" ? state.view : null;
   const canQuery = online && mode === "analyze";
   const lookupQuery = canQuery && isLookupQuery(input);
   const showLookup = lookupQuery && !dismissed;
+  const showDropdown = showLookup && !pending && !view;
   const busy = pending || preparing || opening;
-  const visibleMatches =
-    showLookup && lookupResult?.query === input ? lookupResult.matches : null;
+  const visibleLookup = showLookup && lookupResult?.query === input ? lookupResult : null;
+  const visibleMatches = visibleLookup?.result.matches ?? null;
 
   useEffect(() => {
     if (pending) {
@@ -98,18 +109,42 @@ export function AnalyzePanel({
     if (!showLookup) return;
     let ignore = false;
     const handle = window.setTimeout(() => {
-      void searchLookup(input.trim())
-        .then((found) => {
+      async function lookup() {
+        const query = input.trim();
+        let dictionaryQuery = query;
+        try {
+          let result = await searchLookup(query);
           if (ignore) return;
-          setLookupResult({ query: input, matches: found });
+          if (
+            !result.matches.length &&
+            !result.dictionary.length &&
+            /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(query)
+          ) {
+            const base = await loadTokenizer(window.location.search)
+              .then((tokenizer) => tokenizer.tokenize(query))
+              .then((tokens) => dictionaryBaseForm(query, tokens))
+              .catch(() => null);
+            if (ignore) return;
+            if (base) {
+              result = await searchLookup(base);
+              dictionaryQuery = base;
+            }
+          }
+          if (ignore) return;
+          setLookupResult({ query: input, result, dictionaryQuery });
           setActiveIndex(0);
-        })
-        .catch(() => {
+        } catch {
           if (!ignore) {
-            setLookupResult({ query: input, matches: [] });
+            setLookupResult({
+              query: input,
+              result: { matches: [], dictionary: [] },
+              dictionaryQuery,
+            });
             setLookupError("卡片沒有載入成功。");
           }
-        });
+        }
+      }
+      void lookup();
     }, 200);
     return () => {
       ignore = true;
@@ -196,34 +231,7 @@ export function AnalyzePanel({
         <h1 className="font-display text-4xl tracking-tight">今天想查什麼？</h1>
       </header>
 
-      <form
-        ref={formRef}
-        action={action}
-        className="flex flex-col gap-3"
-        onSubmit={(event) => {
-          if (!canQuery || busy) {
-            event.preventDefault();
-            return;
-          }
-          const submitMode = modeInput.current?.value;
-          if (submitMode !== "full" && submitMode !== "misses") {
-            if (!lookupQuery) {
-              event.preventDefault();
-              void runLocal();
-              return;
-            }
-            const match = visibleMatches?.[activeIndex];
-            if (match || !visibleMatches) {
-              event.preventDefault();
-              if (match) void choose(match);
-              return;
-            }
-            setSubmitMode("full");
-          }
-          setHideAi(true);
-        }}
-      >
-        <input ref={modeInput} type="hidden" name="mode" defaultValue="" />
+      <div className="flex flex-col gap-3">
         <div role="group" aria-label="輸入模式" className="flex flex-wrap gap-2">
           {(Object.keys(INPUT_MODES) as InputMode[]).map((option) => (
             <Button
@@ -250,24 +258,29 @@ export function AnalyzePanel({
         </Label>
         <Textarea
           id="analyze-input"
+          form={formId}
           name="input"
           required
-          rows={showLookup ? 2 : 4}
+          rows={lookupQuery ? 2 : 4}
           value={input}
           maxLength={8000}
           disabled={busy}
           placeholder="貼上或輸入日文、中文…"
-          aria-autocomplete={showLookup ? "list" : undefined}
-          aria-controls={showLookup ? "lookup-matches" : undefined}
+          aria-autocomplete={showDropdown && visibleMatches?.length ? "list" : undefined}
+          aria-controls={
+            showDropdown && visibleMatches?.length ? "lookup-matches" : undefined
+          }
           aria-activedescendant={
-            visibleMatches?.[activeIndex] ? `lookup-option-${activeIndex}` : undefined
+            showDropdown && visibleMatches?.[activeIndex]
+              ? `lookup-option-${activeIndex}`
+              : undefined
           }
           onChange={(event) => {
             resetInput(event.target.value);
             setLookupResult(null);
           }}
           onKeyDown={(event) => {
-            if (isImeKey(event) || !showLookup) return;
+            if (isImeKey(event) || !showDropdown) return;
             if (event.key === "Escape") {
               event.preventDefault();
               setDismissed(true);
@@ -292,87 +305,144 @@ export function AnalyzePanel({
             }
           }}
         />
-        {showLookup ? (
-          <div
-            id="lookup-matches"
-            role="listbox"
-            aria-label="已有的卡片"
-            className="rounded-2xl border"
-          >
-            {visibleMatches === null ? (
+        {pending ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            解析中…
+          </p>
+        ) : null}
+        {showDropdown ? (
+          <div className="overflow-hidden rounded-2xl border">
+            {!visibleLookup ? (
               <p className="px-3 py-3 text-sm text-muted-foreground">尋找已有的卡片…</p>
             ) : null}
-            {visibleMatches && visibleMatches.length === 0 ? (
-              <p className="px-3 py-3 text-sm">沒有符合的單字</p>
+            {visibleLookup?.result.dictionary.length ? (
+              <>
+                <p className="border-b bg-muted px-3 py-1.5 text-xs text-muted-foreground">
+                  沒有符合的卡片 · 字典 JMdict
+                  {visibleLookup.dictionaryQuery !== input.trim()
+                    ? "（已轉成辭書形）"
+                    : ""}
+                </p>
+                {visibleLookup.result.dictionary.map((entry) => (
+                  <DictionaryRow
+                    key={entry.id}
+                    entry={entry}
+                    query={visibleLookup.dictionaryQuery}
+                  />
+                ))}
+              </>
             ) : null}
-            {visibleMatches?.map((match, index) => (
+            {visibleLookup &&
+            !visibleLookup.result.dictionary.length &&
+            !visibleMatches?.length &&
+            !lookupError ? (
+              <p className="bg-muted px-3 py-3 text-sm">沒有符合的卡片，字典也查不到</p>
+            ) : null}
+            {visibleMatches?.length ? (
+              <>
+                <p className="border-b bg-muted px-3 py-1.5 text-xs text-muted-foreground">
+                  已有的卡片
+                </p>
+                <div id="lookup-matches" role="listbox" aria-label="已有的卡片">
+                  {visibleMatches?.map((match, index) => (
+                    <button
+                      key={match.cardId}
+                      type="button"
+                      role="option"
+                      id={`lookup-option-${index}`}
+                      disabled={busy}
+                      aria-selected={index === activeIndex}
+                      className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left ${
+                        index === activeIndex ? "bg-muted" : ""
+                      }`}
+                      onClick={() => void choose(match)}
+                    >
+                      <span>
+                        <span className="font-medium">{match.headline}</span>
+                        {match.reading ? (
+                          <span className="ml-2 text-sm text-muted-foreground">
+                            {match.reading}
+                          </span>
+                        ) : null}
+                        {match.meaning ? (
+                          <span className="mt-0.5 block text-xs text-muted-foreground">
+                            {match.meaning}
+                          </span>
+                        ) : null}
+                      </span>
+                      <LookupBadge count={match.lookupCount} />
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : null}
+            {visibleLookup ? (
               <button
-                key={match.cardId}
                 type="button"
-                role="option"
-                id={`lookup-option-${index}`}
+                className="w-full border-t px-3 py-3 text-left text-sm font-medium"
                 disabled={busy}
-                aria-selected={index === activeIndex}
-                className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left ${
-                  index === activeIndex ? "bg-muted" : ""
-                }`}
-                onClick={() => void choose(match)}
+                onClick={requestAi}
               >
-                <span>
-                  <span className="font-medium">{match.headline}</span>
-                  {match.reading ? (
-                    <span className="ml-2 text-sm text-muted-foreground">
-                      {match.reading}
-                    </span>
-                  ) : null}
-                  {match.meaning ? (
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
-                      {match.meaning}
-                    </span>
-                  ) : null}
-                </span>
-                <LookupBadge count={match.lookupCount} />
-              </button>
-            ))}
-            <button
-              type="button"
-              className="w-full border-t px-3 py-3 text-left text-sm font-medium"
-              disabled={pending}
-              onClick={requestAi}
-            >
-              {pending
-                ? "解析中…"
-                : visibleMatches && visibleMatches.length > 0
+                {visibleMatches?.length
                   ? `沒有想要的？用 AI 解析「${input.trim()}」`
                   : "用 AI 解析（會呼叫 AI，計入用量）"}
-            </button>
+              </button>
+            ) : null}
           </div>
         ) : null}
+      </div>
+
+      <form
+        id={formId}
+        ref={formRef}
+        action={action}
+        className={showLookup ? "hidden" : "flex flex-col gap-3"}
+        onSubmit={(event) => {
+          if (!canQuery || busy) {
+            event.preventDefault();
+            return;
+          }
+          const submitMode = modeInput.current?.value;
+          if (submitMode !== "full" && submitMode !== "misses") {
+            if (!lookupQuery) {
+              event.preventDefault();
+              void runLocal();
+              return;
+            }
+            const match = visibleMatches?.[activeIndex];
+            if (match || !visibleMatches) {
+              event.preventDefault();
+              if (match) void choose(match);
+              return;
+            }
+            setSubmitMode("full");
+          }
+          setHideAi(true);
+        }}
+      >
+        <input ref={modeInput} type="hidden" name="mode" defaultValue="" />
         {mode !== "analyze" && (
           <p role="status" className="text-sm text-muted-foreground">
             這個模式會在之後的版本開放
           </p>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {mode === "analyze" && (
-            <p className="text-sm text-muted-foreground">
-              日文先比對自己的卡片，沒對到才問 AI
-            </p>
-          )}
-          <Button
-            type="submit"
-            className="ml-auto h-11"
-            disabled={
-              !canQuery ||
-              busy ||
-              !input.trim() ||
-              (lookupQuery && !visibleMatches && !dismissed)
-            }
-            onClick={() => setSubmitMode(dismissed && lookupQuery ? "full" : "")}
-          >
-            {preparing ? "斷詞中…" : "送出"}
-          </Button>
-        </div>
+        {!showLookup ? (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {mode === "analyze" && (
+              <p className="text-sm text-muted-foreground">
+                日文先比對自己的卡片，沒對到才問 AI
+              </p>
+            )}
+            <Button
+              type="submit"
+              className="ml-auto h-11"
+              disabled={!canQuery || busy || !input.trim()}
+              onClick={() => setSubmitMode(dismissed && lookupQuery ? "full" : "")}
+            >
+              {preparing ? "斷詞中…" : "送出"}
+            </Button>
+          </div>
+        ) : null}
         {mode === "analyze" && local ? (
           <LocalSentence
             analysis={local}
@@ -436,12 +506,17 @@ export function AnalyzePanel({
           />
         </Suspense>
       )}
-      <a
-        className="text-xs text-muted-foreground underline underline-offset-4"
-        href={IPADIC_NOTICE_URL}
-      >
-        斷詞辭典 IPADIC（NAIST／ICOT 聲明）
-      </a>
+      <footer className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        <a className="underline underline-offset-4" href={IPADIC_NOTICE_URL}>
+          斷詞辭典 IPADIC（NAIST／ICOT 聲明）
+        </a>
+        <a
+          className="underline underline-offset-4"
+          href="https://www.edrdg.org/edrdg/license.html"
+        >
+          辭典 JMdict（EDRDG，CC BY-SA 4.0）
+        </a>
+      </footer>
     </div>
   );
 }
@@ -743,109 +818,47 @@ function SuggestionList({
   marked?: boolean;
 }) {
   const [rate, setRate] = useState(1);
-  const [checked, setChecked] = useState<ReadonlySet<number>>(new Set());
-  const [saveState, saveAction, pending] = useActionState(saveSuggestedCards, null);
-  const [seenSave, setSeenSave] = useState<SaveActionState>(null);
-  if (saveState !== seenSave) {
-    setSeenSave(saveState);
-    if (saveState?.status === "saved") setChecked(new Set());
-  }
-
-  const saved = new Set(
-    view.suggestions.filter((item) => item.saved).map((item) => item.index),
-  );
-  if (saveState?.status === "saved") {
-    for (const index of saveState.handledIndexes) saved.add(index);
-  }
-
   return (
     <section className="flex flex-col gap-3">
       <div>
         <h2 className="text-sm font-medium text-primary">建議卡片</h2>
-        <p className="mt-1 text-sm leading-6 text-muted-foreground">
-          勾選要留下的卡片。已收藏的預設不勾，也不會再存一次。
-        </p>
+        <p className="mt-1 text-sm leading-6 text-muted-foreground">按「＋」存那一張</p>
       </div>
       <RateControl value={rate} onChange={setRate} />
-      <form action={saveAction} className="flex flex-col gap-3">
-        <input type="hidden" name="sourceId" value={view.sourceId} />
-        <ul className="flex flex-col gap-3">
-          {view.suggestions.map((suggestion) => (
-            <SuggestionRow
-              key={suggestion.index}
-              suggestion={suggestion}
-              rate={rate}
-              saved={saved.has(suggestion.index)}
-              checked={checked.has(suggestion.index)}
-              marked={marked}
-              onCheckedChange={(next) => {
-                setChecked((current) => {
-                  const copy = new Set(current);
-                  if (next) copy.add(suggestion.index);
-                  else copy.delete(suggestion.index);
-                  return copy;
-                });
-              }}
-            />
-          ))}
-        </ul>
-        {saveState?.status === "error" ? (
-          <p className="text-sm leading-6 text-destructive" role="alert">
-            {saveState.message}
-          </p>
-        ) : null}
-        {saveState?.status === "saved" ? (
-          <p className="text-sm leading-6" role="status">
-            {saveState.saved > 0
-              ? `已儲存 ${saveState.saved} 張。`
-              : "這些卡片都已經收藏了。"}
-          </p>
-        ) : null}
-        <Button type="submit" className="h-11" disabled={pending || checked.size === 0}>
-          {pending ? "儲存中…" : "儲存勾選的卡片"}
-        </Button>
-      </form>
+      <ul className="flex flex-col gap-3">
+        {view.suggestions.map((suggestion) => (
+          <SuggestionRow
+            key={suggestion.index}
+            sourceId={view.sourceId}
+            suggestion={suggestion}
+            rate={rate}
+            marked={marked}
+          />
+        ))}
+      </ul>
     </section>
   );
 }
 
 function SuggestionRow({
+  sourceId,
   suggestion,
   rate,
-  saved,
-  checked,
   marked = false,
-  onCheckedChange,
 }: {
+  sourceId: string;
   suggestion: SuggestionView;
   rate: number;
-  saved: boolean;
-  checked: boolean;
   marked?: boolean;
-  onCheckedChange: (checked: boolean) => void;
 }) {
-  const label = saved ? `已收藏：${suggestion.headline}` : `收藏：${suggestion.headline}`;
+  const [state, saveAction, pending] = useActionState(saveSuggestedCards, null);
+  const saved = suggestion.saved || state?.status === "saved";
   return (
     <li className="rounded-2xl border px-4 py-3">
-      <div className="flex items-start gap-3">
-        <label className="mt-1 flex items-center">
-          <input
-            type="checkbox"
-            className="size-4"
-            name={saved ? undefined : "index"}
-            value={suggestion.index}
-            checked={saved ? false : checked}
-            disabled={saved}
-            aria-label={label}
-            onChange={(event) => onCheckedChange(event.target.checked)}
-          />
-        </label>
+      <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 text-xs font-medium text-primary">
-            <span>
-              {suggestion.typeLabel}
-              {saved ? "・已收藏" : ""}
-            </span>
+            <span>{suggestion.typeLabel}</span>
             {marked && !saved ? <SourceBadge source="ai" /> : null}
           </p>
           <p className="mt-1 text-lg leading-snug break-words">{suggestion.headline}</p>
@@ -860,7 +873,31 @@ function SuggestionRow({
           ) : null}
         </div>
         <SpeakButton text={suggestion.spoken} rate={rate} />
+        {saved ? (
+          <span role="status" className="shrink-0 text-sm text-primary">
+            ✓ 已收藏
+          </span>
+        ) : (
+          <form action={saveAction}>
+            <input type="hidden" name="sourceId" value={sourceId} />
+            <input type="hidden" name="index" value={suggestion.index} />
+            <Button
+              type="submit"
+              variant="outline"
+              className="h-11 min-w-11 shrink-0 px-2"
+              aria-label={`收藏：${suggestion.headline}`}
+              disabled={pending}
+            >
+              {pending ? "儲存中…" : <span className="text-xl">＋</span>}
+            </Button>
+          </form>
+        )}
       </div>
+      {state?.status === "error" ? (
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          {state.message}
+        </p>
+      ) : null}
     </li>
   );
 }

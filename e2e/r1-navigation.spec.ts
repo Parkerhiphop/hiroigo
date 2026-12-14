@@ -130,7 +130,7 @@ test("shows inactive modes, review, recent replay, and offline input", async ({
   await page.reload();
   const review = page.getByRole("region", { name: "今日複習" });
   await expect(review).toContainText("1 張到期");
-  await expect(review).toContainText("新卡上限 7 張");
+  await expect(review).toContainText("0 張新卡");
   await review.getByRole("link", { name: "開始複習" }).click();
   await expect(page).toHaveURL(/\/review$/);
   await expect(page.getByText("新卡（上限 7）")).toBeVisible();

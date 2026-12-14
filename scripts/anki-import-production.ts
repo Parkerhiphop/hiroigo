@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { BlockList, isIP } from "node:net";
 import { createInterface } from "node:readline";
 import type { Readable } from "node:stream";
@@ -30,13 +32,13 @@ function isLocalHost(hostname: string) {
     : /(?:^|\.)(?:localhost|local)$/.test(host) || !host.includes(".");
 }
 
-export function productionConfig(env: Record<string, string | undefined>) {
-  const missing = PRODUCTION_VARIABLES.filter((name) => !env[name]?.trim());
+export function productionSupabaseConfig(env: Record<string, string | undefined>) {
+  const missing = PRODUCTION_VARIABLES.slice(0, 2).filter((name) => !env[name]?.trim());
   if (missing.length) {
     throw new ImportError(`Missing environment variables: ${missing.join(", ")}`);
   }
-  const [urlValue, serviceRoleKey, accountId, accessKeyId, secretAccessKey] =
-    PRODUCTION_VARIABLES.map((name) => env[name] ?? "");
+  const urlValue = env.HIROIGO_PROD_SUPABASE_URL ?? "";
+  const serviceRoleKey = env.HIROIGO_PROD_SUPABASE_SERVICE_ROLE_KEY ?? "";
   const url = URL.parse(urlValue);
   if (
     !urlValue.startsWith("https://") ||
@@ -49,10 +51,22 @@ export function productionConfig(env: Record<string, string | undefined>) {
   ) {
     throw new ImportError("HIROIGO_PROD_SUPABASE_URL must be a non-local HTTPS origin.");
   }
+  return { url, serviceRoleKey };
+}
+
+export function productionConfig(env: Record<string, string | undefined>) {
+  const missing = PRODUCTION_VARIABLES.filter((name) => !env[name]?.trim());
+  if (missing.length) {
+    throw new ImportError(`Missing environment variables: ${missing.join(", ")}`);
+  }
+  const config = productionSupabaseConfig(env);
+  const accountId = env.HIROIGO_R2_ACCOUNT_ID ?? "";
+  const accessKeyId = env.HIROIGO_R2_ACCESS_KEY_ID ?? "";
+  const secretAccessKey = env.HIROIGO_R2_SECRET_ACCESS_KEY ?? "";
   if (!/^[a-f0-9]{32}$/i.test(accountId)) {
     throw new ImportError("HIROIGO_R2_ACCOUNT_ID must be a Cloudflare account ID.");
   }
-  return { url, serviceRoleKey, r2: { accountId, accessKeyId, secretAccessKey } };
+  return { ...config, r2: { accountId, accessKeyId, secretAccessKey } };
 }
 
 export async function runConfirmedProductionImport({
@@ -61,12 +75,14 @@ export async function runConfirmedProductionImport({
   input,
   write,
   dryRun,
+  abortMessage = "Production import aborted.",
 }: {
   plan: () => Promise<void>;
   prompt: () => void;
   input: Readable;
   write: () => Promise<void>;
   dryRun?: boolean;
+  abortMessage?: string;
 }) {
   await plan();
   if (dryRun) return;
@@ -82,7 +98,7 @@ export async function runConfirmedProductionImport({
   } finally {
     lines.close();
   }
-  if (answer !== "import") throw new ImportError("Production import aborted.");
+  if (answer !== "import") throw new ImportError(abortMessage);
   await write();
 }
 
@@ -148,4 +164,40 @@ export function localUrl(value: string) {
     );
   }
   return url.origin;
+}
+
+export function localSupabaseConfig() {
+  if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+  const configuredUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (configuredUrl) localUrl(configuredUrl);
+
+  let key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  let url = configuredUrl;
+  if (!key || !url) {
+    let status: string;
+    try {
+      status = execFileSync("pnpm", ["exec", "supabase", "status", "-o", "env"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      });
+    } catch {
+      throw new ImportError(
+        "Could not read local Supabase status. Start the local stack or supply its URL and service role key in the environment.",
+      );
+    }
+    const env = new Map(
+      [...status.matchAll(/^(\w+)="([^"]*)"$/gm)].map((match) => [match[1], match[2]]),
+    );
+    const statusUrl = env.get("API_URL");
+    const normalize = (value: string) =>
+      localUrl(value).replace("://localhost", "://127.0.0.1");
+    if (!statusUrl || (url && normalize(url) !== normalize(statusUrl))) {
+      throw new ImportError("The Supabase URL must match the local stack.");
+    }
+    url ??= statusUrl;
+    key ??= env.get("SERVICE_ROLE_KEY") ?? env.get("SECRET_KEY");
+  }
+  if (!url || !key)
+    throw new ImportError("Local Supabase URL and service role key are required.");
+  return { origin: localUrl(url), serviceRoleKey: key };
 }

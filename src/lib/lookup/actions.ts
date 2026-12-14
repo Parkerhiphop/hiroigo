@@ -7,11 +7,14 @@ import {
   normalizeLemma,
   normalizeReading,
 } from "@/lib/cards/dedupe";
+import { searchDictionary } from "@/lib/dictionary/queries";
+import type { DictionaryMatch } from "@/lib/dictionary/lookup";
 import { isCardType, type CardType } from "@/lib/cards/types";
 import { bumpLookupKeys } from "@/lib/lookup/bump";
 import {
+  cardMatchesLookup,
   isLookupQuery,
-  rankLookupMatches,
+  compareLookupRank,
   weightForCard,
   type LookupCard,
   type LookupWeightRow,
@@ -29,32 +32,23 @@ export type LookupMatch = {
   lookupCount: number;
 };
 
-export async function searchLookup(query: string): Promise<LookupMatch[]> {
+export type LookupResult = { matches: LookupMatch[]; dictionary: DictionaryMatch[] };
+
+export async function searchLookup(query: string): Promise<LookupResult> {
   const trimmed = query.trim();
-  if (!isLookupQuery(trimmed)) return [];
+  if (!isLookupQuery(trimmed)) return { matches: [], dictionary: [] };
   const supabase = await createClient();
   const userId = await getUserId(supabase);
-  if (!userId) return [];
+  if (!userId) return { matches: [], dictionary: [] };
 
-  const [{ data: cards, error }, { data: lookups }] = await Promise.all([
-    selectAll(
-      supabase.from("card").select("id, type, lemma, reading, pattern, text, meaning_zh"),
-      [{ column: "id" }],
-    ),
-    selectAll(
-      supabase
-        .from("word_lookup")
-        .select("card_id, kind, lemma_key, reading_key, lookup_count, last_looked_up_at"),
-      [{ column: "id" }],
-    ),
-  ]);
-  if (error || !cards) return [];
-  const rows = weightRows(lookups ?? []);
-  const ranked: LookupCard[] = [];
-  for (const card of cards) {
-    if (!isCardType(card.type)) continue;
-    const weight = weightForCard(card, rows);
-    ranked.push({
+  const { data: cards, error } = await selectAll(
+    supabase.from("card").select("id, type, lemma, reading, pattern, text, meaning_zh"),
+    [{ column: "id" }],
+  );
+  if (error) throw new Error("Card lookup failed.");
+  const matching = cards.flatMap((card): LookupCard[] => {
+    if (!isCardType(card.type)) return [];
+    const candidate = {
       id: card.id,
       type: card.type,
       lemma: card.lemma,
@@ -62,11 +56,25 @@ export async function searchLookup(query: string): Promise<LookupMatch[]> {
       pattern: card.pattern,
       text: card.text,
       meaningZh: card.meaning_zh,
-      lookupCount: weight.lookupCount,
-      lastLookedUpAt: weight.lastLookedUpAt,
-    });
+      lookupCount: 0,
+      lastLookedUpAt: null,
+    };
+    return cardMatchesLookup(candidate, trimmed) ? [candidate] : [];
+  });
+  if (matching.length === 0) {
+    return { matches: [], dictionary: await searchDictionary(supabase, trimmed) };
   }
-  return rankLookupMatches(ranked, trimmed)
+
+  const { data: lookups } = await selectAll(
+    supabase
+      .from("word_lookup")
+      .select("card_id, kind, lemma_key, reading_key, lookup_count, last_looked_up_at"),
+    [{ column: "id" }],
+  );
+  const rows = weightRows(lookups ?? []);
+  const matches = matching
+    .map((card) => ({ ...card, ...weightForCard(card, rows) }))
+    .sort(compareLookupRank)
     .slice(0, 8)
     .map((card) => ({
       cardId: card.id,
@@ -76,6 +84,7 @@ export async function searchLookup(query: string): Promise<LookupMatch[]> {
       meaning: card.meaningZh,
       lookupCount: card.lookupCount,
     }));
+  return { matches, dictionary: [] };
 }
 
 export async function openLookupCard(

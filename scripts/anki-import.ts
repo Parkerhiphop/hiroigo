@@ -1,6 +1,5 @@
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { createReadStream, existsSync } from "node:fs";
+import { createReadStream } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, extname, join } from "node:path";
@@ -23,7 +22,7 @@ import { audioContentType } from "../src/lib/tts/audio-content-type.ts";
 
 import {
   ImportError,
-  localUrl,
+  localSupabaseConfig,
   productionConfig,
   redactDebug,
   runConfirmedProductionImport,
@@ -38,42 +37,6 @@ const debug = cliArgs
   .slice(0, separator === -1 ? undefined : separator)
   .includes("--debug");
 let adminKey: string | undefined;
-
-function localAdminClient() {
-  if (existsSync(".env.local")) process.loadEnvFile(".env.local");
-  const configuredUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (configuredUrl) localUrl(configuredUrl);
-
-  let key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  let url = configuredUrl;
-  if (!key || !url) {
-    let status: string;
-    try {
-      status = execFileSync("pnpm", ["exec", "supabase", "status", "-o", "env"], {
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "ignore"],
-      });
-    } catch {
-      throw new ImportError(
-        "Could not read local Supabase status. Start the local stack or supply its URL and service role key in the environment.",
-      );
-    }
-    const env = new Map(
-      [...status.matchAll(/^(\w+)="([^"]*)"$/gm)].map((match) => [match[1], match[2]]),
-    );
-    const statusUrl = env.get("API_URL");
-    const normalize = (value: string) =>
-      localUrl(value).replace("://localhost", "://127.0.0.1");
-    if (!statusUrl || (url && normalize(url) !== normalize(statusUrl))) {
-      throw new ImportError("The Supabase URL must match the local stack.");
-    }
-    url ??= statusUrl;
-    key ??= env.get("SERVICE_ROLE_KEY") ?? env.get("SECRET_KEY");
-  }
-  if (!url || !key)
-    throw new ImportError("Local Supabase URL and service role key are required.");
-  return adminClient(localUrl(url), key);
-}
 
 function adminClient(origin: string, key: string) {
   adminKey = key;
@@ -305,7 +268,10 @@ async function main() {
   const target = production ? "production" : "local";
   const admin = production
     ? adminClient(production.url.origin, production.serviceRoleKey)
-    : localAdminClient();
+    : (() => {
+        const { origin, serviceRoleKey } = localSupabaseConfig();
+        return adminClient(origin, serviceRoleKey);
+      })();
   const email = values.email.trim();
   const user = await findUser(admin, email, target);
   const userId = user.id;

@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { finishUtterance, installSpeechMock } from "./helpers/speech";
 import { signIn } from "./helpers/sign-in";
 
-test("paste, keep the new cards, and leave the saved one unchecked", async ({ page }) => {
+test("paste a sentence and save only one suggested card", async ({ page }) => {
   test.setTimeout(90_000);
   await installSpeechMock(page);
   await signIn(page, `analyze-${Date.now()}@example.com`);
@@ -28,22 +28,16 @@ test("paste, keep the new cards, and leave the saved one unchecked", async ({ pa
   await expect(page.getByText("改成 見ました")).toBeVisible();
   await expect(page.getByText("丁寧語")).toBeVisible();
 
-  const saved = page.getByRole("checkbox", { name: "已收藏：生物" });
-  await expect(saved).toBeDisabled();
-  await expect(saved).not.toBeChecked();
-
-  const grammar = page.getByRole("checkbox", { name: "收藏：〜わけにはいかない" });
-  await expect(grammar).toBeEnabled();
-  await expect(grammar).not.toBeChecked();
-  await grammar.check();
-
+  await expect(page.getByText("✓ 已收藏")).toBeVisible();
+  await expect(page.getByRole("button", { name: "收藏：生物" })).toHaveCount(0);
+  const grammar = page.getByRole("button", { name: "收藏：〜わけにはいかない" });
   const speak = page.getByRole("button", { name: "朗讀：〜わけにはいかない" });
   await expect(speak).toBeEnabled();
   await speak.click();
   await finishUtterance(page);
 
-  await page.getByRole("button", { name: "儲存勾選的卡片" }).click();
-  await expect(page.getByText("已儲存 1 張。")).toBeVisible();
+  await grammar.click();
+  await expect(page.getByText("✓ 已收藏")).toHaveCount(2);
 
   await page.goto("/cards");
   await expect(page.getByRole("heading", { name: "生物", exact: true })).toHaveCount(1);

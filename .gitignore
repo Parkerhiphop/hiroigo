@@ -57,3 +57,6 @@ next-env.d.ts
 .codex/
 # Personal Anki exports; never commit
 anki/
+
+# Downloaded JMdict releases
+.cache/

@@ -33,7 +33,8 @@
     "ai:fixtures": "node --experimental-strip-types scripts/review-analyze-fixtures.ts",
     "tts:samples": "node scripts/tts-samples.mjs",
     "anki:analyze": "node --experimental-strip-types scripts/anki-analyze.ts",
-    "anki:import": "node --experimental-strip-types scripts/anki-import.ts"
+    "anki:import": "node --experimental-strip-types scripts/anki-import.ts",
+    "dict:import": "node --experimental-strip-types scripts/jmdict-import.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
