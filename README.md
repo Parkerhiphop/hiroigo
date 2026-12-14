@@ -19,6 +19,7 @@ Personal Japanese-learning and interview-practice app (code name `hiroigo`). Sli
 - [ ] 部署成功後，在自己的終端機執行正式環境 Anki 匯入。
 - [ ] 部署 R1.5 後，在自己的終端機跑一次 `pnpm dict:import -- --production`。沿用 Anki 匯入的 Supabase 環境變數。
 - [ ] 匯入後抽查 20 張卡片，比對單字、讀音、意思、例句與音檔。
+- [ ] R1.6 Google 翻譯：在 Google Cloud 建專案、開啟計費、啟用 Cloud Translation API，建立只能呼叫 Cloud Translation API 的 API key，再執行 `pnpm exec wrangler secret put GOOGLE_TRANSLATE_API_KEY`。之後在正式站輸入字典查不到的詞，按「Google 翻譯」確認拿到繁體中文（R1.6 驗收 13）。
 
 ## Stack
 
@@ -127,15 +128,16 @@ After deploying R1.5, set `HIROIGO_PROD_SUPABASE_URL` and `HIROIGO_PROD_SUPABASE
 
 ## Environment
 
-| Variable                                  | Where                                                                    |
-| ----------------------------------------- | ------------------------------------------------------------------------ |
-| `NEXT_PUBLIC_SUPABASE_URL`                | Browser and server. Local API is `http://127.0.0.1:54321`.               |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`    | Publishable (or legacy anon) key from `supabase status`. Safe to expose. |
-| `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` | Local GoTrue, only if Google is enabled.                                 |
-| `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`    | Local GoTrue. Never put this in `NEXT_PUBLIC_*`.                         |
-| `E2E_SHELL_PREVIEW`                       | Playwright sets this to `1`. Do not set it in production.                |
-| `E2E_AI_FAKE`                             | Playwright sets this to `1`. Ignored when `NODE_ENV` is `production`.    |
-| `GEMINI_API_KEY`                          | Server only. Worker secret in production. See [docs/ai.md](docs/ai.md).  |
+| Variable                                  | Where                                                                                   |
+| ----------------------------------------- | --------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`                | Browser and server. Local API is `http://127.0.0.1:54321`.                              |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`    | Publishable (or legacy anon) key from `supabase status`. Safe to expose.                |
+| `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` | Local GoTrue, only if Google is enabled.                                                |
+| `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`    | Local GoTrue. Never put this in `NEXT_PUBLIC_*`.                                        |
+| `E2E_SHELL_PREVIEW`                       | Playwright sets this to `1`. Do not set it in production.                               |
+| `E2E_AI_FAKE`                             | Playwright sets this to `1`. Ignored when `NODE_ENV` is `production`.                   |
+| `GEMINI_API_KEY`                          | Server only. Worker secret in production. See [docs/ai.md](docs/ai.md).                 |
+| `GOOGLE_TRANSLATE_API_KEY`                | Server only. Worker secret in production. See [docs/cloudflare.md](docs/cloudflare.md). |
 
 AI and TTS keys stay server-only. Do not prefix them with `NEXT_PUBLIC_`.
 

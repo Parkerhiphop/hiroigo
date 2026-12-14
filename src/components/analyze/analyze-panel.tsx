@@ -15,6 +15,7 @@ import {
 } from "react";
 
 import { DictionaryRow } from "@/components/analyze/dictionary-row";
+import { ManualCardRow } from "@/components/analyze/manual-card-row";
 import { LookupBadge } from "@/components/lookup-badge";
 import { SourceBadge } from "@/components/source-badge";
 import { RateControl, SpeakButton } from "@/components/tts/speak-button";
@@ -336,7 +337,10 @@ export function AnalyzePanel({
             !visibleLookup.result.dictionary.length &&
             !visibleMatches?.length &&
             !lookupError ? (
-              <p className="bg-muted px-3 py-3 text-sm">沒有符合的卡片，字典也查不到</p>
+              <>
+                <p className="bg-muted px-3 py-3 text-sm">沒有符合的卡片，字典也查不到</p>
+                <ManualCardRow key={input.trim()} word={input} disabled={busy} />
+              </>
             ) : null}
             {visibleMatches?.length ? (
               <>

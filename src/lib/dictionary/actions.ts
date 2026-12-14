@@ -6,7 +6,12 @@ import { z } from "zod";
 import { resolveAiProvider } from "@/lib/ai/resolve-provider";
 import { logAnalyzeUsage } from "@/lib/ai/usage";
 import { dedupeKeyForCard, normalizeLemma, normalizeReading } from "@/lib/cards/dedupe";
-import { cardFormFromFormData, fieldErrors, formDedupeKey } from "@/lib/cards/schema";
+import {
+  cardFormFromFormData,
+  fieldErrors,
+  formDedupeKey,
+  type CardForm,
+} from "@/lib/cards/schema";
 import { dictionarySensesSchema, enrichDictionaryCard } from "@/lib/dictionary/enrich";
 import { DICTIONARY_COLUMNS, dictionaryHeadword } from "@/lib/dictionary/queries";
 import { createClient } from "@/lib/supabase/server";
@@ -48,7 +53,7 @@ export async function saveDictionaryCard(
   fields.set("reading", headword.reading);
 
   if (isManual) {
-    for (const field of ["lemma", "reading", "meaningZh"]) {
+    for (const field of MANUAL_FIELDS) {
       fields.set(field, String(formData.get(field) ?? ""));
     }
   } else {
@@ -91,11 +96,46 @@ export async function saveDictionaryCard(
       ? { status: "invalid", fieldErrors: fieldErrors(parsed.error) }
       : { status: "manual" };
   }
-  const card = parsed.data;
+  return saveVocabCard(supabase, entry.id, parsed.data);
+}
+
+/** R1.6: a card typed by hand when neither the user's cards nor JMdict match. */
+export async function saveManualCard(
+  previous: DictionaryCardState,
+  formData: FormData,
+): Promise<DictionaryCardState> {
+  if (previous?.status === "added" || previous?.status === "duplicate") return previous;
+  const supabase = await createClient();
+  const userId = await getUserId(supabase);
+  if (!userId) return { status: "error", message: "請先登入。" };
+  const fields = new FormData();
+  fields.set("type", "vocab");
+  for (const field of MANUAL_FIELDS) fields.set(field, String(formData.get(field) ?? ""));
+  const parsed = cardFormFromFormData(fields);
+  if (!parsed.success)
+    return { status: "invalid", fieldErrors: fieldErrors(parsed.error) };
+  return saveVocabCard(supabase, null, parsed.data);
+}
+
+const MANUAL_FIELDS = [
+  "lemma",
+  "reading",
+  "meaningZh",
+  "snippet",
+  "translation",
+] as const;
+
+async function saveVocabCard(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  entryId: string | null,
+  card: CardForm,
+): Promise<DictionaryCardState> {
   if (card.type !== "vocab") return { status: "error", message: "卡片沒有存成功。" };
   const { data: saved, error: saveError } = await supabase
     .rpc("save_dictionary_card", {
-      p_entry_id: entry.id,
+      // Generated types mark every argument required; the function accepts null
+      // for a manual card and then dedupes on dedupe_key alone.
+      p_entry_id: entryId as string,
       p_dedupe_key: formDedupeKey(card),
       p_lemma: card.lemma,
       p_reading: card.reading,

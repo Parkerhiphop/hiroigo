@@ -18,6 +18,8 @@ const ENTRIES: readonly Entry[] = [
     partOfSpeech: "動詞,自立",
     reading: "アキラメル",
   },
+  // R1.6: a word outside the dictionary fixture whose reading IPADIC knows.
+  { surface: "推し活", lemma: "推し活", partOfSpeech: "名詞,一般", reading: "オシカツ" },
   { surface: "試験", lemma: "試験", partOfSpeech: "名詞,サ変接続", reading: "シケン" },
   { surface: "場合", lemma: "場合", partOfSpeech: "名詞,副詞可能", reading: "バアイ" },
   { surface: "今さら", lemma: "今さら", partOfSpeech: "副詞,一般", reading: "イマサラ" },
