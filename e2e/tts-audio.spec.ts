@@ -27,10 +27,11 @@ test("generates AI audio once and replays the stored clip", async ({ page }) => 
   await expect.poll(() => synthesized).toEqual([true, true]);
 
   const settings = page.getByRole("region", { name: "朗讀設定" });
+  const controls = page.getByRole("group", { name: "播放控制" });
   await settings.getByLabel("句間停頓").fill("3");
-  await settings.getByRole("button", { name: "播放", exact: true }).click();
+  await controls.getByRole("button", { name: "播放", exact: true }).click();
   await expect(page.getByText("正在使用 AI 語音。")).toBeVisible();
-  await settings.getByRole("button", { name: "停止", exact: true }).click();
+  await controls.getByRole("button", { name: "停止", exact: true }).click();
   await expect.poll(() => synthesized).toEqual([true, true, false]);
 
   await settings.getByRole("button", { name: /^重新生成：/ }).click();
