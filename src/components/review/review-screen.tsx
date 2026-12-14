@@ -47,11 +47,14 @@ export function ReviewScreen({
   payload,
   autoplayAudio = false,
   focusOptions,
+  triageCount = 0,
   startScope,
 }: {
   payload: ReviewPayload;
   autoplayAudio?: boolean;
   focusOptions?: FocusOptions;
+  /** New cards that have never been rated, for the quick sort entry. */
+  triageCount?: number;
   /** From the URL (?scope=all): start the focused review right away. */
   startScope?: "due" | "all" | null;
 }) {
@@ -234,6 +237,7 @@ export function ReviewScreen({
       {mode === "home" && !payload.focus ? (
         <Home
           focusOptions={focusOptions}
+          triageCount={triageCount}
           payload={payload}
           extraCount={extra.length}
           limitError={limitError}
@@ -437,6 +441,7 @@ function FocusSection({ options }: { options: FocusOptions }) {
 
 function Home({
   focusOptions,
+  triageCount,
   payload,
   extraCount,
   limitError,
@@ -445,6 +450,7 @@ function Home({
   onSaveLimit,
 }: {
   focusOptions?: FocusOptions;
+  triageCount: number;
   payload: ReviewPayload;
   extraCount: number;
   limitError: string | null;
@@ -506,6 +512,22 @@ function Home({
         />
       )}
       {focusOptions ? <FocusSection options={focusOptions} /> : null}
+      {triageCount > 0 ? (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border px-4 py-3">
+          <div>
+            <p className="font-medium">快速分類新卡</p>
+            <p className="text-sm text-muted-foreground">
+              還有 {triageCount.toLocaleString("zh-TW")} 張沒複習過，先標出會的和不會的。
+            </p>
+          </div>
+          <Link
+            href="/review/triage"
+            className="inline-flex h-10 shrink-0 items-center rounded-lg border px-3 text-sm"
+          >
+            開始分類
+          </Link>
+        </div>
+      ) : null}
       <SyncNote />
       <LimitForm current={payload.newPerDay} error={limitError} onSave={onSaveLimit} />
     </>

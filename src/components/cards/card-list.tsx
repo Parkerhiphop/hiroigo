@@ -7,7 +7,7 @@ import { useState } from "react";
 import { CardTags } from "@/components/cards/card-tags";
 import { LevelBadge, TagChips } from "@/components/cards/level-badge";
 import { TagSheet } from "@/components/cards/tag-sheet";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import type { LibraryCard } from "@/lib/cards/library";
 import { cardSearchHref, type CardSearch } from "@/lib/cards/search";
 import { applyCardTags } from "@/lib/cards/tag-actions";
@@ -31,6 +31,18 @@ export function CardList({
   const [message, setMessage] = useState<string | null>(null);
 
   const selectedCount = allMatching ? count : picked.size;
+  // Quick sort takes the selected cards, or the list's tag, level and type filters.
+  const triageHref = `/review/triage?${new URLSearchParams(
+    allMatching
+      ? Object.fromEntries(
+          [
+            ["tag", search.tag],
+            ["level", search.level ? String(search.level) : null],
+            ["type", search.type],
+          ].filter((entry): entry is [string, string] => !!entry[1]),
+        )
+      : { ids: [...picked].join(",") },
+  )}`;
   const pageIds = cards.map(({ id }) => id);
 
   function stop() {
@@ -158,6 +170,14 @@ export function CardList({
           >
             加標籤
           </Button>
+          {selectedCount > 0 ? (
+            <Link
+              href={triageHref}
+              className={buttonVariants({ size: "sm", variant: "secondary" })}
+            >
+              快速分類
+            </Link>
+          ) : null}
           <Button type="button" size="sm" variant="secondary" onClick={stop}>
             取消
           </Button>

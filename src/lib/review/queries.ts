@@ -43,7 +43,9 @@ export async function loadReviewOverview(now = new Date()) {
         .from("review_log")
         .select("state_before, reviewed_at")
         .eq("state_before", 0)
-        .gte("reviewed_at", studyDayStart(now)),
+        .gte("reviewed_at", studyDayStart(now))
+        // Quick-sort ratings do not use the daily new-card quota or count as reviews.
+        .neq("source", "triage"),
       [{ column: "id" }],
     ),
   ]);
@@ -130,7 +132,9 @@ export async function loadReview(
       supabase
         .from("review_log")
         .select("card_id, rating, state_before, reviewed_at, duration_ms")
-        .gte("reviewed_at", studyDayStart(now)),
+        .gte("reviewed_at", studyDayStart(now))
+        // Quick-sort ratings do not use the daily new-card quota or count as reviews.
+        .neq("source", "triage"),
       [{ column: "id" }],
     ),
   ]);
@@ -263,7 +267,9 @@ export async function loadReviewSummary(now = new Date()): Promise<ReviewSummary
         supabase
           .from("review_log")
           .select("rating, duration_ms, reviewed_at")
-          .gte("reviewed_at", studyDayStart(now)),
+          .gte("reviewed_at", studyDayStart(now))
+          // Quick-sort ratings do not use the daily new-card quota or count as reviews.
+          .neq("source", "triage"),
         [{ column: "id" }],
       ),
       selectAll(supabase.from("review_state").select("due"), [{ column: "id" }]),

@@ -6,6 +6,7 @@ import { ReviewScreen, type FocusOptions } from "@/components/review/review-scre
 import { loadLevelSummary, loadTagSummary } from "@/lib/cards/queries";
 import { isJlptLevel, normalizeTag, tagError } from "@/lib/cards/tags";
 import { loadReview, type ReviewFocus } from "@/lib/review/queries";
+import { loadTriageCards } from "@/lib/review/triage-queries";
 import { loadAutoplayAudio } from "@/lib/settings/queries";
 import { startOfNextAppDay } from "@/lib/time";
 
@@ -49,21 +50,32 @@ async function loadFocusOptions(): Promise<FocusOptions | undefined> {
   }
 }
 
+async function loadTriageCount(): Promise<number> {
+  try {
+    const all = { tag: null, level: null, type: null, ids: null };
+    return (await loadTriageCards(all, 1)).total;
+  } catch {
+    return 0;
+  }
+}
+
 async function ReviewContent({ searchParams }: { searchParams: Promise<SearchParams> }) {
   await connection();
   const params = await searchParams;
   const focus = parseFocus(params);
   const scope = first(params.scope);
-  const [payload, autoplayAudio, focusOptions] = await Promise.all([
+  const [payload, autoplayAudio, focusOptions, triageCount] = await Promise.all([
     loadReview(new Date(), focus),
     loadAutoplayAudio(),
     focus ? Promise.resolve(undefined) : loadFocusOptions(),
+    focus ? Promise.resolve(0) : loadTriageCount(),
   ]);
   return (
     <ReviewScreen
       payload={payload}
       autoplayAudio={autoplayAudio}
       focusOptions={focusOptions}
+      triageCount={triageCount}
       startScope={scope === "all" || scope === "due" ? scope : null}
     />
   );

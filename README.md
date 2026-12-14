@@ -18,7 +18,7 @@ Personal Japanese-learning and interview-practice app (code name `hiroigo`). Sli
 - [ ] 在 Cloudflare 建立只限 `hiroigo-audio` bucket 的 R2 Object Read & Write API 權杖。
 - [ ] 部署成功後，在自己的終端機執行正式環境 Anki 匯入。
 - [ ] 部署 R1.5 後，在自己的終端機跑一次 `pnpm dict:import -- --production`。沿用 Anki 匯入的 Supabase 環境變數。
-- [ ] 核准 R4–R6 的切片文件與線稿：[r4.md](docs/product/slices/r4.md)、[r5.md](docs/product/slices/r5.md)、[r6.md](docs/product/slices/r6.md)、[r4-r6-wireframes.html](docs/product/slices/r4-r6-wireframes.html)。
+- [x] 核准 R4–R6 的切片文件與線稿：[r4.md](docs/product/slices/r4.md)、[r5.md](docs/product/slices/r5.md)、[r6.md](docs/product/slices/r6.md)、[r4-r6-wireframes.html](docs/product/slices/r4-r6-wireframes.html)。
 - [ ] 匯入後抽查 20 張卡片，比對單字、讀音、意思、例句與音檔。
 
 ## Stack

@@ -626,6 +626,7 @@ export type Database = {
           lapses: number;
           learning_steps: number;
           duration_ms: number | null;
+          source: "review" | "triage";
           created_at: string;
         };
         Insert: {
@@ -647,6 +648,7 @@ export type Database = {
           lapses: number;
           learning_steps: number;
           duration_ms?: number | null;
+          source?: "review" | "triage";
           created_at?: string;
         };
         Update: {
@@ -668,6 +670,7 @@ export type Database = {
           lapses?: number;
           learning_steps?: number;
           duration_ms?: number | null;
+          source?: "review" | "triage";
           created_at?: string;
         };
         Relationships: [];
@@ -755,6 +758,38 @@ export type Database = {
           stability: number;
           state: number;
         }[];
+      };
+      apply_triage: {
+        Args: {
+          p_id: string;
+          p_card_id: string;
+          p_template: "recognition" | "cloze";
+          p_rating: number;
+          p_reviewed_at: string;
+          p_due_after: string;
+          p_state_after: number;
+          p_stability_after: number;
+          p_difficulty_after: number;
+          p_scheduled_days: number;
+          p_reps: number;
+          p_learning_steps: number;
+          p_fsrs_version: string;
+        };
+        Returns: { state: number; due: string }[];
+      };
+      undo_triage: {
+        Args: { p_log_id: string };
+        Returns: boolean;
+      };
+      triage_cards: {
+        Args: {
+          p_tag?: string;
+          p_level?: number;
+          p_type?: string;
+          p_card_ids?: string[];
+          p_limit?: number;
+        };
+        Returns: { id: string; total: number }[];
       };
       card_tags_apply: {
         Args: { p_card_ids: string[]; p_add?: string[]; p_remove?: string[] };
