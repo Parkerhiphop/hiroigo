@@ -9,7 +9,7 @@ type R2Credentials = SigningCredentials & { accountId: string };
 type ObjectMethod = "HEAD" | "PUT";
 
 const UPLOAD_CONCURRENCY = 8;
-const MAX_ATTEMPTS = 4;
+const MAX_ATTEMPTS = 6;
 
 function sha256(value: string | Uint8Array) {
   return createHash("sha256").update(value).digest("hex");
@@ -84,27 +84,39 @@ export function createR2AudioWriter(credentials: R2Credentials) {
     type?: string,
   ) {
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-      const response = await fetch(`https://${host}${path}`, {
+      const headers = signS3Request({
         method,
+        host,
+        path,
+        region: "auto",
+        credentials,
+        now: new Date(),
         body,
-        headers: signS3Request({
-          method,
-          host,
-          path,
-          region: "auto",
-          credentials,
-          now: new Date(),
-          body,
-          headers: type ? { "content-type": type } : undefined,
-        }),
-        redirect: "error",
-        signal: AbortSignal.timeout(30_000),
+        headers: type ? { "content-type": type } : undefined,
       });
-      await response.body?.cancel();
-      if (response.ok || (method === "HEAD" && response.status === 404)) return response;
-      const retryable = response.status === 429 || response.status >= 500;
-      if (!retryable || attempt + 1 === MAX_ATTEMPTS) {
-        throw new ImportError(`R2 ${method} failed (HTTP ${response.status}).`);
+      const signal = AbortSignal.timeout(30_000);
+      let response: Response | undefined;
+      try {
+        response = await fetch(`https://${host}${path}`, {
+          method,
+          body,
+          headers,
+          redirect: "error",
+          signal,
+        });
+      } catch {
+        if (attempt + 1 === MAX_ATTEMPTS) {
+          throw new ImportError(`R2 ${method} could not connect.`);
+        }
+      }
+      if (response) {
+        await response.body?.cancel();
+        if (response.ok || (method === "HEAD" && response.status === 404))
+          return response;
+        const retryable = response.status === 429 || response.status >= 500;
+        if (!retryable || attempt + 1 === MAX_ATTEMPTS) {
+          throw new ImportError(`R2 ${method} failed (HTTP ${response.status}).`);
+        }
       }
       await setTimeout(250 * 2 ** attempt);
     }
