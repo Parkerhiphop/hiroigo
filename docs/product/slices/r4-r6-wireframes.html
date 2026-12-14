@@ -1,0 +1,660 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>R4–R6 線稿：發音、標籤與重點複習、快速分類</title>
+    <meta
+      name="claude:search"
+      content="Low-fidelity clickable wireframe for a Japanese study app: auto-play audio setting, example sentence audio, card tags with bulk tagging, JLPT level badges, focused review by tag, and quick difficulty triage of new cards, at phone and desktop widths."
+    />
+    <style>
+      :root {
+        --bg: #fafafa;
+        --surface: #fff;
+        --muted: #f3f3f3;
+        --line: #b5b5b5;
+        --frame: #555;
+        --ink: #2b2b2b;
+        --sub: #8a8a8a;
+        --miss: #fbeeee;
+        --note: #fff7d6;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          15px/1.5 system-ui,
+          "Hiragino Sans",
+          "PingFang TC",
+          sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+      }
+      header.top {
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--line);
+        background: var(--surface);
+      }
+      header.top h1 {
+        margin: 0 0 4px;
+        font-size: 18px;
+      }
+      header.top p {
+        margin: 0;
+        color: var(--sub);
+        font-size: 13px;
+      }
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 10px;
+      }
+      .chip {
+        border: 1px solid var(--line);
+        background: var(--surface);
+        border-radius: 999px;
+        padding: 4px 10px;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .chip[aria-pressed="true"] {
+        background: var(--ink);
+        color: #fff;
+        border-color: var(--ink);
+      }
+      .stage {
+        display: flex;
+        gap: 32px;
+        padding: 24px 20px;
+        align-items: flex-start;
+        flex-wrap: wrap;
+      }
+      .device {
+        border: 2px solid var(--frame);
+        border-radius: 18px;
+        background: var(--surface);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .device.phone {
+        width: 390px;
+        min-height: 760px;
+      }
+      .device.desk {
+        width: 1100px;
+        min-height: 640px;
+        flex-direction: row;
+        border-radius: 8px;
+      }
+      .label {
+        font-size: 12px;
+        color: var(--sub);
+        margin-bottom: 6px;
+      }
+      .side {
+        width: 180px;
+        border-right: 1px solid var(--line);
+        padding: 16px 10px;
+        background: var(--muted);
+      }
+      .side div {
+        padding: 6px 10px;
+        border-radius: 8px;
+        font-size: 14px;
+      }
+      .side .on {
+        background: var(--surface);
+        font-weight: 600;
+      }
+      .main {
+        flex: 1;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .desk .main {
+        max-width: 640px;
+        margin: 0 auto;
+        padding-top: 40px;
+      }
+      .tabs {
+        display: flex;
+        border-top: 1px solid var(--line);
+        margin-top: auto;
+      }
+      .tabs div {
+        flex: 1;
+        text-align: center;
+        padding: 10px 0;
+        font-size: 12px;
+        color: var(--sub);
+      }
+      .tabs .on {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      h2.q {
+        margin: 0;
+        font-size: 24px;
+      }
+      .modes {
+        display: flex;
+        gap: 6px;
+      }
+      .modes span {
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 2px 10px;
+        font-size: 12px;
+      }
+      .modes .on {
+        background: var(--ink);
+        color: #fff;
+      }
+      .box {
+        border: 2px solid var(--ink);
+        border-radius: 12px;
+        padding: 10px 12px;
+        min-height: 52px;
+        font-size: 16px;
+      }
+      .drop {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      .sec {
+        padding: 6px 12px;
+        font-size: 12px;
+        color: var(--sub);
+        background: var(--muted);
+        border-bottom: 1px solid var(--line);
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      .t {
+        flex: 1;
+        min-width: 0;
+      }
+      .h {
+        font-weight: 600;
+      }
+      .r {
+        color: var(--sub);
+        font-size: 13px;
+        margin-left: 6px;
+        font-weight: 400;
+      }
+      .g {
+        font-size: 13px;
+        color: var(--sub);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .tag {
+        font-size: 11px;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 0 4px;
+        margin-left: 6px;
+        color: var(--sub);
+        font-weight: 400;
+      }
+      .badge {
+        font-size: 12px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 0 8px;
+      }
+      .plus {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        border: 1px solid var(--ink);
+        background: var(--surface);
+        font-size: 22px;
+        cursor: pointer;
+        flex: none;
+      }
+      .plus[disabled] {
+        opacity: 0.5;
+        cursor: default;
+        font-size: 11px;
+        width: 64px;
+      }
+      .done {
+        font-size: 13px;
+        color: #2d6a2d;
+        flex: none;
+      }
+      .done a {
+        color: inherit;
+        margin-left: 6px;
+      }
+      .ai {
+        padding: 12px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .empty {
+        padding: 12px;
+        font-size: 14px;
+        background: var(--miss);
+      }
+      .form {
+        padding: 10px 12px;
+        background: var(--note);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 13px;
+        border-bottom: 1px solid var(--line);
+      }
+      .form input {
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 6px 8px;
+        font: inherit;
+        width: 100%;
+      }
+      .btn {
+        border: 1px solid var(--ink);
+        background: var(--ink);
+        color: #fff;
+        border-radius: 10px;
+        padding: 8px 14px;
+        font: inherit;
+        cursor: pointer;
+        align-self: flex-start;
+      }
+      .btn.o {
+        background: var(--surface);
+        color: var(--ink);
+      }
+      .hint {
+        font-size: 13px;
+        color: var(--sub);
+      }
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px;
+        background: var(--muted);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+      .card.s {
+        background: var(--surface);
+      }
+      .foot {
+        font-size: 12px;
+        color: var(--sub);
+        text-decoration: underline;
+      }
+
+      .row.sel {
+        background: #eef4ff;
+      }
+      .cb {
+        width: 22px;
+        height: 22px;
+        border: 2px solid var(--ink);
+        border-radius: 4px;
+        flex: none;
+        cursor: pointer;
+        text-align: center;
+        line-height: 18px;
+        font-size: 14px;
+      }
+      .lv {
+        font-size: 11px;
+        background: var(--ink);
+        color: #fff;
+        border-radius: 4px;
+        padding: 0 5px;
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .ut {
+        font-size: 11px;
+        border: 1px dashed var(--ink);
+        border-radius: 999px;
+        padding: 0 7px;
+        margin-right: 4px;
+      }
+      .tool {
+        position: sticky;
+        bottom: 0;
+        background: var(--ink);
+        color: #fff;
+        padding: 10px 12px;
+        border-radius: 12px;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        font-size: 14px;
+      }
+      .tool .btn {
+        background: #fff;
+        color: var(--ink);
+        padding: 6px 10px;
+      }
+      .sheet {
+        border: 2px solid var(--ink);
+        border-radius: 14px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        background: var(--surface);
+      }
+      .pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .pill {
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 4px 10px;
+        font-size: 13px;
+        cursor: pointer;
+        background: var(--surface);
+      }
+      .pill.on {
+        background: var(--ink);
+        color: #fff;
+      }
+      .sw {
+        display: inline-block;
+        width: 40px;
+        height: 22px;
+        border-radius: 999px;
+        background: var(--line);
+        position: relative;
+        cursor: pointer;
+        vertical-align: middle;
+      }
+      .sw::after {
+        content: "";
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #fff;
+      }
+      .sw.on {
+        background: var(--ink);
+      }
+      .sw.on::after {
+        left: 21px;
+      }
+      .tri {
+        display: flex;
+        gap: 4px;
+        flex: none;
+      }
+      .tri button {
+        border: 1px solid var(--ink);
+        background: var(--surface);
+        border-radius: 8px;
+        padding: 6px 8px;
+        font: inherit;
+        font-size: 13px;
+        cursor: pointer;
+        min-height: 44px;
+      }
+      .speaker {
+        border: 1px solid var(--ink);
+        border-radius: 10px;
+        width: 44px;
+        height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+      }
+      .sound {
+        font-size: 12px;
+        background: var(--note);
+        border-radius: 6px;
+        padding: 2px 8px;
+        align-self: flex-start;
+      }
+      .filters {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+      }
+      .filters span {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 4px 8px;
+        font-size: 13px;
+      }
+      .filters .on {
+        border-color: var(--ink);
+        font-weight: 600;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <h1>R4–R6 線稿：自動發音、例句發音、標籤與重點複習、快速分類</h1>
+      <p>
+        低保真、假資料。點上方狀態切換，或在畫面裡按按鈕往下走。左邊 390px
+        手機，右邊桌機。
+      </p>
+      <div class="bar" id="chips"></div>
+    </header>
+    <div class="stage">
+      <div>
+        <div class="label">390px</div>
+        <div class="device phone" id="phone"></div>
+      </div>
+      <div>
+        <div class="label">桌機</div>
+        <div class="device desk" id="desk"></div>
+      </div>
+    </div>
+    <script>
+      const STATES = [
+        ["S", "R4 設定：發音", 5],
+        ["RF", "R4 複習正面（自動發音開）", 1],
+        ["RB", "R4 複習背面＋例句按鈕", 1],
+        ["ROFF", "R4 複習（自動發音關）", 1],
+        ["SAVEERR", "R4 開關沒存到", 1],
+        ["L", "R5 卡片列表（N 級、標籤）", 3],
+        ["LS", "R5 選取模式", 3],
+        ["LT", "R5 加標籤面板", 3],
+        ["LD", "R5 已加上標籤", 3],
+        ["LF", "R5 標籤篩選：面試", 3],
+        ["IN", "R5 輸入頁建卡後加標籤", 0],
+        ["RH", "R5 複習首頁：重點複習", 1],
+        ["RS", "R5 選範圍：面試", 1],
+        ["RE", "R5 標籤裡沒有卡", 1],
+        ["T", "R6 快速分類列表", 1],
+        ["TX", "R6 展開看意思", 1],
+        ["TU", "R6 分類後（可復原）", 1],
+        ["TERR", "R6 送出失敗", 1],
+        ["TD", "R6 全部分完", 1],
+      ];
+      let state = "S";
+      let autoplay = true;
+      let picked = new Set([0, 2, 3]);
+      const NAV = ["輸入", "複習", "跟讀", "卡片", "就活"];
+      const CARDS = [
+        ["單字", "志望動機", "しぼうどうき", "應徵動機", 2, ["面試"]],
+        ["單字", "忖度", "そんたく", "揣測、體察", 1, []],
+        ["文法", "〜にあたって", "", "在…之際", 2, ["面試", "商業"]],
+        ["句子", "御社を志望した理由は…", "", "我應徵貴公司的理由是…", null, ["面試"]],
+        ["單字", "諦める", "あきらめる", "放棄", 3, []],
+      ];
+      const tabOf = () => STATES.find((s) => s[0] === state)[2];
+      const go = (id, label, cls = "btn") =>
+        `<button class="${cls}" data-go="${id}">${label}</button>`;
+
+      function settings() {
+        const err = state === "SAVEERR";
+        return `<h2 class="q">設定</h2><div class="hint">parker@… · 上次登入 12/14 09:12</div>
+        <div class="card s"><div class="t"><b>發音</b><div>卡片出現時自動發音</div><div class="hint">翻面時念背面；例句要自己按。所有裝置共用。</div></div><span class="sw ${autoplay ? "on" : ""}" data-toggle="1"></span></div>
+        ${err ? '<div class="empty">沒有存到，請再試一次</div>' : ""}
+        <div class="card s"><b>顯示名稱</b></div><div class="card s"><b>通行金鑰</b></div>`;
+      }
+
+      function reviewTop() {
+        const on = state === "ROFF" ? false : autoplay;
+        return `<div style="display:flex;align-items:center;gap:10px"><span class="hint">3 / 24</span><div style="flex:1;height:6px;background:var(--muted);border-radius:4px"><div style="width:12%;height:100%;background:var(--ink)"></div></div><span class="speaker" data-toggle="1" aria-pressed="${on}" title="自動發音">${on ? "🔊" : "🔇"}</span></div>`;
+      }
+
+      function review() {
+        if (state === "RF" || state === "ROFF")
+          return `${reviewTop()}<div class="card s" style="flex-direction:column;padding:40px 12px"><span class="hint">單字 · 認讀</span><div style="font-size:34px">志望動機</div><span class="speaker">🔈</span>${state === "RF" ? '<span class="sound">♪ 自動念：しぼうどうき</span>' : ""}</div>${go("RB", "顯示答案（空白鍵）")}`;
+        if (state === "SAVEERR")
+          return `${reviewTop()}<div class="empty">沒有存到，請再試一次</div>`;
+        return `${reviewTop()}<div class="card s" style="flex-direction:column;align-items:stretch"><div style="display:flex;justify-content:space-between"><div><div style="font-size:26px">志望動機<span class="lv">N2</span></div><div class="hint">しぼうどうき</div></div><span class="speaker">🔈</span></div>${autoplay ? '<span class="sound">♪ 自動念：しぼうどうき</span>' : ""}<b>意思：應徵動機</b><div class="hint">例句</div><div style="display:flex;gap:8px;align-items:center"><div class="t">志望動機を一分で話してください。<div class="hint">請用一分鐘說明應徵動機。</div></div><span class="speaker" title="念例句（沒有音檔時用 TTS）">🔈</span></div><div><span class="ut">面試</span></div></div><div class="pills"><button class="pill">再一次</button><button class="pill">困難</button><button class="pill">良好</button><button class="pill">簡單</button></div>`;
+      }
+
+      function list() {
+        const sel = state === "LS" || state === "LT";
+        const filt = state === "LF";
+        const rows = CARDS.map((c, i) => {
+          if (filt && !c[5].includes("面試")) return "";
+          const tags =
+            state === "LD" && picked.has(i) && !c[5].includes("面試")
+              ? [...c[5], "面試"]
+              : c[5];
+          const cb = sel
+            ? `<span class="cb" data-pick="${i}">${picked.has(i) ? "✓" : ""}</span>`
+            : "";
+          return `<div class="row ${sel && picked.has(i) ? "sel" : ""}">${cb}<div class="t"><div class="h">${c[1]}<span class="r">${c[2]}</span>${c[4] ? `<span class="lv">N${c[4]}</span>` : ""}</div><div class="g">${c[3]}</div><div>${tags
+            .slice(0, 3)
+            .map((t) => `<span class="ut">${t}</span>`)
+            .join("")}</div></div><span class="badge">${c[0]}</span></div>`;
+        }).join("");
+        const head = `<div style="display:flex;justify-content:space-between;align-items:center"><h2 class="q">卡片</h2>${sel ? go("L", "完成", "btn o") : go("LS", "選取", "btn o")}</div>
+          <div class="box" style="min-height:40px;font-size:14px"><span class="hint">搜尋卡片</span></div>
+          <div class="filters"><span>類型：全部</span><span>來源：全部</span><span class="${filt ? "on" : ""}" data-go="LF">標籤：${filt ? "面試 (3)" : "全部"}</span><span>N 級：全部</span></div>
+          ${state === "LD" ? '<div class="sound">已為 3 張卡加上「面試」</div>' : ""}
+          ${sel ? '<div class="hint">全選這一頁 · <u>選取全部 128 張符合的卡片</u></div>' : ""}`;
+        const tool = sel
+          ? `<div class="tool">已選 ${picked.size} 張 <span style="flex:1"></span>${go("LT", "加標籤")}${go("T", "快速分類")}${go("L", "取消", "btn o")}</div>`
+          : "";
+        const sheet = state === "LT" ? tagSheet("加到已選的 3 張卡", "LD") : "";
+        return head + `<div class="drop">${rows}</div>` + sheet + tool;
+      }
+
+      function tagSheet(title, next) {
+        return `<div class="sheet"><b>${title}</b><input style="border:1px solid var(--line);border-radius:8px;padding:8px;font:inherit" placeholder="輸入新標籤，或點下面的"><div class="hint">最近用過</div><div class="pills"><span class="pill on">面試</span><span class="pill">商業</span><span class="pill">敬語</span><span class="pill">N1 衝刺</span></div><div style="display:flex;gap:6px">${go(next, "加上")}<button class="btn o">移除這個標籤</button></div></div>`;
+      }
+
+      function input() {
+        return `<h2 class="q">今天想查什麼？</h2><div class="box">志望動機</div><div class="drop"><div class="sec">沒有符合的卡片 · 字典 JMdict</div><div class="row"><div class="t"><div class="h">志望動機<span class="r">しぼうどうき</span></div><div class="g">名詞・motive for applying</div></div><span class="done">✓ 已加入<a href="#">查看卡片</a><a href="#">加標籤</a></span></div></div>${tagSheet("幫「志望動機」加標籤", "IN")}`;
+      }
+
+      function reviewHome() {
+        if (state === "RS")
+          return `<h2 class="q">重點複習：面試</h2><div class="hint">24 張 · 3 張到期 · 2 張新卡</div><div class="card s"><div><b>只複習到期的（5 張）</b><div class="hint">到期卡＋新卡，新卡不受每日上限</div></div>${go("RF", "開始")}</div><div class="card s"><div><b>全部練一輪（24 張）</b><div class="hint">依到期日排序，評分照常算進 FSRS</div></div>${go("RF", "開始", "btn o")}</div>`;
+        if (state === "RE")
+          return `<h2 class="q">重點複習：旅行</h2><div class="empty">這個標籤還沒有卡片。到「卡片」選取幾張，加上「旅行」標籤。</div>`;
+        return `<h2 class="q">複習</h2><div class="card"><div><b>今日複習</b><div class="hint">18 張到期 · 10 張新卡</div></div>${go("RF", "開始複習（28 張）")}</div>
+        <b>重點複習</b><div class="drop">
+          <div class="row" data-go="RS" style="cursor:pointer"><div class="t"><div class="h">面試</div><div class="g">3 到期 / 24 張</div></div>›</div>
+          <div class="row"><div class="t"><div class="h">商業</div><div class="g">0 到期 / 41 張</div></div>›</div>
+          <div class="row" data-go="RE" style="cursor:pointer"><div class="t"><div class="h">旅行</div><div class="g">0 張</div></div>›</div>
+          <div class="row"><div class="t"><div class="h">N 級</div><div class="pills"><span class="pill">N1 · 12</span><span class="pill">N2 · 30</span><span class="pill">N3</span><span class="pill">N4</span><span class="pill">N5</span></div></div></div>
+        </div>
+        <div class="card s"><div><b>快速分類新卡</b><div class="hint">還有 8,412 張沒複習過</div></div>${go("T", "開始分類", "btn o")}</div>`;
+      }
+
+      function triage() {
+        if (state === "TD")
+          return `<h2 class="q">快速分類</h2><div class="card s"><div><b>這個範圍的新卡都分完了</b><div class="hint">不會 12 · 模糊 5 · 會 43 · 今天會多 12 張要複習</div></div></div>${go("RH", "回到複習")}`;
+        const all = [
+          ["諦める", "あきらめる", 3],
+          ["忖度", "そんたく", 1],
+          ["案の定", "あんのじょう", 1],
+          ["〜にあたって", "", 2],
+          ["目論む", "もくろむ", 1],
+        ];
+        const rows = (state === "TU" ? all.slice(1) : all)
+          .map((c, i) => {
+            const ex =
+              state === "TX" && i === 1
+                ? '<div class="g">揣測、體察 · 例：上司の意向を忖度する。</div>'
+                : "";
+            const err =
+              state === "TERR" && i === 0
+                ? '<div class="g" style="color:#a33">沒有送出，請再按一次</div>'
+                : "";
+            return `<div class="row"><div class="t" data-go="${state === "TX" ? "T" : "TX"}" style="cursor:pointer"><div class="h">${c[0]}<span class="r">${c[1]}</span><span class="lv">N${c[2]}</span></div>${ex}${err}</div><div class="tri"><button data-go="TU">不會</button><button data-go="TU">模糊</button><button data-go="TU">會</button></div></div>`;
+          })
+          .join("");
+        return `<h2 class="q">快速分類新卡</h2><div class="filters"><span class="on">N1</span><span>單字</span><span>標籤：全部</span></div><div class="hint">不會 → 今天複習 · 模糊 → 很快再看 · 會 → 幾天後才出現 · 鍵盤 1／2／3，上下鍵移動</div>
+        <div class="sound">這一輪：不會 ${state === "TU" ? 3 : 2} · 模糊 1 · 會 9 · 今天會多 ${state === "TU" ? 3 : 2} 張要複習</div>
+        ${state === "TU" ? '<div class="card s"><span>「諦める」標成不會</span><button class="btn o" data-go="T">復原</button></div>' : ""}
+        <div class="drop">${rows}</div><div class="hint">還有 3,170 張 · <u data-go="TD">（線稿：跳到全部分完）</u></div>`;
+      }
+
+      function main() {
+        if (state === "S") return settings();
+        if (["RF", "RB", "ROFF", "SAVEERR"].includes(state)) return review();
+        if (state.startsWith("L")) return list();
+        if (state === "IN") return input();
+        if (state.startsWith("R")) return reviewHome();
+        return triage();
+      }
+
+      function render() {
+        const tab = tabOf();
+        const nav = NAV.map(
+          (n, i) => `<div class="${i === tab ? "on" : ""}">${n}</div>`,
+        ).join("");
+        document.getElementById("phone").innerHTML =
+          `<div class="main">${main()}</div><div class="tabs">${nav}</div>`;
+        document.getElementById("desk").innerHTML =
+          `<div class="side"><div><b>拾い語</b></div>${nav}<div class="${tab === 5 ? "on" : ""}">設定</div></div><div class="main">${main()}</div>`;
+        document.getElementById("chips").innerHTML = STATES.map(
+          ([id, name]) =>
+            `<button class="chip" aria-pressed="${id === state}" data-go="${id}">${name}</button>`,
+        ).join("");
+      }
+
+      document.addEventListener("click", (ev) => {
+        const t = ev.target.closest("[data-go],[data-toggle],[data-pick]");
+        if (!t) return;
+        if (t.dataset.toggle) {
+          autoplay = !autoplay;
+          if (state === "ROFF" && autoplay) state = "RF";
+          else if (state === "RF" && !autoplay) state = "ROFF";
+          return render();
+        }
+        if (t.dataset.pick) {
+          const i = Number(t.dataset.pick);
+          picked.has(i) ? picked.delete(i) : picked.add(i);
+          return render();
+        }
+        state = t.dataset.go;
+        render();
+      });
+      render();
+    </script>
+  </body>
+</html>
