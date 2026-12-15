@@ -1,5 +1,7 @@
 import "server-only";
 
+import { quotePostgrestValue } from "@/lib/cards/search";
+import type { JlptLevel } from "@/lib/cards/tags";
 import { isCardType } from "@/lib/cards/types";
 import { templateFor } from "@/lib/review/faces";
 import {
@@ -28,7 +30,9 @@ export async function loadReviewOverview(now = new Date()) {
         .from("review_log")
         .select("state_before, reviewed_at")
         .eq("state_before", 0)
-        .gte("reviewed_at", studyDayStart(now)),
+        .gte("reviewed_at", studyDayStart(now))
+        // Quick-sort ratings do not use the daily new-card quota or count as reviews.
+        .neq("source", "triage"),
       [{ column: "id" }],
     ),
   ]);
@@ -51,21 +55,31 @@ export async function loadReviewOverview(now = new Date()) {
   };
 }
 
-export async function loadReview(now = new Date()): Promise<ReviewPayload> {
+/** Focused review: only cards with this tag, or at this JLPT level. */
+export type ReviewFocus = { tag: string } | { level: JlptLevel };
+
+export async function loadReview(
+  now = new Date(),
+  focus: ReviewFocus | null = null,
+): Promise<ReviewPayload> {
   const supabase = await createClient();
   const dayLabel = formatAppDayLabel(now);
   const empty = emptyPayload(dayLabel);
 
+  let cardQuery = supabase
+    .from("card")
+    .select(
+      "id, type, lemma, reading, pattern, text, meaning_zh, notes, created_at, source_id, audio_clip_id",
+    );
+  if (focus && "tag" in focus) {
+    cardQuery = cardQuery.filter("tags", "cs", `{${quotePostgrestValue(focus.tag)}}`);
+  } else if (focus) {
+    cardQuery = cardQuery.eq("jlpt_level", focus.level);
+  }
+
   const [deck, cards, contexts, states, lookups, logs] = await Promise.all([
     supabase.from("deck").select("new_per_day").eq("is_default", true).maybeSingle(),
-    selectAll(
-      supabase
-        .from("card")
-        .select(
-          "id, type, lemma, reading, pattern, text, meaning_zh, notes, created_at, source_id, audio_clip_id",
-        ),
-      [{ column: "created_at" }, { column: "id" }],
-    ),
+    selectAll(cardQuery, [{ column: "created_at" }, { column: "id" }]),
     selectAll(
       supabase
         .from("card_context")
@@ -90,7 +104,9 @@ export async function loadReview(now = new Date()): Promise<ReviewPayload> {
       supabase
         .from("review_log")
         .select("card_id, rating, state_before, reviewed_at, duration_ms")
-        .gte("reviewed_at", studyDayStart(now)),
+        .gte("reviewed_at", studyDayStart(now))
+        // Quick-sort ratings do not use the daily new-card quota or count as reviews.
+        .neq("source", "triage"),
       [{ column: "id" }],
     ),
   ]);
@@ -113,6 +129,7 @@ export async function loadReview(now = new Date()): Promise<ReviewPayload> {
     states: states.data ?? [],
     lookups: lookups.data ?? [],
     logs: logs.data ?? [],
+    focusLabel: focus ? ("tag" in focus ? focus.tag : `N${focus.level}`) : null,
   });
 }
 
@@ -124,7 +141,9 @@ export async function loadReviewSummary(now = new Date()): Promise<ReviewSummary
       supabase
         .from("review_log")
         .select("rating, duration_ms, reviewed_at")
-        .gte("reviewed_at", studyDayStart(now)),
+        .gte("reviewed_at", studyDayStart(now))
+        // Quick-sort ratings do not use the daily new-card quota or count as reviews.
+        .neq("source", "triage"),
       [{ column: "id" }],
     ),
     supabase

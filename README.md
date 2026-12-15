@@ -1,207 +1,54 @@
-# 拾い語
+# 拾い語 (hiroigo)
 
-Personal Japanese-learning and interview-practice app (code name `hiroigo`). Slice S0 is the shell and sign-in. Slice S1 adds cards, dedupe, and browser read-aloud. Slice S2 adds `/analyze`: paste Japanese, get a Traditional Chinese breakdown and suggested cards, then save the ones you check. S2.5 adds the 就活 bank, AI answer rewrites, and reading history. FSRS comes later.
+拾い語 means "picked-up words". It turns the Japanese you actually run into — a sign, a message, a line from a meeting — into flashcards you review with spaced repetition, and it gives you a place to practice job-interview answers out loud.
 
-## Documentation
+It is built for one user first, with every table isolated per user so it can open up later.
 
-- Product spec (source of truth): [docs/product/spec.md](docs/product/spec.md)
-- Slice index: [docs/product/slices/README.md](docs/product/slices/README.md)
-- Agent instructions: [AGENTS.md](AGENTS.md)
-- Auth, AI, TTS, and Workers: [docs/auth.md](docs/auth.md), [docs/ai.md](docs/ai.md), [docs/tts.md](docs/tts.md), [docs/cloudflare.md](docs/cloudflare.md)
+Live: [hiroigo.parkerhiphop027.workers.dev](https://hiroigo.parkerhiphop027.workers.dev)
 
-## Parker 待辦
+## Features
 
-只列需要你親自處理的事。
+- **Input**: paste any Japanese and get it broken down, matched against your own cards first.
+- **Review**: daily spaced-repetition review with FSRS.
+- **Shadow**: play any sentence with natural-sounding TTS and repeat after it.
+- **Cards**: your library, including decks imported from Anki. Every card remembers where you met it.
+- **Job hunting**: an interview question bank, answer drafts, AI rewrites, and a log of practice reads.
 
-- [x] 提供四個含媒體的 Anki 匯出檔，並確認 S3.5b 用本機腳本匯入。細節見 [docs/product/slices/anki-import.md](docs/product/slices/anki-import.md)。
-- [ ] 檢視 [docs/product/slices/s3.md](docs/product/slices/s3.md) 與 [docs/product/slices/anki-import.md](docs/product/slices/anki-import.md) 裡尚未決定的問題。除非你提出不同意見，agent 會依文件中的建議預設實作。
-- [ ] 在 Cloudflare 建立只限 `hiroigo-audio` bucket 的 R2 Object Read & Write API 權杖。
-- [ ] 部署成功後，在自己的終端機執行正式環境 Anki 匯入。
-- [ ] 部署 R1.5 後，在自己的終端機跑一次 `pnpm dict:import -- --production`。沿用 Anki 匯入的 Supabase 環境變數。
-- [ ] 匯入後抽查 20 張卡片，比對單字、讀音、意思、例句與音檔。
-- [x] 核准 [docs/product/slices/p1.md](docs/product/slices/p1.md)（絲滑的卡片複習）與線稿 [p1-wireframes.html](docs/product/slices/p1-wireframes.html)，並回覆 Q2–Q4；沒有意見就用文件裡的建議預設。
-- [x] 核准 [docs/product/slices/p2.md](docs/product/slices/p2.md)（秒出的單字查詢），並回覆 Q1–Q3。
-- [ ] P2 實作開始時，在自己的終端機跑 agent 提供的唯讀指令，量正式資料的卡片查詢索引大小（P2 Q1）。
-- [ ] 在 Supabase Dashboard 確認正式專案的 JWT 金鑰類型（Project Settings → JWT Keys，是否已換成非對稱金鑰）和區域，並在手機 DevTools 記下評一張卡時 `POST /review` 的大小與耗時，作為 P1 上線前後的對照。
+Sign-in is passwordless: passkey first, with Google or an email magic link as backup. It works on phone and desktop and installs as a PWA.
 
-## Stack
+## How it works
 
-- Next.js App Router, TypeScript (strict), Tailwind CSS, shadcn/ui
-- Supabase (Postgres, Auth, Storage) as the only backend
-- Next.js proxy and Route Handlers for the server
-- Vitest and Playwright
+The main loop is **input → match your own cards → listen and shadow → save → review**.
 
-## Prerequisites
+1. **Match locally first.** Text is tokenized in the browser and matched against cards you already have.
+2. **Fill gaps cheaply.** Unknown words are looked up in a built-in JMdict dictionary. AI analysis runs only when nothing matches or you ask for it.
+3. **You decide what to save.** AI and the dictionary only suggest. You tap + on what you want.
+4. **Generate audio once.** Cloud TTS clips are cached in object storage and replayed, with browser speech as the fallback.
+5. **Review with context.** Cards come back on an FSRS schedule, with a badge showing how often you have looked each one up.
 
-- Node.js 22+
-- pnpm 10 (this repo pins `packageManager`)
-- Docker, for the local Supabase stack
+## Tech stack
 
-The Supabase CLI is a dev dependency. Use `pnpm exec supabase` if it is not on your PATH.
+- **App**: Next.js 16 App Router, TypeScript (strict), Tailwind CSS, shadcn/ui, PWA
+- **Backend**: Supabase (Postgres with row-level security, Auth with passkeys)
+- **Hosting**: Cloudflare Workers via vinext, with R2 for audio
+- **AI and speech**: Gemini for analysis and TTS, behind swappable provider interfaces
+- **Language data**: JMdict, in-browser tokenization, FSRS scheduling
+- **Tests**: Vitest, Playwright, pgTAP; CI deploys from `main` after tests pass
 
-## Setup
+## Getting started
 
 ```bash
 pnpm install
-pnpm exec supabase start
+pnpm db:start
 pnpm env:local
 pnpm dev
 ```
 
-The app listens on [http://localhost:3847](http://localhost:3847). An unsigned visit redirects to `/sign-in`.
+Open [http://localhost:3847](http://localhost:3847). You need Node.js 22+, pnpm 10, and Docker. Full setup, scripts, and tests are in [docs/development.md](docs/development.md).
 
-`pnpm env:local` reads `supabase status -o env` and writes `.env.local`. You can also copy [`.env.example`](.env.example) and paste the URL and publishable key yourself.
+## Documentation
 
-Stop the stack with `pnpm exec supabase stop`.
-
-`pnpm db:start` runs the same start, and on Linux it first corrects a Docker packet-filter bug that otherwise makes schema init time out (see below).
-
-### If `supabase start` fails with DbSetupError
-
-The log looks like a Realtime or Storage migrator timing out after about 15 seconds (`DBConnection.ConnectionError` or `timeout expired` from `node-pg`), then the CLI deletes the stack. Postgres was up. The other containers could not open a TCP connection to it.
-
-On some Linux Docker installs, `iptables-legacy` still has `FORWARD` policy `DROP` and only accepts the `docker0` bridge. Supabase uses its own bridge, so those packets are dropped. Docker Desktop on macOS does not have this table. Fix it, then start again:
-
-```bash
-sudo iptables-legacy -P FORWARD ACCEPT
-pnpm exec supabase start
-```
-
-`pnpm db:start` applies that change when `sudo -n` works and the policy is `DROP`.
-
-### Local mail
-
-Magic-link messages are not delivered to a real inbox. Open the local mail UI at [http://127.0.0.1:54324](http://127.0.0.1:54324) and follow the link. The sign-in page shows that URL in development.
-
-### Passkeys locally
-
-Passkeys are enabled in `supabase/config.toml` for relying party `localhost` and origin `http://localhost:3847`. Open the app at `http://localhost:3847`, not `http://127.0.0.1:3847`. A passkey registered here will not work on a deployed domain. See [docs/auth.md](docs/auth.md).
-
-### Google locally
-
-The Google button calls Supabase OAuth. The provider is off until you add credentials:
-
-1. Create an OAuth client in Google Cloud. Authorized redirect URI: `http://127.0.0.1:54321/auth/v1/callback`.
-2. Export `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`.
-3. Set `[auth.external.google] enabled = true` in `supabase/config.toml`.
-4. `pnpm exec supabase stop && pnpm exec supabase start`.
-
-`skip_nonce_check` is already true, which the local Google flow needs.
-
-## Import Anki decks to production
-
-After the deploy succeeds, run the import from the repo root in your own terminal. In the Cloudflare dashboard, open **R2 Object Storage**, choose **Manage** next to **API Tokens**, and create a token with **Object Read & Write** scoped to `hiroigo-audio`. Use its **Access Key ID** and **Secret Access Key** below. [Cloudflare R2 token setup](https://developers.cloudflare.com/r2/api/tokens/)
-
-Replace the placeholders in your terminal and supply the email of your existing production account. The importer reads production credentials from the process environment. Keep them out of repo files.
-
-```bash
-export HIROIGO_PROD_SUPABASE_URL='https://<production-supabase-host>'
-export HIROIGO_PROD_SUPABASE_SERVICE_ROLE_KEY='<production-service-role-key>'
-export HIROIGO_R2_ACCOUNT_ID='<cloudflare-account-id>'
-export HIROIGO_R2_ACCESS_KEY_ID='<r2-access-key-id>'
-export HIROIGO_R2_SECRET_ACCESS_KEY='<r2-secret-access-key>'
-corepack pnpm@10.33.4 run anki:import -- --production --email '<email>' anki/*.apkg
-```
-
-Review the target hostname, account email, and per-deck counts. Type `import` and press Enter to start writing. Add `--dry-run` to view the plan only. If interrupted, rerun the same command with the same packages to resume. Afterward, spot-check 20 cards in the deployed app.
-
-## Import the JMdict dictionary
-
-With local Supabase running and the R1.5 migrations applied, run `pnpm dict:import` from the repo root. The script downloads the pinned English release to `.cache/jmdict/` and verifies its SHA-256. It upserts by JMdict sequence number, so interrupted imports can be rerun. A completed import with the same version and checksum is skipped.
-
-After deploying R1.5, set `HIROIGO_PROD_SUPABASE_URL` and `HIROIGO_PROD_SUPABASE_SERVICE_ROLE_KEY` in your terminal as for the Anki import. Run `pnpm dict:import -- --production`, review the host, version, entry count and database size, then type `import` to proceed. Allow roughly 100 MB for the entries and indexes.
-
-## Scripts
-
-| Script                              | What it does                                                   |
-| ----------------------------------- | -------------------------------------------------------------- |
-| `pnpm dev`                          | Dev server on port 3847                                        |
-| `pnpm build` / `pnpm start`         | Production build and server                                    |
-| `pnpm lint`                         | ESLint                                                         |
-| `pnpm format` / `pnpm format:check` | Prettier                                                       |
-| `pnpm typecheck`                    | `tsc --noEmit`                                                 |
-| `pnpm test`                         | Vitest                                                         |
-| `pnpm test:e2e`                     | Playwright smoke                                               |
-| `pnpm check`                        | Lint, format, types, unit tests                                |
-| `pnpm db:start` / `pnpm db:stop`    | Local Supabase (`db:start` also fixes Linux Docker forwarding) |
-| `pnpm db:types`                     | Regenerate `src/lib/supabase/database.types.ts`                |
-| `pnpm env:local`                    | Write `.env.local` from `supabase status`                      |
-| `pnpm test:db`                      | pgTAP against the local database                               |
-| `pnpm ai:fixtures`                  | Run the analyze fixtures against Gemini when the key is set    |
-
-## Environment
-
-| Variable                                  | Where                                                                    |
-| ----------------------------------------- | ------------------------------------------------------------------------ |
-| `NEXT_PUBLIC_SUPABASE_URL`                | Browser and server. Local API is `http://127.0.0.1:54321`.               |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`    | Publishable (or legacy anon) key from `supabase status`. Safe to expose. |
-| `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` | Local GoTrue, only if Google is enabled.                                 |
-| `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`    | Local GoTrue. Never put this in `NEXT_PUBLIC_*`.                         |
-| `E2E_SHELL_PREVIEW`                       | Playwright sets this to `1`. Do not set it in production.                |
-| `E2E_AI_FAKE`                             | Playwright sets this to `1`. Ignored when `NODE_ENV` is `production`.    |
-| `GEMINI_API_KEY`                          | Server only. Worker secret in production. See [docs/ai.md](docs/ai.md).  |
-
-AI and TTS keys stay server-only. Do not prefix them with `NEXT_PUBLIC_`.
-
-## Tests
-
-```bash
-pnpm check
-pnpm exec playwright install chromium
-pnpm test:e2e
-```
-
-Playwright starts the dev server itself. The smoke test checks the redirect, the sign-in controls, the 拾い語 wordmark, and the shell. Card and read-aloud tests sign in through local mail, so they need the stack. The shell preview route `/e2e/shell` answers only when `E2E_SHELL_PREVIEW=1` and `NODE_ENV` is not `production`.
-
-With the local stack up, `pnpm test:db` runs the pgTAP checks in `supabase/tests`: the signup trigger inserts a profile and a default deck, a user can read only their own rows, `anon` has no grant, and a duplicate card key is rejected. `pnpm test:e2e` signs in through the local mail UI for the card and read-aloud flows, so the stack has to be running and `pnpm env:local` has to have written `.env.local`.
-
-## Cloudflare Workers
-
-The app can run on Cloudflare Workers through vinext, in addition to `next dev`. Comparison, the auth-guard choice, passkey host rules, and the account setup are in [docs/cloudflare.md](docs/cloudflare.md).
-
-```bash
-pnpm build:vinext
-pnpm preview:workers   # workerd on http://127.0.0.1:8787
-pnpm test:workers      # Playwright smoke against that preview
-pnpm deploy:workers    # wrangler deploy, or a no-op when Cloudflare credentials are unset
-```
-
-`pnpm dev` is unchanged. A measured production Worker script is about 597 KiB gzip, under the Workers Free 3 MiB limit.
-
-## CI
-
-[`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on pull requests and on pushes to `main`. Every job uses Node.js 22.
-
-- Lint, format, typecheck, and Vitest
-- Local Supabase, then pgTAP and Playwright
-- A vinext build and the Workers preview smoke test
-
-A push to `main` deploys only after those three jobs pass. The deploy job applies Supabase migrations with `supabase db push` (already-applied versions are skipped), then builds and runs `wrangler deploy`. Secrets stay in GitHub Actions. The public Supabase URL and publishable key are in `wrangler.jsonc`. Token types and the variable list are in [docs/cloudflare.md](docs/cloudflare.md).
-
-## What you set up by hand
-
-The cloud Supabase project is `qwmirkerbtnabxylqkqv`. CI applies `supabase/migrations` on push to `main`. It does not change Auth settings.
-
-- **GitHub Actions:** secrets `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, and `CLOUDFLARE_API_TOKEN`, plus variable `CLOUDFLARE_ACCOUNT_ID`. See [docs/cloudflare.md](docs/cloudflare.md) for the token type and permissions.
-- **Supabase Auth:** allow `https://hiroigo.parkerhiphop027.workers.dev/auth/callback`, enable passkeys with relying-party id `hiroigo.parkerhiphop027.workers.dev` (see [docs/auth.md](docs/auth.md)), and turn on Google with callback `https://qwmirkerbtnabxylqkqv.supabase.co/auth/v1/callback`.
-- **Google Cloud:** separate OAuth clients for local and production if the redirect URIs differ.
-
-## Slice S0
-
-In: app shell, PWA install basics, profiles table with RLS, magic link, Google OAuth, passkeys, protected routes, tests, CI, docs.
-
-Out: cards, dictionary, AI calls, FSRS, TTS, furigana, the interview module, offline review, and creating the Vercel or Supabase cloud projects.
-
-## Slice S1
-
-In: `deck`, `card`, and `card_context` with RLS and explicit grants, a default deck on signup, dedupe keys, the card library and add form, browser speech for cards, and a 朗讀 page that speaks one sentence at a time.
-
-Out: AI suggestions, JMdict lookup, FSRS review, cloud TTS, and per-PR preview deployments.
-
-## Slice S1.5
-
-In: Gemini TTS behind `TtsProvider`, private R2 clips (`audio_clip`), replay without generating again, browser-speech fallback, a daily character cap, and a sample script.
-
-Out: making Chirp 3 HD the default, streaming TTS, offline audio in the service worker, and S2's parser. `usage_event` is created only when that table is still missing.
-
-The provider, bucket, and sample command are in [docs/tts.md](docs/tts.md).
+- [Product spec](docs/product/spec.md) and [slice index](docs/product/slices/README.md)
+- [Local development](docs/development.md) and [production operations](docs/operations.md)
+- [Auth](docs/auth.md), [AI](docs/ai.md), [TTS](docs/tts.md), [Cloudflare deployment](docs/cloudflare.md)
+- [Agent instructions](AGENTS.md)

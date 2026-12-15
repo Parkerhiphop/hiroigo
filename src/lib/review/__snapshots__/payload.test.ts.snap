@@ -11,6 +11,7 @@ exports[`buildReviewPayload > keeps the queue, counts, and cards of the original
   "dayLabel": "2026/12/14（一）",
   "dueCount": 6,
   "error": null,
+  "focus": null,
   "heldNew": [
     {
       "backAudioClipId": null,

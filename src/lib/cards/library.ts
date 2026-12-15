@@ -1,4 +1,5 @@
 import type { CardSourceFilter } from "@/lib/cards/search";
+import type { JlptLevel } from "@/lib/cards/tags";
 import type { CardType } from "@/lib/cards/types";
 
 export type CardSource = { value: CardSourceFilter; label: string };
@@ -11,6 +12,9 @@ export type LibraryCard = {
   meaningZh: string | null;
   lookupCount: number;
   sources: CardSource[];
+  /** User tags, without `anki` and Anki deck names. */
+  tags: string[];
+  jlptLevel: JlptLevel | null;
   due: string | null;
 };
 

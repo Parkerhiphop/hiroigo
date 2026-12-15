@@ -19,7 +19,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 - Since 2026/12/12, do not open PRs. Develop locally and commit directly on `main`. Push only when Parker asks, because pushes to `main` deploy.
 - Delegate implementation to Codex with the `codex` skill: Claude writes the brief and reviews the diff and test results; Codex writes the code.
 - One vertical slice per commit or short commit series. Keep the next slice’s tables, screens, and API calls out of scope.
-- Update `## Parker 待辦` in [README.md](README.md) in the same commit that creates or finishes an owner task.
+- Do not keep an owner to-do list in the repo. When Parker must do something by hand (a key, a production import, a review), tell Parker in chat with the exact steps.
 - Write code, comments, and technical docs in English. Write UI copy and `docs/product/` in Traditional Chinese (zh-Hant), using 就活 and never 求職.
 - Use Asia/Tokyo only via `APP_TIME_ZONE` in `src/lib/time.ts`. Use `formatAppDateTime` for display without a JST label.
 - Use only AI APIs that do not train on user data. Exclude free tiers that use content to improve the product. AI and TTS share a US$100 monthly budget. Verify facts and cite a source and verification date for prices.

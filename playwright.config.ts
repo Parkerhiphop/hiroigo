@@ -38,6 +38,8 @@ export default defineConfig({
       GEMINI_API_KEY: "",
       GOOGLE_TTS_ACCESS_TOKEN: "",
       GOOGLE_TTS_API_KEY: "",
+      // A sentinel that must never reach the browser (R1.6 acceptance 12).
+      GOOGLE_TRANSLATE_API_KEY: "e2e-translate-key-sentinel",
       TTS_PROVIDER: "",
       NEXT_PUBLIC_SUPABASE_URL:
         localEnv("NEXT_PUBLIC_SUPABASE_URL") ?? "http://127.0.0.1:54321",

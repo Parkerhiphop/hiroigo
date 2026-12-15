@@ -9,11 +9,13 @@ import {
   type CardSearch,
 } from "@/lib/cards/search";
 import { cardSpokenText } from "@/lib/cards/spoken";
+import { isJlptLevel, visibleTags } from "@/lib/cards/tags";
 import { buildLookupWeightIndex } from "@/lib/lookup/rank";
 import { templateFor } from "@/lib/review/faces";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { selectAll } from "@/lib/supabase/select-all";
 import { createClient } from "@/lib/supabase/server";
+import { startOfNextAppDay } from "@/lib/time";
 
 type AppClient = Awaited<ReturnType<typeof createClient>>;
 type CardRow = Pick<
@@ -27,10 +29,12 @@ type CardRow = Pick<
   | "meaning_zh"
   | "source_id"
   | "tags"
+  | "jlpt_level"
 >;
 type ImportBatch = { id: string; filename: string; mapping: Json };
 
-const cardFields = "id, type, lemma, reading, pattern, text, meaning_zh, source_id, tags";
+const cardFields =
+  "id, type, lemma, reading, pattern, text, meaning_zh, source_id, tags, jlpt_level";
 const manual: CardSource = { value: "manual", label: "手動收藏" };
 const analysis: CardSource = { value: "analysis", label: "解析收藏" };
 
@@ -137,6 +141,7 @@ async function decorateCards(
   supabase: AppClient,
   cards: CardRow[],
   sourcesFor: (card: CardRow) => CardSource[],
+  deckNames: readonly string[],
 ) {
   if (cards.length === 0) return [];
   const ids = cards.map((card) => card.id);
@@ -198,43 +203,114 @@ async function decorateCards(
       meaningZh: card.meaning_zh,
       lookupCount: weightFor(card).lookupCount,
       sources: sourcesFor(card),
+      tags: visibleTags(card.tags, deckNames),
+      jlptLevel: isJlptLevel(card.jlpt_level) ? card.jlpt_level : null,
       due: review?.due ?? null,
       reviewCount: review?.reps ?? 0,
     };
   });
 }
 
+type CardFilterQuery<T> = {
+  eq(column: "type", value: CardSearch["type"] & string): T;
+  eq(column: "jlpt_level", value: number): T;
+  not(column: string, operator: string, value: unknown): T;
+  is(column: "source_id", value: null): T;
+  filter(column: string, operator: string, value: unknown): T;
+  or(filters: string): T;
+};
+
+/** The card list's search filters, shared by the page query and "select all matching". */
+function withCardFilters<T extends CardFilterQuery<T>>(query: T, search: CardSearch): T {
+  let next = query;
+  if (search.type) next = next.eq("type", search.type);
+  if (search.level) next = next.eq("jlpt_level", search.level);
+  if (search.tag)
+    next = next.filter("tags", "cs", `{${quotePostgrestValue(search.tag)}}`);
+
+  if (search.source === "manual" || search.source === "analysis") {
+    next = next.not("tags", "cs", "{anki}");
+    next =
+      search.source === "manual"
+        ? next.is("source_id", null)
+        : next.not("source_id", "is", null);
+  } else if (search.source) {
+    const deck = quotePostgrestValue(search.source.slice(5));
+    next = next.filter("tags", "cs", `{anki,${deck}}`);
+  }
+
+  const filter = cardSearchFilter(search.q);
+  if (filter) next = next.or(filter);
+  return next;
+}
+
+/** Every card ID matching the list filters, for bulk tagging. */
+export async function matchingCardIds(search: CardSearch): Promise<string[]> {
+  const supabase = await createClient();
+  const result = await selectAll(
+    withCardFilters(supabase.from("card").select("id"), search),
+    [{ column: "id" }],
+  );
+  if (result.error) throw result.error;
+  return result.data.map(({ id }) => id);
+}
+
+export type TagSummary = {
+  tag: string;
+  cardCount: number;
+  dueCount: number;
+};
+
+/** Visible tags, most recently used first. */
+export async function loadTagSummary(dueBefore: Date): Promise<TagSummary[]> {
+  const supabase = await createClient();
+  const [{ data, error }, batches] = await Promise.all([
+    supabase.rpc("card_tag_summary", { p_due_before: dueBefore.toISOString() }),
+    loadBatches(supabase),
+  ]);
+  if (error) throw error;
+  const decks = batches.flatMap(deckNames);
+  return (data ?? [])
+    .filter(({ tag }) => visibleTags([tag], decks).length === 1)
+    .map((row) => ({ tag: row.tag, cardCount: row.card_count, dueCount: row.due_count }));
+}
+
+export type LevelSummary = { level: number; cardCount: number; dueCount: number };
+
+export async function loadLevelSummary(dueBefore: Date): Promise<LevelSummary[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("card_level_summary", {
+    p_due_before: dueBefore.toISOString(),
+  });
+  if (error) throw error;
+  return (data ?? []).map((row) => ({
+    level: row.jlpt_level,
+    cardCount: row.card_count,
+    dueCount: row.due_count,
+  }));
+}
+
 export async function listCards(search: CardSearch): Promise<{
   cards: LibraryCard[];
   count: number;
   sources: CardSource[];
+  tags: TagSummary[];
   error: string | null;
 }> {
   try {
     const supabase = await createClient();
     const offset = (search.page - 1) * CARD_PAGE_SIZE;
-    let query = supabase.from("card").select(cardFields, { count: "exact" });
-    if (search.type) query = query.eq("type", search.type);
-
-    if (search.source === "manual" || search.source === "analysis") {
-      query = query.not("tags", "cs", "{anki}");
-      query =
-        search.source === "manual"
-          ? query.is("source_id", null)
-          : query.not("source_id", "is", null);
-    } else if (search.source) {
-      const deck = quotePostgrestValue(search.source.slice(5));
-      query = query.filter("tags", "cs", `{anki,${deck}}`);
-    }
-
-    const filter = cardSearchFilter(search.q);
-    if (filter) query = query.or(filter);
-    const [result, batches] = await Promise.all([
+    const query = withCardFilters(
+      supabase.from("card").select(cardFields, { count: "exact" }),
+      search,
+    );
+    const [result, batches, tags] = await Promise.all([
       query
         .order("created_at", { ascending: false })
         .order("id")
         .range(offset, offset + CARD_PAGE_SIZE - 1),
       loadBatches(supabase),
+      loadTagSummary(startOfNextAppDay(new Date())),
     ]);
     if (result.error && result.status !== 416) throw result.error;
     let count = result.count ?? 0;
@@ -252,8 +328,11 @@ export async function listCards(search: CardSearch): Promise<{
       rows.map(({ id }) => id),
     );
     const knownDecks = Array.from(new Set(batches.flatMap(deckNames)));
-    const cards = await decorateCards(supabase, rows, (card) =>
-      cardSources(card, imports, knownDecks),
+    const cards = await decorateCards(
+      supabase,
+      rows,
+      (card) => cardSources(card, imports, knownDecks),
+      knownDecks,
     );
     const sources = sourceOptions(batches);
     if (
@@ -262,12 +341,13 @@ export async function listCards(search: CardSearch): Promise<{
     ) {
       sources.unshift(ankiSource(search.source.slice(5)));
     }
-    return { cards, count, sources, error: null };
+    return { cards, count, sources, tags, error: null };
   } catch {
     return {
       cards: [],
       count: 0,
       sources: [manual, analysis],
+      tags: [],
       error: "卡片沒有載入成功。",
     };
   }
@@ -295,8 +375,12 @@ export async function getCardDetail(id: string): Promise<LibraryCardDetail | nul
   ]);
   if (contexts.error) throw contexts.error;
   const imports = await loadImports(supabase, batches, [id]);
-  const [entry] = await decorateCards(supabase, [card], (row) =>
-    cardSources(row, imports, batches.flatMap(deckNames)),
+  const decks = batches.flatMap(deckNames);
+  const [entry] = await decorateCards(
+    supabase,
+    [card],
+    (row) => cardSources(row, imports, decks),
+    decks,
   );
   return {
     ...entry,

@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 
 import { CardDetail } from "@/components/cards/card-detail";
+import { getCardBackLink } from "@/lib/cards/back-link";
 import { isCardId } from "@/lib/cards/id";
 import { getCardDetail } from "@/lib/cards/queries";
 
@@ -20,7 +21,5 @@ export default async function CardDetailPage({
   if (!isCardId(id)) notFound();
   const card = await getCardDetail(id);
   if (!card) notFound();
-  const backHref =
-    typeof from === "string" && from.startsWith("/cards?") ? from : "/cards";
-  return <CardDetail card={card} backHref={backHref} />;
+  return <CardDetail card={card} backLink={getCardBackLink(from)} />;
 }

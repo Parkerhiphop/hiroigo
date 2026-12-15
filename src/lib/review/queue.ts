@@ -124,3 +124,32 @@ function compareDue(
   if (lookedA !== lookedB) return lookedB.localeCompare(lookedA);
   return Date.parse(a.due) - Date.parse(b.due) || a.id.localeCompare(b.id);
 }
+
+export type FocusScope = "due" | "all";
+
+/**
+ * Focused review on a tag or JLPT level. "due" is today's due cards plus
+ * every new card in the focus, with no daily new-card limit. "all" shows
+ * every card once: earliest due first, then new cards in the order saved.
+ */
+export function buildFocusQueue<T extends QueueItem>(input: {
+  items: readonly T[];
+  now: Date;
+  scope: FocusScope;
+}): T[] {
+  if (input.scope === "due") {
+    return buildStudyQueue({
+      items: input.items,
+      now: input.now,
+      newPerDay: input.items.length,
+      introducedToday: 0,
+    });
+  }
+  const seen = input.items
+    .filter((item): item is T & { due: string } => item.state != null && item.due != null)
+    .sort((a, b) => Date.parse(a.due) - Date.parse(b.due) || a.id.localeCompare(b.id));
+  const fresh = input.items
+    .filter((item) => item.state == null || item.due == null)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  return [...seen, ...fresh];
+}

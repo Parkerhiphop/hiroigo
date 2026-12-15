@@ -3,6 +3,7 @@ import type { FsrsSnapshot } from "@/lib/fsrs/schedule";
 import { buildLookupWeightIndex, type LookupWeightRow } from "@/lib/lookup/rank";
 import { reviewFaces } from "@/lib/review/faces";
 import {
+  buildFocusQueue,
   buildStudyQueue,
   heldNewCards,
   introducedNewCards,
@@ -84,6 +85,8 @@ export function buildReviewPayload(input: {
   states: readonly StateRow[];
   lookups: readonly LookupRow[];
   logs: readonly LogRow[];
+  /** Focused review on a tag or JLPT level: `cards` holds only that focus. */
+  focusLabel?: string | null;
 }): ReviewPayload {
   const { now, newPerDay, cards } = input;
   const dayLabel = formatAppDayLabel(now);
@@ -169,13 +172,17 @@ export function buildReviewPayload(input: {
 
   const todayLogs = input.logs;
   const introduced = introducedToday(todayLogs, now);
-  const queued = buildStudyQueue({
-    items: queueItems,
-    now,
-    newPerDay,
-    introducedToday: introduced,
-  });
-  const held = heldNewCards(queueItems, queued);
+  const focusLabel = input.focusLabel ?? null;
+  const queued =
+    focusLabel !== null
+      ? buildFocusQueue({ items: queueItems, now, scope: "due" })
+      : buildStudyQueue({
+          items: queueItems,
+          now,
+          newPerDay,
+          introducedToday: introduced,
+        });
+  const held = focusLabel !== null ? [] : heldNewCards(queueItems, queued);
   const dueCards = queued.filter((item) => item.state != null);
   const summary = summarize(todayLogs, input.states, now);
 
@@ -191,6 +198,15 @@ export function buildReviewPayload(input: {
     totalCards: studyCards.length,
     queue: queued.map((item) => item.card),
     heldNew: held.slice(0, HELD_NEW_LIMIT).map((item) => item.card),
+    focus:
+      focusLabel !== null
+        ? {
+            label: focusLabel,
+            all: buildFocusQueue({ items: queueItems, now, scope: "all" }).map(
+              (item) => item.card,
+            ),
+          }
+        : null,
     error: null,
   };
 }
@@ -294,6 +310,7 @@ export function emptyPayload(dayLabel: string): ReviewPayload {
     totalCards: 0,
     queue: [],
     heldNew: [],
+    focus: null,
     error: null,
   };
 }

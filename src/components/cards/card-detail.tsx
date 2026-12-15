@@ -1,6 +1,8 @@
 import Link from "next/link";
 
+import { CardMetaEditor } from "@/components/cards/card-meta-editor";
 import { CardTags } from "@/components/cards/card-tags";
+import { LevelBadge } from "@/components/cards/level-badge";
 import { SpeakButton } from "@/components/tts/speak-button";
 import { TtsEngineNotice } from "@/components/tts/engine-notice";
 import { buttonVariants } from "@/components/ui/button";
@@ -9,18 +11,18 @@ import { formatAppDateTime } from "@/lib/time";
 
 export function CardDetail({
   card,
-  backHref,
+  backLink,
 }: {
   card: LibraryCardDetail;
-  backHref: string;
+  backLink: { href: string; label: string };
 }) {
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-5">
       <Link
-        href={backHref}
+        href={backLink.href}
         className={buttonVariants({ variant: "outline", className: "self-start" })}
       >
-        ← 卡片庫
+        {backLink.label}
       </Link>
       <header className="flex flex-col gap-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -33,6 +35,7 @@ export function CardDetail({
                 {card.reading}
               </p>
             )}
+            <LevelBadge level={card.jlptLevel} />
           </div>
           <CardTags type={card.type} lookupCount={card.lookupCount} />
         </div>
@@ -51,6 +54,7 @@ export function CardDetail({
       {card.notes && (
         <p className="text-sm whitespace-pre-wrap wrap-anywhere">{card.notes}</p>
       )}
+      <CardMetaEditor cardId={card.id} level={card.jlptLevel} tags={card.tags} />
       <section aria-labelledby="card-examples" className="flex flex-col gap-2">
         <h2 id="card-examples" className="font-medium">
           例句
@@ -75,13 +79,11 @@ export function CardDetail({
                     </p>
                   )}
                 </div>
-                {context.audio_clip_id && (
-                  <SpeakButton
-                    text={context.snippet}
-                    rate={1}
-                    audioClipId={context.audio_clip_id}
-                  />
-                )}
+                <SpeakButton
+                  text={context.snippet}
+                  rate={1}
+                  audioClipId={context.audio_clip_id}
+                />
               </li>
             ))}
           </ul>

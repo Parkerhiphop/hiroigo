@@ -5,7 +5,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
 import { LookupBadge, LookupLegend } from "@/components/lookup-badge";
+import { AutoplayToggle } from "@/components/settings/autoplay-toggle";
 import { SpeakButton } from "@/components/tts/speak-button";
+import { useJapaneseVoices, useTts } from "@/components/tts/tts-provider";
 import { Button } from "@/components/ui/button";
 import {
   formatInterval,
@@ -42,8 +44,28 @@ function selectSession(queue: SessionCard[]) {
   return { queue, now, next: nextReadyCard(queue, now) };
 }
 
-export function ReviewScreen({ payload }: { payload: ReviewPayload }) {
+export type FocusOptions = {
+  tags: { tag: string; cardCount: number; dueCount: number }[];
+  levels: { level: number; cardCount: number; dueCount: number }[];
+};
+
+export function ReviewScreen({
+  payload,
+  autoplayAudio = false,
+  focusOptions,
+  triageCount = 0,
+  startScope,
+}: {
+  payload: ReviewPayload;
+  autoplayAudio?: boolean;
+  focusOptions?: FocusOptions;
+  /** New cards that have never been rated, for the quick sort entry. */
+  triageCount?: number;
+  /** From the URL (?scope=all): start the focused review right away. */
+  startScope?: "due" | "all" | null;
+}) {
   const router = useRouter();
+  const [autoplay, setAutoplay] = useState(autoplayAudio);
   const [mode, setMode] = useState<Mode>("home");
   const [session, setSession] = useState(() => selectSession([]));
   const [studiedExtra, setStudiedExtra] = useState<string[]>([]);
@@ -87,6 +109,14 @@ export function ReviewScreen({ payload }: { payload: ReviewPayload }) {
       window.removeEventListener("keydown", onKey);
     };
   }, []);
+
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (autoStarted.current || !payload.focus || !startScope) return;
+    autoStarted.current = true;
+    const cards = startScope === "all" ? payload.focus.all : payload.queue;
+    if (cards.length > 0) start(cards);
+  }, [payload, startScope]);
 
   useEffect(() => {
     if (mode !== "front" || !session.next || !("waitMs" in session.next)) return;
@@ -226,8 +256,19 @@ export function ReviewScreen({ payload }: { payload: ReviewPayload }) {
           {payload.error}
         </p>
       ) : null}
-      {mode === "home" ? (
+      {mode === "home" && payload.focus ? (
+        <FocusHome
+          payload={payload}
+          focus={payload.focus}
+          onStart={(scope) =>
+            start(scope === "all" ? (payload.focus?.all ?? []) : payload.queue)
+          }
+        />
+      ) : null}
+      {mode === "home" && !payload.focus ? (
         <Home
+          focusOptions={focusOptions}
+          triageCount={triageCount}
           payload={payload}
           extraCount={extra.length}
           limitError={limitError}
@@ -251,6 +292,7 @@ export function ReviewScreen({ payload }: { payload: ReviewPayload }) {
       ) : null}
       {mode === "done" ? (
         <Done
+          title={payload.focus ? `重點複習：${payload.focus.label} 完成` : "今天複習完了"}
           summary={summary}
           summaryError={summaryError}
           sessionCount={seen}
@@ -289,6 +331,8 @@ export function ReviewScreen({ payload }: { payload: ReviewPayload }) {
           total={total}
           mode={mode}
           sync={sync}
+          autoplay={autoplay}
+          onAutoplayChange={setAutoplay}
           onReveal={reveal}
           onRate={rate}
         />
@@ -297,7 +341,143 @@ export function ReviewScreen({ payload }: { payload: ReviewPayload }) {
   );
 }
 
+function FocusHome({
+  payload,
+  focus,
+  onStart,
+}: {
+  payload: ReviewPayload;
+  focus: { label: string; all: StudyCard[] };
+  onStart: (scope: "due" | "all") => void;
+}) {
+  return (
+    <>
+      <header>
+        <Link href="/review" className="text-sm text-muted-foreground underline">
+          ← 今日複習
+        </Link>
+        <h1 className="mt-2 font-display text-4xl tracking-tight">
+          重點複習：{focus.label}
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {focus.all.length} 張 · {payload.dueCount} 張到期 · {payload.newCount} 張新卡
+        </p>
+      </header>
+      {focus.all.length === 0 ? (
+        <div className="rounded-2xl border border-dashed px-4 py-10 text-center">
+          <p className="font-medium">這個範圍還沒有卡片</p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            到「卡片」選取幾張，加上「{focus.label}」標籤。
+          </p>
+          <Link
+            href="/cards"
+            className="mt-3 inline-flex h-10 items-center rounded-lg border px-3 text-sm"
+          >
+            去卡片
+          </Link>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-3">
+          <FocusOption
+            title={`只複習到期的（${payload.queue.length} 張）`}
+            detail="到期卡加上新卡，新卡不受每日上限限制。"
+            disabled={payload.queue.length === 0}
+            primary={payload.queue.length > 0}
+            onClick={() => onStart("due")}
+          />
+          <FocusOption
+            title={`全部練一輪（${focus.all.length} 張）`}
+            detail="每張出現一次，最該複習的在前。評分照常算進複習排程。"
+            primary={payload.queue.length === 0}
+            onClick={() => onStart("all")}
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
+function FocusOption({
+  title,
+  detail,
+  disabled,
+  primary,
+  onClick,
+}: {
+  title: string;
+  detail: string;
+  disabled?: boolean;
+  primary: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-2xl border px-4 py-3">
+      <div>
+        <p className="font-medium">{title}</p>
+        <p className="text-sm text-muted-foreground">{detail}</p>
+      </div>
+      <Button
+        type="button"
+        variant={primary ? "default" : "outline"}
+        disabled={disabled}
+        onClick={onClick}
+        aria-label={`開始：${title}`}
+      >
+        開始
+      </Button>
+    </div>
+  );
+}
+
+function FocusSection({ options }: { options: FocusOptions }) {
+  const levels = options.levels.filter(({ cardCount }) => cardCount > 0);
+  return (
+    <section aria-labelledby="focus-review" className="flex flex-col gap-2">
+      <h2 id="focus-review" className="text-sm font-medium text-muted-foreground">
+        重點複習
+      </h2>
+      {options.tags.length === 0 && levels.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          在「卡片」選取幾張卡並加上標籤，例如「面試」，就能在這裡只複習它們。
+        </p>
+      ) : (
+        <ul className="flex flex-col overflow-hidden rounded-xl border">
+          {options.tags.slice(0, 8).map(({ tag, cardCount, dueCount }) => (
+            <li key={tag} className="border-b last:border-b-0">
+              <Link
+                href={`/review?${new URLSearchParams({ tag })}`}
+                className="flex min-h-12 items-center justify-between gap-3 px-3 py-2 hover:bg-muted/50"
+              >
+                <span className="font-medium wrap-anywhere">{tag}</span>
+                <span className="shrink-0 text-sm text-muted-foreground">
+                  {dueCount} 到期 / {cardCount} 張 ›
+                </span>
+              </Link>
+            </li>
+          ))}
+          {levels.length > 0 && (
+            <li className="flex flex-wrap items-center gap-2 px-3 py-2">
+              <span className="mr-1 text-sm font-medium">N 級</span>
+              {levels.map(({ level, cardCount }) => (
+                <Link
+                  key={level}
+                  href={`/review?level=${level}`}
+                  className="inline-flex min-h-9 items-center rounded-full border px-3 text-sm hover:bg-muted/50"
+                >
+                  N{level} · {cardCount}
+                </Link>
+              ))}
+            </li>
+          )}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function Home({
+  focusOptions,
+  triageCount,
   payload,
   extraCount,
   limitError,
@@ -305,6 +485,8 @@ function Home({
   onExtra,
   onSaveLimit,
 }: {
+  focusOptions?: FocusOptions;
+  triageCount: number;
   payload: ReviewPayload;
   extraCount: number;
   limitError: string | null;
@@ -365,6 +547,23 @@ function Home({
           onExtra={onExtra}
         />
       )}
+      {focusOptions ? <FocusSection options={focusOptions} /> : null}
+      {triageCount > 0 ? (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border px-4 py-3">
+          <div>
+            <p className="font-medium">快速分類新卡</p>
+            <p className="text-sm text-muted-foreground">
+              還有 {triageCount.toLocaleString("zh-TW")} 張沒複習過，先標出會的和不會的。
+            </p>
+          </div>
+          <Link
+            href="/review/triage"
+            className="inline-flex h-10 shrink-0 items-center rounded-lg border px-3 text-sm"
+          >
+            開始分類
+          </Link>
+        </div>
+      ) : null}
       <SyncNote />
       <LimitForm current={payload.newPerDay} error={limitError} onSave={onSaveLimit} />
     </>
@@ -409,6 +608,8 @@ function CardStage({
   total,
   mode,
   sync,
+  autoplay,
+  onAutoplayChange,
   onReveal,
   onRate,
 }: {
@@ -417,9 +618,12 @@ function CardStage({
   total: number;
   mode: "front" | "back";
   sync: QueueSnapshot;
+  autoplay: boolean;
+  onAutoplayChange: (enabled: boolean) => void;
   onReveal: () => void;
   onRate: (rating: RatingGrade) => void;
 }) {
+  useAutoplay(card, mode, seen, autoplay);
   const progress = total === 0 ? 0 : Math.min(100, ((seen + 1) / total) * 100);
   const preview = usePreview(mode, card);
   return (
@@ -439,6 +643,7 @@ function CardStage({
         >
           <div className="h-full bg-primary" style={{ width: `${progress}%` }} />
         </div>
+        <AutoplayToggle enabled={autoplay} onChange={onAutoplayChange} variant="icon" />
       </div>
       <article className="rounded-2xl border px-4 py-5">
         <div className="flex items-start justify-between gap-3">
@@ -482,14 +687,17 @@ function CardStage({
               <div className="text-sm leading-6">
                 <p className="text-xs text-muted-foreground">例句</p>
                 <p>{card.example}</p>
-                {card.exampleAudioClipId &&
-                  card.exampleAudioClipId !== card.backAudioClipId && (
-                    <SpeakButton
-                      text={card.example}
-                      audioClipId={card.exampleAudioClipId}
-                      rate={1}
-                    />
-                  )}
+                <span data-testid="example-speak" className="inline-flex">
+                  <SpeakButton
+                    text={card.example}
+                    audioClipId={
+                      card.exampleAudioClipId !== card.backAudioClipId
+                        ? card.exampleAudioClipId
+                        : null
+                    }
+                    rate={1}
+                  />
+                </span>
                 {card.translation ? (
                   <p className="text-muted-foreground">{card.translation}</p>
                 ) : null}
@@ -543,6 +751,7 @@ function CardStage({
 }
 
 function Done({
+  title,
   summary,
   summaryError,
   sessionCount,
@@ -551,6 +760,7 @@ function Done({
   onHome,
   onExtra,
 }: {
+  title: string;
   summary: ReviewSummary | null;
   summaryError: string | null;
   sessionCount: number;
@@ -570,7 +780,7 @@ function Done({
     return (
       <div className="flex flex-col gap-4">
         <header>
-          <h1 className="font-display text-4xl tracking-tight">今天複習完了</h1>
+          <h1 className="font-display text-4xl tracking-tight">{title}</h1>
         </header>
         <div className="rounded-2xl bg-muted px-4 py-6 text-center">
           <p className="text-4xl font-medium">{sessionCount} 張</p>
@@ -601,7 +811,7 @@ function Done({
   return (
     <div className="flex flex-col gap-4">
       <header>
-        <h1 className="font-display text-4xl tracking-tight">今天複習完了</h1>
+        <h1 className="font-display text-4xl tracking-tight">{title}</h1>
       </header>
       <div className="rounded-2xl bg-muted px-4 py-6 text-center">
         <p className="text-4xl font-medium">{summary.reviewedCount} 張</p>
@@ -733,4 +943,44 @@ function SyncFailed({ count, onRetry }: { count: number; onRetry: () => void }) 
       </Button>
     </div>
   );
+}
+
+/**
+ * Speaks each face once when it appears. `occurrence` changes after every
+ * rating, so a card that returns after 再一次 is spoken again. Moving on
+ * cancels whatever is still playing.
+ */
+function useAutoplay(
+  card: StudyCard,
+  mode: "front" | "back",
+  occurrence: number,
+  enabled: boolean,
+) {
+  const tts = useTts();
+  const { voices } = useJapaneseVoices();
+  const voiceRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    voiceRef.current = voices[0]?.voiceURI;
+  }, [voices]);
+  const text = mode === "front" ? card.spokenFront : card.spokenBack;
+  const clip = mode === "front" ? card.frontAudioClipId : card.backAudioClipId;
+
+  useEffect(() => {
+    if (!enabled) return;
+    const spoken = text.trim();
+    if (!spoken) return;
+    tts.speak(spoken, {
+      rate: 1,
+      lang: "ja-JP",
+      voiceURI: voiceRef.current,
+      synthesize: false,
+      audioClipId: clip ?? null,
+    });
+  }, [tts, enabled, text, clip, mode, occurrence, card.id]);
+
+  useEffect(() => {
+    if (!enabled) tts.cancel();
+  }, [tts, enabled]);
+
+  useEffect(() => () => tts.cancel(), [tts, occurrence]);
 }

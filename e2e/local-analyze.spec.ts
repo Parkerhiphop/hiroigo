@@ -174,6 +174,6 @@ test("matches a saved word beyond Supabase's first page", async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByRole("button", { name: /用 AI 解析沒對到的/ })).toHaveCount(0);
   await page.getByRole("link", { name: /試験/ }).click();
-  await expect(page).toHaveURL(/\/cards\/[a-f\d-]+$/);
+  await expect(page).toHaveURL(/\/cards\/[a-f\d-]+\?from=%2F$/);
   await expect(page.getByRole("heading", { name: "試験" })).toBeVisible();
 });

@@ -6,6 +6,8 @@ import { redirect } from "next/navigation";
 import { DisplayNameForm } from "@/components/auth/display-name-form";
 import { PasskeyManager } from "@/components/auth/passkey-manager";
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { AutoplaySetting } from "@/components/settings/autoplay-toggle";
+import { readAutoplayAudio } from "@/lib/settings/app-settings";
 import { formatAppDateTime } from "@/lib/time";
 import { createClient } from "@/lib/supabase/server";
 import { getUserId } from "@/lib/supabase/session";
@@ -31,7 +33,7 @@ async function SettingsContent() {
 
   const { data: profile, error } = await supabase
     .from("profiles")
-    .select("display_name, last_active_at")
+    .select("display_name, last_active_at, settings")
     .eq("id", userId)
     .maybeSingle();
 
@@ -55,7 +57,15 @@ async function SettingsContent() {
           找不到你的個人資料。請登出後再用同一個方式登入一次。
         </p>
       ) : (
-        <DisplayNameForm initialName={profile.display_name} />
+        <>
+          <DisplayNameForm initialName={profile.display_name} />
+          <section aria-labelledby="settings-audio" className="flex flex-col gap-2">
+            <h2 id="settings-audio" className="font-medium">
+              發音
+            </h2>
+            <AutoplaySetting initial={readAutoplayAudio(profile.settings)} />
+          </section>
+        </>
       )}
 
       <PasskeyManager />

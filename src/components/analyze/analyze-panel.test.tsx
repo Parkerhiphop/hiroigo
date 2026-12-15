@@ -29,8 +29,16 @@ vi.mock("@/lib/ai/actions", () => ({
   analyzeInput: vi.fn(),
   saveSuggestedCards: vi.fn(),
 }));
-vi.mock("@/lib/dictionary/actions", () => ({ saveDictionaryCard: vi.fn() }));
+vi.mock("@/lib/dictionary/actions", () => ({
+  saveDictionaryCard: vi.fn(),
+  saveManualCard: vi.fn(),
+}));
+vi.mock("@/lib/translate/actions", () => ({ translateCardFields: vi.fn() }));
 vi.mock("@/lib/analyze/actions", () => ({ matchLocalSentence: vi.fn() }));
+vi.mock("@/lib/cards/tag-actions", () => ({
+  applyCardTags: vi.fn(),
+  listTagOptions: vi.fn(),
+}));
 vi.mock("@/lib/lookup/actions", () => ({
   searchLookup: vi.fn(),
   openLookupCard: vi.fn(),
@@ -75,6 +83,7 @@ test.each([{ isComposing: true }, { keyCode: 229 }])(
     const input = renderLookup("ぬぺぽぴ");
     await finishDebounce();
     expect(screen.getByText("沒有符合的卡片，字典也查不到")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "手動建卡（不用 AI）" })).toBeTruthy();
 
     expect(fireEvent.keyDown(input, { key: "Enter", ...imeEvent })).toBe(true);
     expect(HTMLFormElement.prototype.requestSubmit).not.toHaveBeenCalled();
@@ -203,6 +212,6 @@ test("opens the prefilled manual form after a failed dictionary completion", asy
   await act(async () => fireEvent.submit(meaning.form!));
   expect(vi.mocked(saveDictionaryCard).mock.calls[1]?.[3].get("meaningZh")).toBe("揣測");
   expect(screen.getByRole("link", { name: "查看卡片" }).getAttribute("href")).toBe(
-    "/cards/manual-card",
+    "/cards/manual-card?from=%2F",
   );
 });

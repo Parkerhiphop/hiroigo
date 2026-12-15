@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { ImportError } from "./anki-import-production.ts";
 import { createR2AudioWriter, signS3Request } from "./anki-import-r2.ts";
+
+vi.mock("node:timers/promises", () => ({
+  setTimeout: (delay: number) =>
+    new Promise<void>((resolve) => setTimeout(resolve, delay)),
+}));
 
 const credentials = {
   accountId: "0123456789abcdef0123456789abcdef",
@@ -95,6 +101,53 @@ describe("R2 audio uploads", () => {
       "PUT",
       "PUT",
     ]);
+  });
+
+  it.each([
+    new TypeError("fetch failed"),
+    new DOMException("The request timed out", "TimeoutError"),
+  ])("retries a rejected PUT (%s)", async (error) => {
+    vi.useFakeTimers();
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockRejectedValueOnce(error)
+      .mockResolvedValueOnce(new Response());
+    vi.stubGlobal("fetch", fetch);
+    const writer = createR2AudioWriter(credentials);
+    await writer.put(key, bytes);
+    await Promise.all([
+      expect(writer.flush()).resolves.toBeUndefined(),
+      vi.runAllTimersAsync(),
+    ]);
+    expect(fetch.mock.calls.map(([, init]) => init.method)).toEqual([
+      "HEAD",
+      "PUT",
+      "PUT",
+    ]);
+  });
+
+  it("reports a fixed error after six rejected PUT attempts", async () => {
+    vi.useFakeTimers();
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockRejectedValue(
+        new TypeError(
+          `https://${credentials.accountId}.r2.cloudflarestorage.com/hiroigo-audio/${key} ${credentials.accessKeyId} ${credentials.secretAccessKey}`,
+        ),
+      );
+    vi.stubGlobal("fetch", fetch);
+    const writer = createR2AudioWriter(credentials);
+    await writer.put(key, bytes);
+    const startedAt = Date.now();
+    const failure = writer.flush().catch((error: unknown) => error);
+    await vi.runAllTimersAsync();
+    const error = await failure;
+    expect(error).toBeInstanceOf(ImportError);
+    expect(error).toHaveProperty("message", "R2 PUT could not connect.");
+    expect(Date.now() - startedAt).toBe(7_750);
+    expect(fetch).toHaveBeenCalledTimes(7);
   });
 
   it("bounds in-flight requests to eight", async () => {

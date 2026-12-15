@@ -3,7 +3,7 @@
 -- bump_word_lookup increments atomically for the signed-in user.
 begin;
 
-select plan(39);
+select plan(41);
 
 insert into auth.users (
   instance_id, id, aud, role, email,
@@ -179,10 +179,26 @@ select results_eq(
   'the first lookup stores a count of 1'
 );
 
+reset role;
+update public.word_lookup
+set last_looked_up_at = now() - interval '6 minutes'
+where user_id = '33333333-3333-3333-3333-333333333333'
+  and kind = 'vocab' and lemma_key = '生物' and reading_key = 'せいぶつ';
+set local role authenticated;
+
+select results_eq(
+  $$
+    select last_looked_up_at from public.word_lookup
+    where kind = 'vocab' and lemma_key = '生物' and reading_key = 'せいぶつ'
+  $$,
+  $$ values (now() - interval '6 minutes') $$,
+  'the vocab lookup is outside the five-minute window'
+);
+
 select results_eq(
   $$ select lookup_count from public.bump_word_lookup('生物', 'せいぶつ', null) $$,
   $$ values (2) $$,
-  'the second lookup increments to 2 in one statement'
+  'the second lookup increments to 2 after the window'
 );
 
 select results_eq(
@@ -198,6 +214,22 @@ select results_eq(
   $$ select lookup_count from public.bump_word_lookup('〜わけにはいかない', '', null, 'grammar') $$,
   $$ values (1) $$,
   'a grammar pattern starts its own count'
+);
+
+reset role;
+update public.word_lookup
+set last_looked_up_at = now() - interval '6 minutes'
+where user_id = '33333333-3333-3333-3333-333333333333'
+  and kind = 'grammar' and lemma_key = '〜わけにはいかない' and reading_key = '';
+set local role authenticated;
+
+select results_eq(
+  $$
+    select last_looked_up_at from public.word_lookup
+    where kind = 'grammar' and lemma_key = '〜わけにはいかない' and reading_key = ''
+  $$,
+  $$ values (now() - interval '6 minutes') $$,
+  'the grammar lookup is outside the five-minute window'
 );
 
 select results_eq(

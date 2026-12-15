@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 
 import {
   cardSearchFilter,
+  cardSearchHref,
   normalizeCardSearch,
   parseCardSearch,
 } from "@/lib/cards/search";
@@ -40,12 +41,34 @@ test("parses the first values, keeps the original query, and validates filters",
       source: "anki:単語帳",
       page: "2",
     }),
-  ).toEqual({ q: "Ａ", type: "grammar", source: "anki:単語帳", page: 2 });
+  ).toEqual({
+    q: "Ａ",
+    type: "grammar",
+    source: "anki:単語帳",
+    tag: null,
+    level: null,
+    page: 2,
+  });
   expect(parseCardSearch({ type: "unknown", source: "unknown", page: "1e3" })).toEqual({
     q: "",
     type: null,
     source: null,
+    tag: null,
+    level: null,
     page: 1,
   });
   expect(parseCardSearch({ source: "manual", page: ["0", "2"] }).page).toBe(1);
+});
+
+test("parses and links the tag and JLPT level filters", () => {
+  const search = parseCardSearch({ tag: " 面試 ", level: "2" });
+  expect(search.tag).toBe("面試");
+  expect(search.level).toBe(2);
+  expect(cardSearchHref(search)).toBe(
+    `/cards?${new URLSearchParams({ tag: "面試", level: "2" })}`,
+  );
+  expect(parseCardSearch({ tag: "長".repeat(41), level: "6" })).toMatchObject({
+    tag: null,
+    level: null,
+  });
 });

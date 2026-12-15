@@ -15,6 +15,7 @@ import {
 } from "react";
 
 import { DictionaryRow } from "@/components/analyze/dictionary-row";
+import { ManualCardRow } from "@/components/analyze/manual-card-row";
 import { LookupBadge } from "@/components/lookup-badge";
 import { SourceBadge } from "@/components/source-badge";
 import { RateControl, SpeakButton } from "@/components/tts/speak-button";
@@ -26,6 +27,7 @@ import { analyzeInput, saveSuggestedCards } from "@/lib/ai/actions";
 import { INPUT_MODES, type InputMode } from "@/lib/analyze/input-mode";
 import type { RecentLookup } from "@/lib/lookup/history";
 import type { AnalyzeView, SuggestionView } from "@/lib/ai/view";
+import { cardHrefFromHome } from "@/lib/cards/back-link";
 import { canonicalizeGrammarPattern, normalizeLemma } from "@/lib/cards/dedupe";
 import {
   openLookupCard,
@@ -217,7 +219,7 @@ export function AnalyzePanel({
         setLookupError(result.message);
         return;
       }
-      router.push(`/cards/${match.cardId}`);
+      router.push(cardHrefFromHome(match.cardId));
     } catch {
       setLookupError("卡片沒有載入成功。");
     } finally {
@@ -336,7 +338,10 @@ export function AnalyzePanel({
             !visibleLookup.result.dictionary.length &&
             !visibleMatches?.length &&
             !lookupError ? (
-              <p className="bg-muted px-3 py-3 text-sm">沒有符合的卡片，字典也查不到</p>
+              <>
+                <p className="bg-muted px-3 py-3 text-sm">沒有符合的卡片，字典也查不到</p>
+                <ManualCardRow key={input.trim()} word={input} disabled={busy} />
+              </>
             ) : null}
             {visibleMatches?.length ? (
               <>
@@ -604,7 +609,7 @@ function LocalSentence({
             {analysis.matches.map((match) => (
               <li key={match.cardId}>
                 <Link
-                  href={`/cards/${match.cardId}`}
+                  href={cardHrefFromHome(match.cardId)}
                   className="flex items-start justify-between gap-3 rounded-2xl border px-4 py-3 hover:bg-muted"
                 >
                   <div>

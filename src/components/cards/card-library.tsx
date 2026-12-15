@@ -1,25 +1,29 @@
 import Link from "next/link";
 
+import { CardFilterSelect } from "@/components/cards/card-filter-select";
+import { CardList } from "@/components/cards/card-list";
 import { CardSourceSelect } from "@/components/cards/card-source-select";
-import { CardTags } from "@/components/cards/card-tags";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { CardSource, LibraryCard } from "@/lib/cards/library";
+import type { TagSummary } from "@/lib/cards/queries";
+import { JLPT_LEVELS } from "@/lib/cards/tags";
 import { CARD_PAGE_SIZE, cardSearchHref, type CardSearch } from "@/lib/cards/search";
 import { CARD_TYPES, CARD_TYPE_LABEL } from "@/lib/cards/types";
-import { formatAppDateTime } from "@/lib/time";
 
 export function CardLibrary({
   cards,
   count,
   search,
   sources,
+  tags,
   error,
 }: {
   cards: LibraryCard[];
   count: number;
   search: CardSearch;
   sources: CardSource[];
+  tags: TagSummary[];
   error: string | null;
 }) {
   const maxPage = Math.ceil(count / CARD_PAGE_SIZE);
@@ -70,7 +74,32 @@ export function CardLibrary({
               </Link>
             ))}
           </nav>
-          <CardSourceSelect sources={sources} value={search.source ?? ""} />
+          <div className="flex flex-wrap gap-3">
+            <CardSourceSelect sources={sources} value={search.source ?? ""} />
+            <CardFilterSelect
+              label="標籤"
+              name="tag"
+              value={search.tag ?? ""}
+              options={[
+                ...(search.tag && !tags.some(({ tag }) => tag === search.tag)
+                  ? [{ value: search.tag, label: search.tag }]
+                  : []),
+                ...tags.map(({ tag, cardCount }) => ({
+                  value: tag,
+                  label: `${tag} (${cardCount})`,
+                })),
+              ]}
+            />
+            <CardFilterSelect
+              label="N 級"
+              name="level"
+              value={search.level ? String(search.level) : ""}
+              options={JLPT_LEVELS.map((level) => ({
+                value: String(level),
+                label: `N${level}`,
+              }))}
+            />
+          </div>
         </div>
       </form>
 
@@ -80,31 +109,27 @@ export function CardLibrary({
         </p>
       ) : (
         <>
-          <p role="status" className="text-sm text-muted-foreground">
-            符合 {count.toLocaleString("zh-TW")} 張
-          </p>
           {count === 0 ? (
-            <div className="rounded-2xl border bg-muted/50 px-4 py-6 text-center">
-              <p className="font-medium wrap-anywhere">
-                {search.q ? `沒有符合「${search.q}」的卡片` : "沒有符合的卡片"}
+            <>
+              <p role="status" className="text-sm text-muted-foreground">
+                符合 0 張
               </p>
-              {search.q && (
-                <Link
-                  className={buttonVariants({ variant: "outline", className: "mt-3" })}
-                  href={`/?${new URLSearchParams({ q: search.q })}`}
-                >
-                  在輸入分頁查
-                </Link>
-              )}
-            </div>
+              <div className="rounded-2xl border bg-muted/50 px-4 py-6 text-center">
+                <p className="font-medium wrap-anywhere">
+                  {search.q ? `沒有符合「${search.q}」的卡片` : "沒有符合的卡片"}
+                </p>
+                {search.q && (
+                  <Link
+                    className={buttonVariants({ variant: "outline", className: "mt-3" })}
+                    href={`/?${new URLSearchParams({ q: search.q })}`}
+                  >
+                    在輸入分頁查
+                  </Link>
+                )}
+              </div>
+            </>
           ) : (
-            <ul className="flex flex-col gap-2">
-              {cards.map((card) => (
-                <li key={card.id}>
-                  <CardRow card={card} search={search} />
-                </li>
-              ))}
-            </ul>
+            <CardList cards={cards} count={count} search={search} />
           )}
           {maxPage > 1 || search.page > 1 ? (
             <nav
@@ -140,42 +165,5 @@ export function CardLibrary({
         </>
       )}
     </div>
-  );
-}
-
-function CardRow({ card, search }: { card: LibraryCard; search: CardSearch }) {
-  const libraryHref = cardSearchHref(search);
-  const href =
-    libraryHref === "/cards"
-      ? `/cards/${card.id}`
-      : `/cards/${card.id}?${new URLSearchParams({ from: libraryHref })}`;
-  return (
-    <article>
-      <Link
-        href={href}
-        className="block rounded-xl border bg-card px-3 py-3 hover:bg-muted/50 sm:px-4"
-      >
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-            <h2 lang="ja" className="text-lg font-medium wrap-anywhere">
-              {card.front}
-            </h2>
-            {card.reading && (
-              <span lang="ja" className="text-sm text-muted-foreground wrap-anywhere">
-                {card.reading}
-              </span>
-            )}
-          </div>
-          <CardTags type={card.type} lookupCount={card.lookupCount} />
-        </div>
-        <div className="mt-1 flex flex-wrap justify-between gap-x-3 gap-y-1 text-sm text-muted-foreground">
-          {card.meaningZh && <p className="min-w-0 wrap-anywhere">{card.meaningZh}</p>}
-          <p className="min-w-0 text-xs wrap-anywhere">
-            {card.sources.map(({ label }) => label).join("、")} ·{" "}
-            {card.due ? `下次 ${formatAppDateTime(card.due)}` : "尚未複習"}
-          </p>
-        </div>
-      </Link>
-    </article>
   );
 }

@@ -362,63 +362,70 @@ export function ReadAloudPlayer() {
       <div
         role="group"
         aria-label="播放控制"
-        className="sticky top-16 z-[5] -mx-4 flex flex-col gap-2 border-y bg-background/95 px-4 py-3 backdrop-blur"
+        className="sticky top-16 z-[5] -mx-4 flex flex-col gap-1.5 border-y bg-background/95 px-4 py-2.5 backdrop-blur"
       >
-        <div role="group" aria-label="朗讀模式" className="flex gap-2">
-          {(["whole", "segments"] as const).map((value) => (
-            <Button
-              key={value}
-              variant={mode === value ? "default" : "outline"}
-              aria-pressed={mode === value}
-              onClick={() => {
-                stop();
-                practiceRef.current = null;
-                setIndex(0);
-                modeRef.current = value;
-                setMode(value);
-              }}
-            >
-              {value === "whole" ? "唸整段" : "分段唸"}
-            </Button>
-          ))}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {playing ? (
-            <Button type="button" className="h-11" onClick={pause}>
-              暫停
-            </Button>
-          ) : paused ? (
-            <Button type="button" className="h-11" onClick={resume}>
-              繼續
-            </Button>
-          ) : (
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div
+            role="group"
+            aria-label="朗讀模式"
+            className="flex h-10 shrink-0 rounded-lg border bg-muted p-0.5"
+          >
+            {(["whole", "segments"] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={mode === value}
+                className="rounded-md px-2.5 text-sm font-medium text-muted-foreground transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-sm"
+                onClick={() => {
+                  stop();
+                  practiceRef.current = null;
+                  setIndex(0);
+                  modeRef.current = value;
+                  setMode(value);
+                }}
+              >
+                {value === "whole" ? "唸整段" : "分段唸"}
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-1.5">
+            {playing ? (
+              <Button type="button" className="h-10 px-2.5" onClick={pause}>
+                暫停
+              </Button>
+            ) : paused ? (
+              <Button type="button" className="h-10 px-2.5" onClick={resume}>
+                繼續
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                className="h-10 px-2.5"
+                disabled={sentences.length === 0}
+                onClick={() => playAt(mode === "whole" ? 0 : current)}
+              >
+                播放
+              </Button>
+            )}
             <Button
               type="button"
-              className="h-11"
-              disabled={sentences.length === 0}
-              onClick={() => playAt(mode === "whole" ? 0 : current)}
+              variant="outline"
+              className="h-10 px-2.5"
+              onClick={stop}
+              disabled={phase === "idle"}
             >
-              播放
+              停止
             </Button>
-          )}
-          <Button
-            type="button"
-            variant="outline"
-            className="h-11"
-            onClick={stop}
-            disabled={phase === "idle"}
-          >
-            停止
-          </Button>
-          <Button
-            type="button"
-            variant={loop ? "default" : "outline"}
-            className="h-11"
-            aria-pressed={loop}
-            onClick={() => setLoop((value) => !value)}
-          >
-            {mode === "whole" && !practiceRef.current ? "重複整段" : "重複這句"}
-          </Button>
+            <Button
+              type="button"
+              variant={loop ? "default" : "outline"}
+              className="h-10 px-2.5"
+              aria-pressed={loop}
+              onClick={() => setLoop((value) => !value)}
+            >
+              {mode === "whole" && !practiceRef.current ? "重複整段" : "重複這句"}
+            </Button>
+          </div>
         </div>
         <p className="text-xs text-muted-foreground">
           {sentences.length === 0

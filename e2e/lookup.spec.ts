@@ -26,7 +26,7 @@ test("matches a saved card before AI and badges lookup counts", async ({ page })
   await shotPair(page, "lookup-matches");
 
   await page.getByLabel("日文").press("Enter");
-  await expect(page).toHaveURL(/\/cards\/[a-f\d-]+$/);
+  await expect(page).toHaveURL(/\/cards\/[a-f\d-]+\?from=%2F$/);
   const title = page.getByRole("heading", { name: "諦める", exact: true, level: 1 });
   const opened = page.getByRole("main").locator("header").filter({ has: title });
   await expect(title).toBeVisible();
@@ -35,7 +35,10 @@ test("matches a saved card before AI and badges lookup counts", async ({ page })
   const afterMatch = await page.request.get("/api/e2e/ai-calls");
   expect(await afterMatch.json()).toMatchObject({ calls: 0 });
 
-  await page.goto("/");
+  const backToHome = page.getByRole("link", { name: "← 首頁", exact: true });
+  await expect(backToHome).toBeVisible();
+  await backToHome.click();
+  await expect(page).toHaveURL("/");
   await page.getByLabel("日文").fill("ぬぺぽぴ");
   await expect(page.getByText("沒有符合的卡片，字典也查不到")).toBeVisible();
   await shotPair(page, "lookup-no-match");
