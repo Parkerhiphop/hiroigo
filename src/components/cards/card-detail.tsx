@@ -11,18 +11,18 @@ import { formatAppDateTime } from "@/lib/time";
 
 export function CardDetail({
   card,
-  backHref,
+  backLink,
 }: {
   card: LibraryCardDetail;
-  backHref: string;
+  backLink: { href: string; label: string };
 }) {
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-5">
       <Link
-        href={backHref}
+        href={backLink.href}
         className={buttonVariants({ variant: "outline", className: "self-start" })}
       >
-        ← 卡片庫
+        {backLink.label}
       </Link>
       <header className="flex flex-col gap-3">
         <div className="flex flex-wrap items-start justify-between gap-2">

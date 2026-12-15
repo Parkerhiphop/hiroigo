@@ -159,7 +159,7 @@ test("a duplicate manual card links to the existing one", async ({ page }) => {
   await expect(page.getByText("已經有這張卡")).toBeVisible();
   await expect(page.getByRole("link", { name: "查看", exact: true })).toHaveAttribute(
     "href",
-    /\/cards\/[\w-]+$/,
+    /\/cards\/[\w-]+\?from=%2F$/,
   );
   await shotPair(page, "manual-duplicate");
   const { count } = await admin

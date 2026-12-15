@@ -212,6 +212,6 @@ test("opens the prefilled manual form after a failed dictionary completion", asy
   await act(async () => fireEvent.submit(meaning.form!));
   expect(vi.mocked(saveDictionaryCard).mock.calls[1]?.[3].get("meaningZh")).toBe("揣測");
   expect(screen.getByRole("link", { name: "查看卡片" }).getAttribute("href")).toBe(
-    "/cards/manual-card",
+    "/cards/manual-card?from=%2F",
   );
 });

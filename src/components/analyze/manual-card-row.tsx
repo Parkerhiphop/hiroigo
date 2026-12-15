@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 
 import { ManualCardFields } from "@/components/analyze/manual-card-fields";
+import { cardHrefFromHome } from "@/lib/cards/back-link";
 import { guessReading, isKanaOnly } from "@/lib/cards/reading-guess";
 import { saveManualCard } from "@/lib/dictionary/actions";
 import { loadTokenizer } from "@/lib/tokenize/load";
@@ -46,7 +47,10 @@ export function ManualCardRow({ word, disabled }: { word: string; disabled: bool
           className="flex shrink-0 flex-wrap gap-x-1.5 text-sm text-primary"
         >
           <span>{state.status === "added" ? "✓ 已加入" : "已經有這張卡"}</span>
-          <Link className="underline underline-offset-4" href={`/cards/${state.cardId}`}>
+          <Link
+            className="underline underline-offset-4"
+            href={cardHrefFromHome(state.cardId)}
+          >
             {state.status === "added" ? "查看卡片" : "查看"}
           </Link>
         </div>

@@ -6,6 +6,7 @@ import { useActionState, useState } from "react";
 import { ManualCardFields } from "@/components/analyze/manual-card-fields";
 import { TagSheet } from "@/components/cards/tag-sheet";
 import { Button } from "@/components/ui/button";
+import { cardHrefFromHome } from "@/lib/cards/back-link";
 import { applyCardTags } from "@/lib/cards/tag-actions";
 import { saveDictionaryCard } from "@/lib/dictionary/actions";
 import type { DictionaryMatch } from "@/lib/dictionary/lookup";
@@ -132,7 +133,7 @@ export function DictionaryRow({
               <span>{state.status === "added" ? "✓ 已加入" : "已經有這張卡"}</span>
               <Link
                 className="underline underline-offset-4"
-                href={`/cards/${state.cardId}`}
+                href={cardHrefFromHome(state.cardId)}
               >
                 {state.status === "added" ? "查看卡片" : "查看"}
               </Link>

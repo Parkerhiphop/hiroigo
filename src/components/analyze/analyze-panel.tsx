@@ -27,6 +27,7 @@ import { analyzeInput, saveSuggestedCards } from "@/lib/ai/actions";
 import { INPUT_MODES, type InputMode } from "@/lib/analyze/input-mode";
 import type { RecentLookup } from "@/lib/lookup/history";
 import type { AnalyzeView, SuggestionView } from "@/lib/ai/view";
+import { cardHrefFromHome } from "@/lib/cards/back-link";
 import { canonicalizeGrammarPattern, normalizeLemma } from "@/lib/cards/dedupe";
 import {
   openLookupCard,
@@ -218,7 +219,7 @@ export function AnalyzePanel({
         setLookupError(result.message);
         return;
       }
-      router.push(`/cards/${match.cardId}`);
+      router.push(cardHrefFromHome(match.cardId));
     } catch {
       setLookupError("卡片沒有載入成功。");
     } finally {
@@ -608,7 +609,7 @@ function LocalSentence({
             {analysis.matches.map((match) => (
               <li key={match.cardId}>
                 <Link
-                  href={`/cards/${match.cardId}`}
+                  href={cardHrefFromHome(match.cardId)}
                   className="flex items-start justify-between gap-3 rounded-2xl border px-4 py-3 hover:bg-muted"
                 >
                   <div>
