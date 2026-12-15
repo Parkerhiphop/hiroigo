@@ -1,0 +1,127 @@
+# Local development
+
+## Prerequisites
+
+- Node.js 22+
+- pnpm 10 (this repo pins `packageManager`)
+- Docker, for the local Supabase stack
+
+The Supabase CLI is a dev dependency. Use `pnpm exec supabase` if it is not on your PATH.
+
+## Setup
+
+```bash
+pnpm install
+pnpm exec supabase start
+pnpm env:local
+pnpm dev
+```
+
+The app listens on [http://localhost:3847](http://localhost:3847). An unsigned visit redirects to `/sign-in`.
+
+`pnpm env:local` reads `supabase status -o env` and writes `.env.local`. You can also copy [`.env.example`](../.env.example) and paste the URL and publishable key yourself.
+
+Stop the stack with `pnpm exec supabase stop`.
+
+`pnpm db:start` runs the same start, and on Linux it first corrects a Docker packet-filter bug that otherwise makes schema init time out (see below).
+
+### If `supabase start` fails with DbSetupError
+
+The log looks like a Realtime or Storage migrator timing out after about 15 seconds (`DBConnection.ConnectionError` or `timeout expired` from `node-pg`), then the CLI deletes the stack. Postgres was up. The other containers could not open a TCP connection to it.
+
+On some Linux Docker installs, `iptables-legacy` still has `FORWARD` policy `DROP` and only accepts the `docker0` bridge. Supabase uses its own bridge, so those packets are dropped. Docker Desktop on macOS does not have this table. Fix it, then start again:
+
+```bash
+sudo iptables-legacy -P FORWARD ACCEPT
+pnpm exec supabase start
+```
+
+`pnpm db:start` applies that change when `sudo -n` works and the policy is `DROP`.
+
+### Local mail
+
+Magic-link messages are not delivered to a real inbox. Open the local mail UI at [http://127.0.0.1:54324](http://127.0.0.1:54324) and follow the link. The sign-in page shows that URL in development.
+
+### Passkeys locally
+
+Passkeys are enabled in `supabase/config.toml` for relying party `localhost` and origin `http://localhost:3847`. Open the app at `http://localhost:3847`, not `http://127.0.0.1:3847`. A passkey registered here will not work on a deployed domain. See [auth.md](auth.md).
+
+### Google locally
+
+The Google button calls Supabase OAuth. The provider is off until you add credentials:
+
+1. Create an OAuth client in Google Cloud. Authorized redirect URI: `http://127.0.0.1:54321/auth/v1/callback`.
+2. Export `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`.
+3. Set `[auth.external.google] enabled = true` in `supabase/config.toml`.
+4. `pnpm exec supabase stop && pnpm exec supabase start`.
+
+`skip_nonce_check` is already true, which the local Google flow needs.
+
+## Scripts
+
+| Script                              | What it does                                                   |
+| ----------------------------------- | -------------------------------------------------------------- |
+| `pnpm dev`                          | Dev server on port 3847                                        |
+| `pnpm build` / `pnpm start`         | Production build and server                                    |
+| `pnpm lint`                         | ESLint                                                         |
+| `pnpm format` / `pnpm format:check` | Prettier                                                       |
+| `pnpm typecheck`                    | `tsc --noEmit`                                                 |
+| `pnpm test`                         | Vitest                                                         |
+| `pnpm test:e2e`                     | Playwright smoke                                               |
+| `pnpm check`                        | Lint, format, types, unit tests                                |
+| `pnpm db:start` / `pnpm db:stop`    | Local Supabase (`db:start` also fixes Linux Docker forwarding) |
+| `pnpm db:types`                     | Regenerate `src/lib/supabase/database.types.ts`                |
+| `pnpm env:local`                    | Write `.env.local` from `supabase status`                      |
+| `pnpm test:db`                      | pgTAP against the local database                               |
+| `pnpm ai:fixtures`                  | Run the analyze fixtures against Gemini when the key is set    |
+| `pnpm tts:samples`                  | Generate sample TTS clips (see [tts.md](tts.md))               |
+| `pnpm anki:import`                  | Import `.apkg` decks (see [operations.md](operations.md))      |
+| `pnpm dict:import`                  | Import JMdict (see [operations.md](operations.md))             |
+
+## Environment
+
+| Variable                                  | Where                                                                         |
+| ----------------------------------------- | ----------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`                | Browser and server. Local API is `http://127.0.0.1:54321`.                    |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`    | Publishable (or legacy anon) key from `supabase status`. Safe to expose.      |
+| `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` | Local GoTrue, only if Google is enabled.                                      |
+| `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`    | Local GoTrue. Never put this in `NEXT_PUBLIC_*`.                              |
+| `E2E_SHELL_PREVIEW`                       | Playwright sets this to `1`. Do not set it in production.                     |
+| `E2E_AI_FAKE`                             | Playwright sets this to `1`. Ignored when `NODE_ENV` is `production`.         |
+| `GEMINI_API_KEY`                          | Server only. Worker secret in production. See [ai.md](ai.md).                 |
+| `GOOGLE_TRANSLATE_API_KEY`                | Server only. Worker secret in production. See [cloudflare.md](cloudflare.md). |
+
+AI and TTS keys stay server-only. Do not prefix them with `NEXT_PUBLIC_`.
+
+## Tests
+
+```bash
+pnpm check
+pnpm exec playwright install chromium
+pnpm test:e2e
+```
+
+Playwright starts the dev server itself. The smoke test checks the redirect, the sign-in controls, the wordmark, and the shell. Card and read-aloud tests sign in through local mail, so the stack has to be running and `pnpm env:local` has to have written `.env.local`. The shell preview route `/e2e/shell` answers only when `E2E_SHELL_PREVIEW=1` and `NODE_ENV` is not `production`.
+
+With the local stack up, `pnpm test:db` runs the pgTAP checks in `supabase/tests`: the signup trigger inserts a profile and a default deck, a user can read only their own rows, `anon` has no grant, and a duplicate card key is rejected.
+
+## Cloudflare Workers
+
+The app runs on Cloudflare Workers through vinext. `pnpm dev` is unchanged. Details are in [cloudflare.md](cloudflare.md).
+
+```bash
+pnpm build:vinext
+pnpm preview:workers   # workerd on http://127.0.0.1:8787
+pnpm test:workers      # Playwright smoke against that preview
+pnpm deploy:workers    # wrangler deploy, or a no-op when Cloudflare credentials are unset
+```
+
+## CI
+
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs on pull requests and on pushes to `main`. Every job uses Node.js 22.
+
+- Lint, format, typecheck, and Vitest
+- Local Supabase, then pgTAP and Playwright
+- A vinext build and the Workers preview smoke test
+
+A push to `main` deploys only after those three jobs pass. The deploy job applies Supabase migrations with `supabase db push`, then builds and runs `wrangler deploy`. Secrets and cloud setup are in [cloudflare.md](cloudflare.md).
