@@ -20,7 +20,8 @@ Personal Japanese-learning and interview-practice app (code name `hiroigo`). Sli
 - [ ] 部署 R1.5 後，在自己的終端機跑一次 `pnpm dict:import -- --production`。沿用 Anki 匯入的 Supabase 環境變數。
 - [ ] 匯入後抽查 20 張卡片，比對單字、讀音、意思、例句與音檔。
 - [x] 核准 [docs/product/slices/p1.md](docs/product/slices/p1.md)（絲滑的卡片複習）與線稿 [p1-wireframes.html](docs/product/slices/p1-wireframes.html)，並回覆 Q2–Q4；沒有意見就用文件裡的建議預設。
-- [ ] 核准 [docs/product/slices/p2.md](docs/product/slices/p2.md)（秒出的單字查詢），並回覆 Q1–Q3；沒有意見就用文件裡的建議預設。
+- [x] 核准 [docs/product/slices/p2.md](docs/product/slices/p2.md)（秒出的單字查詢），並回覆 Q1–Q3。
+- [ ] P2 實作開始時，在自己的終端機跑 agent 提供的唯讀指令，量正式資料的卡片查詢索引大小（P2 Q1）。
 - [ ] 在 Supabase Dashboard 確認正式專案的 JWT 金鑰類型（Project Settings → JWT Keys，是否已換成非對稱金鑰）和區域，並在手機 DevTools 記下評一張卡時 `POST /review` 的大小與耗時，作為 P1 上線前後的對照。
 
 ## Stack
