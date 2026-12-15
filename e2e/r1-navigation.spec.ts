@@ -79,9 +79,11 @@ test("shows inactive modes, review, recent replay, and offline input", async ({
 
   await page.reload();
   const recent = page.getByRole("region", { name: "最近查詢" });
-  const first = recent.getByRole("button").first();
-  await expect(first).toContainText(sentence);
-  await first.click();
+  // A repeat lookup within 5 minutes keeps its place (S3.5e), so the AI pass
+  // over the same sentence does not move it above 生物.
+  const replay = recent.getByRole("button").filter({ hasText: sentence });
+  await expect(replay).toHaveCount(1);
+  await replay.click();
   await expect(input).toHaveValue(sentence);
   await expect(page.getByText(/本機斷詞完成/)).toBeVisible();
 
