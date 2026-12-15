@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>P1 複習換卡線稿</title>
+    <meta
+      name="claude:search"
+      content="Low-fidelity clickable wireframe of a flashcard review screen where rating a card shows the next card instantly while the rating is sent in the background. Pick a state from the chip list or click inside the phone and desktop frames, which share one state. Grey boxes and sample Japanese words show the slow-send badge, the send-failed banner with retry, and the finish summary."
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#fafafa, #1b1b1b);
+        --surface: light-dark(#ffffff, #242424);
+        --muted: light-dark(#f3f3f3, #2e2e2e);
+        --line: light-dark(#b5b5b5, #555555);
+        --frame: light-dark(#555555, #9a9a9a);
+        --ink: light-dark(#2b2b2b, #ececec);
+        --sub: light-dark(#8a8a8a, #9a9a9a);
+        --accent: light-dark(#2b2b2b, #ececec);
+        --accent-ink: light-dark(#ffffff, #1b1b1b);
+        --miss: light-dark(#fbeeee, #3a2626);
+        --note: light-dark(#fff7d6, #3a3520);
+      }
+      :root[data-theme="light"] {
+        color-scheme: light;
+      }
+      :root[data-theme="dark"] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          14px/1.5 "Hiragino Sans",
+          "Noto Sans TC",
+          "Noto Sans JP",
+          "PingFang TC",
+          sans-serif;
+        overflow-x: clip;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+      }
+      button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .page {
+        padding: 24px 16px 48px;
+        max-width: 1360px;
+        margin: 0 auto;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0 0 4px;
+      }
+      .lead {
+        color: var(--sub);
+        margin: 0 0 16px;
+        max-width: 70ch;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 12px;
+      }
+      .chip {
+        border: 1px solid var(--line);
+        background: var(--surface);
+        border-radius: 999px;
+        padding: 8px 12px;
+        min-height: 40px;
+      }
+      .chip[aria-pressed="true"] {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: var(--accent);
+      }
+      .explain {
+        background: var(--note);
+        border-radius: 10px;
+        padding: 10px 12px;
+        margin-bottom: 16px;
+        max-width: 90ch;
+      }
+      .frames {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 24px;
+        align-items: flex-start;
+      }
+      .frame {
+        border: 2px solid var(--frame);
+        border-radius: 18px;
+        background: var(--surface);
+        overflow: hidden;
+      }
+      .frame .cap {
+        font-size: 12px;
+        color: var(--sub);
+        padding: 6px 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      .phone {
+        width: 390px;
+        max-width: 100%;
+      }
+      .desk {
+        width: 860px;
+        max-width: 100%;
+      }
+      .desk .body {
+        display: grid;
+        grid-template-columns: 180px minmax(0, 1fr);
+      }
+      .side {
+        border-right: 1px solid var(--line);
+        padding: 16px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .side span {
+        padding: 6px 10px;
+        border-radius: 8px;
+        color: var(--sub);
+      }
+      .side span.on {
+        background: var(--muted);
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .screen {
+        padding: 16px;
+        min-height: 560px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .desk .screen {
+        max-width: 560px;
+        margin: 0 auto;
+        width: 100%;
+      }
+      .tabs {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        border-top: 1px solid var(--line);
+        font-size: 11px;
+        text-align: center;
+        color: var(--sub);
+      }
+      .tabs span {
+        padding: 8px 0;
+      }
+      .tabs .on {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .between {
+        justify-content: space-between;
+      }
+      .btn {
+        border: 1px solid var(--line);
+        background: var(--surface);
+        border-radius: 10px;
+        padding: 10px 14px;
+        min-height: 44px;
+      }
+      .btn.primary {
+        background: var(--accent);
+        color: var(--accent-ink);
+        border-color: var(--accent);
+      }
+      .btn.sm {
+        min-height: 36px;
+        padding: 6px 10px;
+        font-size: 13px;
+      }
+      .badge {
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 2px 10px;
+        font-size: 12px;
+        color: var(--sub);
+      }
+      .badge.live {
+        color: var(--ink);
+      }
+      .progress {
+        height: 6px;
+        background: var(--muted);
+        border-radius: 3px;
+        overflow: hidden;
+      }
+      .progress i {
+        display: block;
+        height: 100%;
+        background: var(--accent);
+      }
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 24px 16px;
+        text-align: center;
+      }
+      .big {
+        font-size: 34px;
+        font-weight: 700;
+      }
+      .sub {
+        color: var(--sub);
+        font-size: 13px;
+      }
+      .grid4 {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .desk .grid4 {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+      .grid4 .btn {
+        min-height: 64px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+      }
+      .banner {
+        background: var(--miss);
+        border-radius: 12px;
+        padding: 10px 12px;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      .box {
+        background: var(--muted);
+        border-radius: 12px;
+        padding: 12px;
+      }
+      .note {
+        background: var(--note);
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 12px;
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        text-align: center;
+      }
+      .stats div {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 10px 4px;
+      }
+      .stats b {
+        display: block;
+        font-size: 20px;
+      }
+      .dialog {
+        border: 2px solid var(--frame);
+        border-radius: 12px;
+        padding: 14px;
+        background: var(--surface);
+        box-shadow: 0 8px 24px rgb(0 0 0 / 0.15);
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .card {
+          transition: opacity 0.12s;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <h1>P1 複習換卡線稿</h1>
+      <p class="lead">
+        評分後馬上出現下一張卡，評分在背景送出。平常看不到任何同步狀態，只有送得慢或送不出去時才出現提示。假資料；手機
+        390px 與桌機共用同一個狀態，可以點選上方狀態或直接點畫面裡的按鈕。
+      </p>
+      <div class="chips" id="chips"></div>
+      <div class="explain" id="explain"></div>
+      <div class="frames">
+        <div class="frame phone">
+          <div class="cap">手機 390px</div>
+          <div id="phone"></div>
+        </div>
+        <div class="frame desk">
+          <div class="cap">桌機</div>
+          <div id="desk"></div>
+        </div>
+      </div>
+    </div>
+    <script>
+      {
+        const STATES = [
+          [
+            "back",
+            "W1 背面・評分",
+            "和現在的 V4 相同。按任一評分鈕（或 1–4 鍵）就直接進入 W2，不再停在「送出中」。",
+          ],
+          [
+            "next",
+            "W2 下一張立即出現",
+            "評分後 0 等待，下一張的正面立刻出現，進度往前一格。評分在背景依序送出，畫面上沒有任何指示。",
+          ],
+          [
+            "slow",
+            "W3 送出較慢",
+            "有評分超過 3 秒還沒送出時，右上角才出現「送出中 N」小標籤，不擋操作；送完自動消失。",
+          ],
+          [
+            "failed",
+            "W4 送出失敗",
+            "同一筆自動重試 3 次（約 1、3、9 秒）仍失敗，卡片上方出現提示列與「重試」。複習可以繼續，新的評分照樣排進背景佇列。紀錄用固定 id 送出，重送不會重複計算。",
+          ],
+          [
+            "doneWait",
+            "W5 完成・等最後幾筆",
+            "最後一張評完時，若還有評分沒送完，摘要區先顯示「正在送出最後 N 筆…」，通常不到半秒就換成 W6。",
+          ],
+          ["done", "W6 完成摘要", "和現在的 V5 相同。數字以伺服器回傳為準。"],
+          [
+            "doneFailed",
+            "W7 完成・有沒送出的",
+            "完成時還有送不出去的評分：提示列與「重試」留在摘要上方，摘要先顯示本次張數，其餘數字等全部送出後再補上。「回複習首頁」仍可按，背景會繼續重試。",
+          ],
+          [
+            "leave",
+            "W8 重新整理或關閉時",
+            "還有沒送出的評分時，重新整理或關閉分頁會跳出瀏覽器內建的離開確認（文字由瀏覽器決定）。在 App 內切換分頁不受影響，背景佇列會繼續送。",
+          ],
+        ];
+        const TABS = ["輸入", "複習", "跟讀", "卡片", "就活"];
+        let state = "back";
+
+        const header = (n, extra = "") => `
+          <div class="row between"><button class="btn sm" data-go="done">← 結束</button>
+            <span class="row">${extra}<span class="sub">${n} / 20</span></span></div>
+          <div class="progress"><i style="width:${(n / 20) * 100}%"></i></div>`;
+        const front = (word) => `
+          <div class="row between"><span class="badge">單字 · 日文 → 意思</span><span class="badge">查 2</span></div>
+          <div class="card"><div class="big">${word}</div><div class="sub" style="margin-top:12px">▶ 播放（已預先載入）</div></div>
+          <button class="btn primary" data-go="back">顯示答案（空白鍵）</button>`;
+        const failBanner = (n) => `
+          <div class="banner"><span><b>${n} 筆評分沒有送出</b><br><span class="sub">已自動重試 3 次，紀錄還在這台裝置</span></span>
+            <button class="btn sm" data-go="${state === "doneFailed" ? "done" : "next"}">重試</button></div>`;
+        const summary = `
+          <h2 style="margin:4px 0">今天完成了</h2>
+          <div class="stats"><div><b>20</b>張</div><div><b>12 分</b>用時</div><div><b>85%</b>良好以上</div></div>
+          <div class="box sub">再一次 2 · 困難 1 · 良好 14 · 簡單 3<br>明天到期 18 張</div>
+          <div class="row"><button class="btn primary" data-go="back">回複習首頁</button><button class="btn" data-go="next">多學 5 張新卡</button></div>`;
+
+        const VIEWS = {
+          back: () => `${header(3)}
+            <div class="row between"><span class="badge">單字 · 日文 → 意思</span><span class="badge">查 2</span></div>
+            <div class="card"><div class="big">諦める</div><div>あきらめる</div><div style="margin-top:8px">放棄、死心</div>
+              <div class="sub" style="margin-top:8px">例：夢を諦めるわけにはいかない。</div></div>
+            <div class="grid4">${[
+              ["再一次", "1 分"],
+              ["困難", "6 分"],
+              ["良好", "3 天"],
+              ["簡單", "8 天"],
+            ]
+              .map(
+                ([l, t]) =>
+                  `<button class="btn ${l === "良好" ? "primary" : ""}" data-go="next">${l}<span class="sub">${t}</span></button>`,
+              )
+              .join("")}</div>`,
+          next: () =>
+            `${header(4)}${front("確かに")}<div class="note">評分在背景送出，畫面不等。</div>`,
+          slow: () =>
+            `${header(5, '<span class="badge live">送出中 2</span>')}${front("〜わけにはいかない")}`,
+          failed: () => `${header(6)}${failBanner(2)}${front("見舞う")}`,
+          doneWait: () => `<h2 style="margin:4px 0">今天完成了</h2>
+            <div class="stats"><div><b>20</b>張</div><div><b>…</b>用時</div><div><b>…</b>良好以上</div></div>
+            <div class="box sub" role="status">正在送出最後 1 筆…</div>`,
+          done: () => summary,
+          doneFailed: () => `${failBanner(2)}<h2 style="margin:4px 0">今天完成了</h2>
+            <div class="stats"><div><b>20</b>張</div><div><b>—</b>用時</div><div><b>—</b>良好以上</div></div>
+            <div class="box sub">其餘數字會在 2 筆評分送出後補上。</div>
+            <div class="row"><button class="btn primary" data-go="back">回複習首頁</button></div>`,
+          leave: () => `${header(9)}${front("取り組む")}
+            <div class="dialog"><b>要離開這個網站嗎？</b><div class="sub">你所做的變更可能不會儲存。</div>
+              <div class="row" style="margin-top:10px;justify-content:flex-end"><button class="btn sm" data-go="next">取消</button><button class="btn sm primary" data-go="back">離開</button></div>
+              <div class="sub" style="margin-top:6px">（瀏覽器內建對話框，文字依瀏覽器而定）</div></div>`,
+        };
+
+        const shell = (desk) => {
+          const tabs = TABS.map((t) =>
+            desk
+              ? `<span class="${t === "複習" ? "on" : ""}">${t}</span>`
+              : `<span class="${t === "複習" ? "on" : ""}">${t}</span>`,
+          ).join("");
+          const screen = `<div class="screen">${VIEWS[state]()}</div>`;
+          return desk
+            ? `<div class="body"><nav class="side" aria-label="桌機導覽">${tabs}</nav>${screen}</div>`
+            : `${screen}<nav class="tabs" aria-label="手機導覽">${tabs}</nav>`;
+        };
+
+        const render = () => {
+          document.getElementById("chips").innerHTML = STATES.map(
+            ([id, label]) =>
+              `<button class="chip" data-go="${id}" aria-pressed="${id === state}">${label}</button>`,
+          ).join("");
+          document.getElementById("explain").textContent = STATES.find(
+            ([id]) => id === state,
+          )[2];
+          document.getElementById("phone").innerHTML = shell(false);
+          document.getElementById("desk").innerHTML = shell(true);
+        };
+
+        document.addEventListener("click", (event) => {
+          const target = event.target.closest("[data-go]");
+          if (!target) return;
+          state = target.dataset.go;
+          render();
+        });
+        render();
+      }
+    </script>
+  </body>
+</html>
