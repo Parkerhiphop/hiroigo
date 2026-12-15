@@ -9,7 +9,7 @@ import {
   type CardSearch,
 } from "@/lib/cards/search";
 import { cardSpokenText } from "@/lib/cards/spoken";
-import { weightForCard } from "@/lib/lookup/rank";
+import { buildLookupWeightIndex } from "@/lib/lookup/rank";
 import { templateFor } from "@/lib/review/faces";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { selectAll } from "@/lib/supabase/select-all";
@@ -185,6 +185,7 @@ async function decorateCards(
     }));
   });
 
+  const weightFor = buildLookupWeightIndex(weights);
   return cards.map((card) => {
     const review = states.data.find(
       (state) => state.card_id === card.id && state.template === templateFor(card.type),
@@ -195,7 +196,7 @@ async function decorateCards(
       front: card.lemma ?? card.pattern ?? card.text ?? "",
       reading: card.reading,
       meaningZh: card.meaning_zh,
-      lookupCount: weightForCard(card, weights).lookupCount,
+      lookupCount: weightFor(card).lookupCount,
       sources: sourcesFor(card),
       due: review?.due ?? null,
       reviewCount: review?.reps ?? 0,

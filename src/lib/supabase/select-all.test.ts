@@ -1,5 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 
+import { createClient } from "@supabase/supabase-js";
+
 import { selectAll } from "@/lib/supabase/select-all";
 
 function pagedQuery<Row>(rows: Row[], secondPageError: Error | null = null) {
@@ -56,6 +58,7 @@ describe("selectAll", () => {
       [0, 999],
       [1000, 1999],
       [2000, 2999],
+      [3000, 3999],
     ]);
   });
 
@@ -83,5 +86,76 @@ describe("selectAll", () => {
     });
     expect(over.range).toHaveBeenCalledTimes(51);
     expect(over.range).toHaveBeenLastCalledWith(50000, 50000);
+  });
+
+  test("reads later pages concurrently, at most four at a time, in order", async () => {
+    const rows = Array.from({ length: 10337 }, (_, id) => ({ id }));
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const range = vi.fn(async (from: number, to: number) => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      // Later pages resolve first, so order must come from the page index.
+      await new Promise((resolve) => setTimeout(resolve, 20 - ((from / 1000) % 4)));
+      inFlight -= 1;
+      return { data: rows.slice(from, to + 1), error: null };
+    });
+    const query = { range, order: vi.fn(() => query) };
+
+    expect(await selectAll(query, [{ column: "id" }])).toEqual({
+      data: rows,
+      error: null,
+    });
+    expect(maxInFlight).toBe(4);
+    // 1, 1, 2, 4, 4 pages: five round trips instead of eleven.
+    expect(range.mock.calls.map(([from]) => from)).toEqual([
+      0, 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000, 11000,
+    ]);
+  });
+
+  test("returns the first failing page's error from a concurrent batch", async () => {
+    const early = new Error("page 3 failed");
+    const late = new Error("page 4 failed");
+    const range = vi.fn(async (from: number, to: number) => {
+      if (from === 3000) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        return { data: null, error: early };
+      }
+      if (from === 4000) return { data: null, error: late };
+      return {
+        data: Array.from({ length: to - from + 1 }, (_, i) => from + i),
+        error: null,
+      };
+    });
+    const query = { range, order: vi.fn(() => query) };
+    const result = await selectAll(query, [{ column: "id" }]);
+    expect(result).toEqual({ data: null, error: early });
+  });
+
+  test("sends each concurrent page with its own offset through a real PostgREST builder", async () => {
+    const offsets: number[] = [];
+    const fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const offset = Number(url.searchParams.get("offset"));
+      offsets.push(offset);
+      const length = offset < 5000 ? 1000 : 0;
+      const body = Array.from({ length }, (_, i) => ({ id: offset + i }));
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    });
+    const client = createClient("http://127.0.0.1:54321", "test-key", {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { fetch },
+    });
+    const result = await selectAll(client.from("card").select("id"), [{ column: "id" }]);
+    expect(result.error).toBeNull();
+    expect(result.data?.map((row) => row.id)).toEqual(
+      Array.from({ length: 5000 }, (_, i) => i),
+    );
+    expect([...offsets].sort((a, b) => a - b)).toEqual([
+      0, 1000, 2000, 3000, 4000, 5000, 6000, 7000,
+    ]);
   });
 });

@@ -1,4 +1,5 @@
 import { fallbackReason } from "@/lib/tts/fallback";
+import { clipAudioPath, clipPreloader } from "@/lib/tts/clip-preload";
 import type { TtsEngineStatus, TtsProvider, TtsSpeakOptions } from "@/lib/tts/types";
 import { silentWavDataUri } from "@/lib/tts/wav";
 
@@ -39,8 +40,11 @@ export function createCloudTts(
     isOffline?: () => boolean;
     onStatus?: (status: TtsEngineStatus) => void;
     unlock?: boolean;
+    /** A preloaded object URL for a saved clip, if one is ready. */
+    clipUrl?: (id: string) => string | null;
   } = {},
 ): TtsProvider {
+  const clipUrl = deps.clipUrl ?? ((id: string) => clipPreloader()?.urlFor(id) ?? null);
   const fetchImpl = deps.fetchImpl ?? fetch;
   const isOffline = deps.isOffline ?? defaultOffline;
   let token = 0;
@@ -168,7 +172,7 @@ export function createCloudTts(
     const playbackError = options.audioClipId ? "clip-unavailable" : "error";
     try {
       const url = options.audioClipId
-        ? `/api/tts/audio/${encodeURIComponent(options.audioClipId)}`
+        ? (clipUrl(options.audioClipId) ?? clipAudioPath(options.audioClipId))
         : await generatedUrl(session, spoken, options);
       if (session.token !== token) return;
       if (!url) {

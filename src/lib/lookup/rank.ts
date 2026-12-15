@@ -124,3 +124,56 @@ export function lookupBadgeLabel(count: number): string | null {
   if (!Number.isFinite(count) || count <= 0) return null;
   return `查 ${count}`;
 }
+
+type WeightCard = Parameters<typeof weightForCard>[0];
+type Weight = ReturnType<typeof weightForCard>;
+
+/**
+ * Same result as `weightForCard` for every card, without scanning every row
+ * per card: rows are grouped once by linked card and by lemma or pattern key.
+ */
+export function buildLookupWeightIndex(
+  rows: readonly LookupWeightRow[],
+): (card: WeightCard) => Weight {
+  const byCard = new Map<string, LookupWeightRow[]>();
+  const byKey = new Map<string, LookupWeightRow[]>();
+  for (const row of rows) {
+    if (row.cardId) push(byCard, row.cardId, row);
+    push(byKey, `${row.kind ?? "vocab"}\u0000${row.lemmaKey}`, row);
+  }
+
+  return (card) => {
+    const linked = byCard.get(card.id);
+    const pool =
+      linked && linked.length > 0
+        ? linked
+        : (byKey.get(weightKey(card)) ?? []).filter((row) => rowMatchesCard(row, card));
+    // Matches the stable sort in `weightForCard`: the first row wins a full tie.
+    let best: LookupWeightRow | null = null;
+    for (const row of pool) {
+      if (
+        !best ||
+        row.lookupCount > best.lookupCount ||
+        (row.lookupCount === best.lookupCount &&
+          row.lastLookedUpAt.localeCompare(best.lastLookedUpAt) > 0)
+      ) {
+        best = row;
+      }
+    }
+    if (!best) return { lookupCount: 0, lastLookedUpAt: null };
+    return { lookupCount: best.lookupCount, lastLookedUpAt: best.lastLookedUpAt };
+  };
+}
+
+function weightKey(card: WeightCard): string {
+  if (card.type === "grammar") {
+    return `grammar\u0000${card.pattern ? canonicalizeGrammarPattern(card.pattern) : ""}`;
+  }
+  return `vocab\u0000${card.lemma ? normalizeLemma(card.lemma) : ""}`;
+}
+
+function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
+  const list = map.get(key);
+  if (list) list.push(value);
+  else map.set(key, [value]);
+}

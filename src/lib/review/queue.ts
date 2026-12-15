@@ -35,9 +35,13 @@ export function nextReadyCard<T extends { due: string | null }>(
  * cards are due only once their step time has arrived.
  */
 export function isDueToday(card: DueCard, now: Date): boolean {
+  return isDueBefore(card, now, startOfNextAppDay(now).getTime());
+}
+
+function isDueBefore(card: DueCard, now: Date, nextDayStart: number): boolean {
   const due = Date.parse(card.due);
   if (Number.isNaN(due)) return false;
-  if (card.state === 2) return due < startOfNextAppDay(now).getTime();
+  if (card.state === 2) return due < nextDayStart;
   if (card.state === 1 || card.state === 3) return due <= now.getTime();
   return false;
 }
@@ -77,11 +81,12 @@ export function buildStudyQueue<T extends QueueItem>(input: {
   introducedToday: number;
   extraNew?: number;
 }): T[] {
+  const nextDayStart = startOfNextAppDay(input.now).getTime();
   const due = input.items.filter(
     (item): item is T & { due: string; state: number } =>
       item.state != null &&
       item.due != null &&
-      isDueToday({ state: item.state, due: item.due }, input.now),
+      isDueBefore({ state: item.state, due: item.due }, input.now, nextDayStart),
   );
   due.sort(compareDue);
 

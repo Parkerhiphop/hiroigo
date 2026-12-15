@@ -16,6 +16,29 @@ const dateFormat = new Intl.DateTimeFormat("zh-Hant", {
   timeZone: APP_TIME_ZONE,
 });
 
+const weekdayFormat = new Intl.DateTimeFormat("zh-Hant", {
+  weekday: "short",
+  timeZone: APP_TIME_ZONE,
+});
+
+// Creating an Intl.DateTimeFormat is far slower than formatting with one, and
+// the review queue reads day boundaries thousands of times per request.
+const partsFormats = new Map<string, Intl.DateTimeFormat>();
+
+function partsFormat(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = JSON.stringify(options);
+  let format = partsFormats.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-US", {
+      ...options,
+      timeZone: APP_TIME_ZONE,
+      hourCycle: "h23",
+    });
+    partsFormats.set(key, format);
+  }
+  return format;
+}
+
 /** Settings "last sign-in": date and time in the app zone. */
 export function formatAppDateTime(iso: string): string {
   const date = parseIso(iso);
@@ -54,12 +77,7 @@ export function startOfNextAppDay(now = new Date()): Date {
 /** Calendar label in the app zone, with a short weekday and no zone abbreviation. */
 export function formatAppDayLabel(now = new Date()): string {
   const parts = zonedParts(now, { year: "numeric", month: "numeric", day: "numeric" });
-  const weekday = new Intl.DateTimeFormat("zh-Hant", {
-    weekday: "short",
-    timeZone: APP_TIME_ZONE,
-  })
-    .format(now)
-    .replace("週", "");
+  const weekday = weekdayFormat.format(now).replace("週", "");
   return `${parts.year}/${parts.month}/${parts.day}（${weekday}）`;
 }
 
@@ -104,11 +122,7 @@ function zonedParts(
   minute: number;
   second: number;
 } {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    ...options,
-    timeZone: APP_TIME_ZONE,
-    hourCycle: "h23",
-  }).formatToParts(instant);
+  const parts = partsFormat(options).formatToParts(instant);
   const read = (type: Intl.DateTimeFormatPartTypes) =>
     Number(parts.find((part) => part.type === type)?.value ?? "NaN");
   return {

@@ -12,7 +12,7 @@ import {
 import { bumpLookupKeys } from "@/lib/lookup/bump";
 import { recordLookupInput } from "@/lib/lookup/history";
 import { lookupKeyId, type LookupKind } from "@/lib/lookup/keys";
-import { weightForCard, type LookupWeightRow } from "@/lib/lookup/rank";
+import { buildLookupWeightIndex, type LookupWeightRow } from "@/lib/lookup/rank";
 import { selectAll } from "@/lib/supabase/select-all";
 import { createClient } from "@/lib/supabase/server";
 import { getUserId } from "@/lib/supabase/session";
@@ -113,6 +113,7 @@ function toSentenceCards(
   }[],
   weights: readonly LookupWeightRow[],
 ): SentenceCard[] {
+  const weightFor = buildLookupWeightIndex(weights);
   return cards.flatMap((card) => {
     if (card.type !== "vocab" && card.type !== "grammar") return [];
     const kind: LookupKind = card.type;
@@ -124,16 +125,13 @@ function toSentenceCards(
         reading: card.reading,
         pattern: card.pattern,
         meaningZh: card.meaning_zh,
-        lookupCount: weightForCard(
-          {
-            id: card.id,
-            type: kind,
-            lemma: card.lemma,
-            reading: card.reading,
-            pattern: card.pattern,
-          },
-          weights,
-        ).lookupCount,
+        lookupCount: weightFor({
+          id: card.id,
+          type: kind,
+          lemma: card.lemma,
+          reading: card.reading,
+          pattern: card.pattern,
+        }).lookupCount,
       },
     ];
   });

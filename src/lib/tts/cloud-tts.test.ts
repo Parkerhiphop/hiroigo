@@ -58,6 +58,22 @@ describe("cloud tts client", () => {
     expect(browser.spoken).toEqual([]);
   });
 
+  test("plays a preloaded clip from its object URL", async () => {
+    const audio = fakeAudio();
+    const browser = fakeBrowser();
+    const statuses: string[] = [];
+    const tts = createCloudTts(browser.provider, {
+      createAudio: () => audio,
+      fetchImpl: async () => Response.json({}),
+      clipUrl: (id) => (id === "fixture-id" ? "blob:preloaded" : null),
+      onStatus: ({ engine }) => statuses.push(engine),
+      unlock: false,
+    });
+    tts.speak("試験を受ける。", { audioClipId: "fixture-id", rate: 1 });
+    await waitFor(() => statuses.length > 0);
+    expect(audio.src).toBe("blob:preloaded");
+  });
+
   test("falls back to browser speech when generation is unavailable or the browser is offline", async () => {
     const browser = fakeBrowser();
     const reasons: string[] = [];

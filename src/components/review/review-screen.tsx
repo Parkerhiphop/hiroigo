@@ -14,9 +14,15 @@ import {
   scheduleRating,
   type RatingGrade,
 } from "@/lib/fsrs/schedule";
-import { submitReview, updateNewPerDay } from "@/lib/review/actions";
+import {
+  reviewSubmitQueue,
+  useReviewSubmitQueue,
+} from "@/components/review/review-submit-queue";
+import { loadReviewSummaryAction, updateNewPerDay } from "@/lib/review/actions";
 import { nextReadyCard } from "@/lib/review/queue";
 import type { ReviewPayload, ReviewSummary, StudyCard } from "@/lib/review/schema";
+import type { QueueSnapshot } from "@/lib/review/submit-queue";
+import { clipPreloader } from "@/lib/tts/clip-preload";
 
 const RATINGS: readonly { rating: RatingGrade; label: string }[] = [
   { rating: 1, label: "再一次" },
@@ -43,15 +49,14 @@ export function ReviewScreen({ payload }: { payload: ReviewPayload }) {
   const [studiedExtra, setStudiedExtra] = useState<string[]>([]);
   const [seen, setSeen] = useState(0);
   const [total, setTotal] = useState(0);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [summary, setSummary] = useState<ReviewSummary | null>(null);
+  const [summaryError, setSummaryError] = useState<string | null>(null);
+  const [submitQueue, sync] = useReviewSubmitQueue();
   const [limitError, setLimitError] = useState<string | null>(null);
   const logId = useRef("");
   const revealedAt = useRef(0);
   const sessionRef = useRef(session);
   const modeRef = useRef(mode);
-  const pendingRef = useRef(false);
   const mountedRef = useRef(false);
   sessionRef.current = session;
   modeRef.current = mode;
@@ -69,12 +74,12 @@ export function ReviewScreen({ payload }: { payload: ReviewPayload }) {
         event.preventDefault();
         reveal();
       }
-      if (modeRef.current !== "back" || pendingRef.current) return;
+      if (modeRef.current !== "back") return;
       const rating = { "1": 1, "2": 2, "3": 3, "4": 4 }[event.key] as
         RatingGrade | undefined;
       if (!rating) return;
       event.preventDefault();
-      void rate(rating);
+      rate(rating);
     }
     window.addEventListener("keydown", onKey);
     return () => {
@@ -106,8 +111,8 @@ export function ReviewScreen({ payload }: { payload: ReviewPayload }) {
     );
     setTotal(cards.length);
     setSeen(0);
-    setError(null);
     setSummary(null);
+    setSummaryError(null);
     logId.current = crypto.randomUUID();
     setMode("front");
   }
@@ -118,65 +123,91 @@ export function ReviewScreen({ payload }: { payload: ReviewPayload }) {
     setMode("back");
   }
 
-  async function rate(rating: RatingGrade) {
+  // The next card shows at once; the rating is sent by the background queue.
+  function rate(rating: RatingGrade) {
     const { next, queue } = sessionRef.current;
-    if (!next || !("item" in next) || pendingRef.current || modeRef.current !== "back")
-      return;
+    if (!next || !("item" in next) || modeRef.current !== "back") return;
     const { item: card, index } = next;
-    pendingRef.current = true;
-    setPending(true);
-    setError(null);
+    const now = new Date();
+    const scheduled = scheduleRating(card.fsrs, now, rating);
+    reviewSubmitQueue().enqueue({
+      id: logId.current,
+      cardId: card.id,
+      template: card.template,
+      rating,
+      stateBefore: scheduled.before.state,
+      stateAfter: scheduled.after.state,
+      reviewedAt: now.toISOString(),
+      dueBefore: scheduled.before.due,
+      dueAfter: scheduled.after.due,
+      stabilityAfter: scheduled.after.stability,
+      difficultyAfter: scheduled.after.difficulty,
+      scheduledDays: scheduled.after.scheduledDays,
+      elapsedDays: scheduled.after.elapsedDays,
+      reps: scheduled.after.reps,
+      lapses: scheduled.after.lapses,
+      learningSteps: scheduled.after.learningSteps,
+      durationMs: Math.max(0, Date.now() - revealedAt.current),
+    });
 
-    let result: Awaited<ReturnType<typeof submitReview>>;
-    try {
-      const now = new Date();
-      const scheduled = scheduleRating(card.fsrs, now, rating);
-      result = await submitReview({
-        id: logId.current,
-        cardId: card.id,
-        template: card.template,
-        rating,
-        stateBefore: scheduled.before.state,
-        stateAfter: scheduled.after.state,
-        reviewedAt: now.toISOString(),
-        dueBefore: scheduled.before.due,
-        dueAfter: scheduled.after.due,
-        stabilityAfter: scheduled.after.stability,
-        difficultyAfter: scheduled.after.difficulty,
-        scheduledDays: scheduled.after.scheduledDays,
-        elapsedDays: scheduled.after.elapsedDays,
-        reps: scheduled.after.reps,
-        lapses: scheduled.after.lapses,
-        learningSteps: scheduled.after.learningSteps,
-        durationMs: Math.max(0, Date.now() - revealedAt.current),
-      });
-    } catch {
-      if (mountedRef.current) setError("沒有送出，請再試一次。");
-      return;
-    } finally {
-      pendingRef.current = false;
-      if (mountedRef.current) setPending(false);
-    }
-    if (!mountedRef.current) return;
-    if (!result.ok) {
-      setError(result.message);
-      return;
-    }
-
+    // apply_review stores these client-computed values, so the local snapshot
+    // is what the server will hold.
     const rest = [...queue.slice(0, index), ...queue.slice(index + 1)];
-    if (returnsInSession(result.after)) {
-      rest.push({ ...card, fsrs: result.after, due: result.after.due });
+    if (returnsInSession(scheduled.after)) {
+      rest.push({ ...card, fsrs: scheduled.after, due: scheduled.after.due });
       setTotal((current) => current + 1);
     }
     const nextSession = selectSession(rest);
     const nextMode = nextSession.next ? "front" : "done";
     setSeen((current) => current + 1);
-    setSummary(result.summary);
     setSession(nextSession);
     if (nextSession.next) logId.current = crypto.randomUUID();
     modeRef.current = nextMode;
     setMode(nextMode);
   }
+
+  // Download the saved audio of this card and the next one before play is pressed.
+  useEffect(() => {
+    const preloader = clipPreloader();
+    const current = session.next && "item" in session.next ? session.next : null;
+    if (!preloader || !current) return;
+    const rest = [
+      ...session.queue.slice(0, current.index),
+      ...session.queue.slice(current.index + 1),
+    ];
+    const upcoming = nextReadyCard(rest, session.now);
+    const cards = [
+      current.item,
+      ...(upcoming && "item" in upcoming ? [upcoming.item] : []),
+    ];
+    void preloader.preload(
+      cards.flatMap((item) => [
+        item.frontAudioClipId,
+        item.backAudioClipId,
+        item.exampleAudioClipId,
+      ]),
+    );
+  }, [session]);
+
+  // Read the summary once every rating of this session has been saved.
+  const summaryRequested = useRef(false);
+  useEffect(() => {
+    if (mode !== "done") {
+      summaryRequested.current = false;
+      return;
+    }
+    if (!sync.idle || summaryRequested.current) return;
+    summaryRequested.current = true;
+    void loadReviewSummaryAction()
+      .then((result) => {
+        if (!mountedRef.current) return;
+        if (result.ok) setSummary(result.summary);
+        else setSummaryError(result.message);
+      })
+      .catch(() => {
+        if (mountedRef.current) setSummaryError("摘要沒有載入。");
+      });
+  }, [mode, sync.idle]);
 
   function goHome() {
     setMode("home");
@@ -215,9 +246,15 @@ export function ReviewScreen({ payload }: { payload: ReviewPayload }) {
           }}
         />
       ) : null}
-      {mode === "done" && summary ? (
+      {mode !== "home" && sync.failed > 0 ? (
+        <SyncFailed count={sync.failed} onRetry={() => submitQueue.retry()} />
+      ) : null}
+      {mode === "done" ? (
         <Done
           summary={summary}
+          summaryError={summaryError}
+          sessionCount={seen}
+          sync={sync}
           extraCount={extra.length}
           onHome={goHome}
           onExtra={() => {
@@ -251,10 +288,9 @@ export function ReviewScreen({ payload }: { payload: ReviewPayload }) {
           seen={seen}
           total={total}
           mode={mode}
-          pending={pending}
-          error={error}
+          sync={sync}
           onReveal={reveal}
-          onRate={(rating) => void rate(rating)}
+          onRate={rate}
         />
       ) : null}
     </div>
@@ -372,8 +408,7 @@ function CardStage({
   seen,
   total,
   mode,
-  pending,
-  error,
+  sync,
   onReveal,
   onRate,
 }: {
@@ -381,8 +416,7 @@ function CardStage({
   seen: number;
   total: number;
   mode: "front" | "back";
-  pending: boolean;
-  error: string | null;
+  sync: QueueSnapshot;
   onReveal: () => void;
   onRate: (rating: RatingGrade) => void;
 }) {
@@ -394,6 +428,11 @@ function CardStage({
         <p className="text-sm text-muted-foreground">
           {seen + 1} / {total}
         </p>
+        {sync.slow > 0 ? (
+          <p className="order-last rounded-full border px-2 py-0.5 text-xs text-muted-foreground">
+            送出中 {sync.pending}
+          </p>
+        ) : null}
         <div
           className="h-2 flex-1 overflow-hidden rounded-full bg-muted"
           aria-hidden="true"
@@ -481,7 +520,6 @@ function CardStage({
                 type="button"
                 variant={item.rating === 3 ? "default" : "outline"}
                 className="h-16 flex-col"
-                disabled={pending}
                 aria-label={label}
                 onClick={() => onRate(item.rating)}
               >
@@ -499,11 +537,6 @@ function CardStage({
           })}
         </div>
       )}
-      {error ? (
-        <p className="text-sm text-destructive" role="alert">
-          {error}
-        </p>
-      ) : null}
       <p className="text-xs text-muted-foreground">按鍵 1–4 評分。空白鍵顯示答案。</p>
     </div>
   );
@@ -511,15 +544,47 @@ function CardStage({
 
 function Done({
   summary,
+  summaryError,
+  sessionCount,
+  sync,
   extraCount,
   onHome,
   onExtra,
 }: {
-  summary: ReviewSummary;
+  summary: ReviewSummary | null;
+  summaryError: string | null;
+  sessionCount: number;
+  sync: QueueSnapshot;
   extraCount: number;
   onHome: () => void;
   onExtra: () => void;
 }) {
+  if (!summary) {
+    // W5 and W7: the server summary waits until every rating is saved.
+    const note =
+      sync.failed > 0
+        ? `其餘數字會在 ${sync.failed} 筆評分送出後補上。`
+        : !sync.idle
+          ? `正在送出最後 ${sync.pending} 筆…`
+          : (summaryError ?? "正在讀取今天的摘要…");
+    return (
+      <div className="flex flex-col gap-4">
+        <header>
+          <h1 className="font-display text-4xl tracking-tight">今天複習完了</h1>
+        </header>
+        <div className="rounded-2xl bg-muted px-4 py-6 text-center">
+          <p className="text-4xl font-medium">{sessionCount} 張</p>
+          <p className="mt-2 text-sm text-muted-foreground">這次複習</p>
+        </div>
+        <p className="rounded-xl bg-muted px-3 py-2 text-sm" role="status">
+          {note}
+        </p>
+        <Button type="button" variant="outline" className="h-11" onClick={onHome}>
+          回首頁
+        </Button>
+      </div>
+    );
+  }
   const max = Math.max(
     1,
     summary.ratings.again,
@@ -650,4 +715,22 @@ function usePreview(mode: "front" | "back", card: StudyCard) {
 function formatDuration(ms: number): string {
   if (ms < 60_000) return "不到 1 分";
   return `${Math.round(ms / 60_000)} 分`;
+}
+
+/** W4 and W7: ratings that exhausted their quick retries. The queue keeps retrying. */
+function SyncFailed({ count, onRetry }: { count: number; onRetry: () => void }) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2"
+    >
+      <div>
+        <p className="text-sm font-medium">{count} 筆評分沒有送出</p>
+        <p className="text-xs text-muted-foreground">已自動重試 3 次，紀錄還在這台裝置</p>
+      </div>
+      <Button type="button" variant="outline" size="sm" onClick={onRetry}>
+        重試
+      </Button>
+    </div>
+  );
 }

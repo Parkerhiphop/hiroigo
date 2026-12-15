@@ -6,13 +6,15 @@ import { afterEach, expect, test, vi } from "vitest";
 
 import { ReviewScreen } from "@/components/review/review-screen";
 import { scheduleRating } from "@/lib/fsrs/schedule";
-import { submitReview } from "@/lib/review/actions";
+import { resetReviewSubmitQueue } from "@/components/review/review-submit-queue";
+import { loadReviewSummaryAction, submitReview } from "@/lib/review/actions";
 import type { ReviewPayload, StudyCard } from "@/lib/review/schema";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/components/tts/speak-button", () => ({ SpeakButton: () => null }));
 vi.mock("@/lib/review/actions", () => ({
   submitReview: vi.fn(),
+  loadReviewSummaryAction: vi.fn(),
   updateNewPerDay: vi.fn(),
 }));
 
@@ -34,6 +36,17 @@ const card: StudyCard = {
   spokenFront: "諦める",
   spokenBack: "諦める",
   fsrs: null,
+};
+
+const second: StudyCard = {
+  ...card,
+  id: "second-card",
+  front: "確かに",
+  headline: "確かに",
+  reading: "たしかに",
+  meaning: "確實",
+  spokenFront: "確かに",
+  spokenBack: "確かに",
 };
 
 const payload: ReviewPayload = {
@@ -61,65 +74,120 @@ const summary = {
 
 afterEach(() => {
   cleanup();
+  resetReviewSubmitQueue();
   vi.resetAllMocks();
   vi.useRealTimers();
 });
 
-function revealFirstCard() {
-  render(<ReviewScreen payload={payload} />);
+function start(cards: StudyCard[] = [card]) {
+  render(<ReviewScreen payload={{ ...payload, queue: cards, newCount: cards.length }} />);
   fireEvent.click(screen.getByRole("button", { name: /開始複習/ }));
+}
+
+function reveal() {
   fireEvent.click(screen.getByRole("button", { name: /顯示答案/ }));
 }
 
-test.each([
-  ["a thrown action error", "沒有送出，請再試一次。"],
-  ["an unsuccessful action result", "暫時無法儲存"],
-])("allows a retry with the same review ID after %s", async (failure, message) => {
-  const submit = vi.mocked(submitReview);
-  if (failure === "a thrown action error") {
-    submit.mockRejectedValueOnce(new Error("network failure"));
-  } else {
-    submit.mockResolvedValueOnce({ ok: false, message });
-  }
-  submit.mockResolvedValueOnce({
-    ok: true,
-    duplicate: true,
-    after: scheduleRating(null, new Date(), 4).after,
-    summary,
-  });
-
-  revealFirstCard();
-  const easy = screen.getByRole<HTMLButtonElement>("button", { name: /簡單/ });
-  await act(async () => {
-    fireEvent.click(easy);
-    fireEvent.keyDown(window, { key: "4" });
-  });
-  expect(submit).toHaveBeenCalledTimes(1);
-  expect(screen.getByRole("alert").textContent).toBe(message);
-  expect(screen.getByText("意思：放棄")).toBeTruthy();
-  expect(easy.disabled).toBe(false);
-
-  await act(async () => {
-    fireEvent.click(easy);
-  });
-  expect(submit).toHaveBeenCalledTimes(2);
-  expect(submit.mock.calls[1][0].id).toBe(submit.mock.calls[0][0].id);
-  expect(screen.getByRole("heading", { name: "今天複習完了" })).toBeTruthy();
+const ok = (rating: 1 | 2 | 3 | 4) => ({
+  ok: true as const,
+  duplicate: false,
+  after: scheduleRating(null, new Date(), rating).after,
 });
 
-test("shows the learning card again only when its FSRS step is due", async () => {
+test("shows the next card at once while the rating is still sending", async () => {
+  vi.mocked(submitReview).mockReturnValue(new Promise(() => {}));
+  start([card, second]);
+  reveal();
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: /良好/ }));
+  });
+  expect(screen.getByText("確かに")).toBeTruthy();
+  expect(screen.getByRole("button", { name: /顯示答案/ })).toBeTruthy();
+  expect(submitReview).toHaveBeenCalledTimes(1);
+});
+
+test("rates each card once even with a click and a key press together", async () => {
+  vi.mocked(submitReview).mockReturnValue(new Promise(() => {}));
+  start([card, second]);
+  reveal();
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: /簡單/ }));
+    fireEvent.keyDown(window, { key: "4" });
+  });
+  expect(submitReview).toHaveBeenCalledTimes(1);
+  expect(screen.getByText("確かに")).toBeTruthy();
+});
+
+test("shows 送出中 only after a rating has waited three seconds", async () => {
+  vi.useFakeTimers();
+  vi.mocked(submitReview).mockReturnValue(new Promise(() => {}));
+  start([card, second]);
+  reveal();
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: /良好/ }));
+  });
+  expect(screen.queryByText(/送出中/)).toBeNull();
+  await act(async () => vi.advanceTimersByTimeAsync(3000));
+  expect(screen.getByText("送出中 1")).toBeTruthy();
+});
+
+test("keeps the same review ID through retries and shows the banner until 重試 succeeds", async () => {
+  vi.useFakeTimers();
+  const submit = vi.mocked(submitReview);
+  submit.mockRejectedValue(new Error("network failure"));
+  vi.mocked(loadReviewSummaryAction).mockResolvedValue({ ok: true, summary });
+
+  start([card]);
+  reveal();
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: /簡單/ }));
+  });
+  expect(screen.getByRole("heading", { name: "今天複習完了" })).toBeTruthy();
+  expect(screen.getByRole("status").textContent).toContain("正在送出最後 1 筆…");
+
+  await act(async () => vi.advanceTimersByTimeAsync(13_000));
+  expect(submit).toHaveBeenCalledTimes(4);
+  expect(new Set(submit.mock.calls.map(([input]) => input.id)).size).toBe(1);
+  expect(screen.getByText("1 筆評分沒有送出")).toBeTruthy();
+  expect(screen.getByText("其餘數字會在 1 筆評分送出後補上。")).toBeTruthy();
+  expect(loadReviewSummaryAction).not.toHaveBeenCalled();
+
+  submit.mockResolvedValue(ok(4));
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "重試" }));
+  });
+  await act(async () => vi.advanceTimersByTimeAsync(0));
+  expect(screen.queryByText("1 筆評分沒有送出")).toBeNull();
+  expect(loadReviewSummaryAction).toHaveBeenCalledTimes(1);
+  expect(screen.getByText("明天到期 0 張 · 已同步")).toBeTruthy();
+});
+
+test("lets the review continue while a rating has failed", async () => {
+  vi.useFakeTimers();
+  vi.mocked(submitReview).mockRejectedValue(new Error("network failure"));
+  start([card, second]);
+  reveal();
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: /良好/ }));
+  });
+  await act(async () => vi.advanceTimersByTimeAsync(13_000));
+  expect(screen.getByText("1 筆評分沒有送出")).toBeTruthy();
+  reveal();
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: /良好/ }));
+  });
+  expect(screen.getByText("2 筆評分沒有送出")).toBeTruthy();
+});
+
+test("shows the learning card again only when its FSRS step is due, without waiting for the server", async () => {
   vi.useFakeTimers();
   const now = new Date("2026-12-07T03:00:00.000Z");
   vi.setSystemTime(now);
+  vi.mocked(submitReview).mockReturnValue(new Promise(() => {}));
   const { after } = scheduleRating(null, now, 1);
-  vi.mocked(submitReview).mockResolvedValueOnce({
-    ok: true,
-    duplicate: false,
-    after,
-    summary,
-  });
 
-  revealFirstCard();
+  start([card]);
+  reveal();
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name: /再一次/ }));
   });

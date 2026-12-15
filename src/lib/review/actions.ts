@@ -13,11 +13,14 @@ import { createClient } from "@/lib/supabase/server";
 import { getUserId } from "@/lib/supabase/session";
 import type { FsrsSnapshot } from "@/lib/fsrs/schedule";
 
+/**
+ * Writes one rating. It does not re-render any page: the review screen has
+ * already moved on, and the done screen reads the summary separately.
+ */
 export async function submitReview(
   input: ReviewSubmission,
 ): Promise<
-  | { ok: true; duplicate: boolean; after: FsrsSnapshot; summary: ReviewSummary }
-  | { ok: false; message: string }
+  { ok: true; duplicate: boolean; after: FsrsSnapshot } | { ok: false; message: string }
 > {
   const parsed = reviewSubmissionSchema.safeParse(input);
   if (!parsed.success) return { ok: false, message: "這次評分的格式不對。" };
@@ -28,17 +31,18 @@ export async function submitReview(
 
   const applied = await applyReviewSubmission(supabase, parsed.data);
   if (!applied.ok) return applied;
+  return { ok: true, duplicate: applied.applied.duplicate, after: applied.applied.after };
+}
+
+export async function loadReviewSummaryAction(): Promise<
+  { ok: true; summary: ReviewSummary } | { ok: false; message: string }
+> {
+  const supabase = await createClient();
+  const userId = await getUserId(supabase);
+  if (!userId) return { ok: false, message: "請先登入。" };
   const summary = await loadReviewSummary();
-  if (!summary) return { ok: false, message: "評分已記下，摘要沒有載入。" };
-  revalidatePath("/review");
-  revalidatePath("/");
-  revalidatePath("/cards", "layout");
-  return {
-    ok: true,
-    duplicate: applied.applied.duplicate,
-    after: applied.applied.after,
-    summary,
-  };
+  if (!summary) return { ok: false, message: "摘要沒有載入。" };
+  return { ok: true, summary };
 }
 
 export async function updateNewPerDay(

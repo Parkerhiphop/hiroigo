@@ -209,3 +209,27 @@ test("remaining new cards are limited by both available cards and today's quota"
   expect(remainingNewCards(30, 10, 12)).toBe(0);
   expect(remainingNewCards(0, 10, 0)).toBe(0);
 });
+
+test("builds a 10,000-card queue with 2,000 review states quickly", () => {
+  const now = new Date("2026-12-14T03:00:00Z");
+  const items: QueueItem[] = Array.from({ length: 10_000 }, (_, i) => ({
+    id: `c${String(i).padStart(5, "0")}`,
+    due:
+      i < 2000
+        ? new Date(
+            now.getTime() + (i < 60 ? -3_600_000 : (i % 60) * 86_400_000),
+          ).toISOString()
+        : null,
+    state: i < 2000 ? 2 : null,
+    lookupCount: i % 7,
+    lastLookedUpAt: null,
+    createdAt: new Date(now.getTime() - i * 60_000).toISOString(),
+  }));
+  const started = performance.now();
+  const queue = buildStudyQueue({ items, now, newPerDay: 10, introducedToday: 0 });
+  const held = heldNewCards(items, queue);
+  expect(performance.now() - started).toBeLessThan(60);
+  // 60 overdue cards, 33 due later today (i % 60 === 0), and 10 new cards.
+  expect(queue).toHaveLength(103);
+  expect(held).toHaveLength(7990);
+});

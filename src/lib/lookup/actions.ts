@@ -15,7 +15,7 @@ import {
   cardMatchesLookup,
   isLookupQuery,
   compareLookupRank,
-  weightForCard,
+  buildLookupWeightIndex,
   type LookupCard,
   type LookupWeightRow,
 } from "@/lib/lookup/rank";
@@ -71,9 +71,9 @@ export async function searchLookup(query: string): Promise<LookupResult> {
       .select("card_id, kind, lemma_key, reading_key, lookup_count, last_looked_up_at"),
     [{ column: "id" }],
   );
-  const rows = weightRows(lookups ?? []);
+  const weightFor = buildLookupWeightIndex(weightRows(lookups ?? []));
   const matches = matching
-    .map((card) => ({ ...card, ...weightForCard(card, rows) }))
+    .map((card) => ({ ...card, ...weightFor(card) }))
     .sort(compareLookupRank)
     .slice(0, 8)
     .map((card) => ({

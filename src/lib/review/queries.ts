@@ -1,31 +1,19 @@
 import "server-only";
 
-import { isCardType, type CardType } from "@/lib/cards/types";
-import { weightForCard, type LookupWeightRow } from "@/lib/lookup/rank";
-import { reviewFaces, templateFor } from "@/lib/review/faces";
+import { isCardType } from "@/lib/cards/types";
+import { templateFor } from "@/lib/review/faces";
 import {
-  buildStudyQueue,
-  heldNewCards,
-  isDueToday,
-  introducedNewCards,
-  remainingNewCards,
-  type QueueItem,
-} from "@/lib/review/queue";
-import type {
-  RatingCounts,
-  ReviewPayload,
-  ReviewSummary,
-  StudyCard,
-} from "@/lib/review/schema";
+  buildReviewPayload,
+  emptyPayload,
+  introducedToday,
+  summarizeLogs,
+  tomorrowRange,
+} from "@/lib/review/payload";
+import { isDueToday, remainingNewCards } from "@/lib/review/queue";
+import type { ReviewPayload, ReviewSummary } from "@/lib/review/schema";
 import { selectAll } from "@/lib/supabase/select-all";
 import { createClient } from "@/lib/supabase/server";
-import {
-  formatAppDate,
-  formatAppDayLabel,
-  startOfNextAppDay,
-  studyDayStart,
-} from "@/lib/time";
-import type { FsrsSnapshot } from "@/lib/fsrs/schedule";
+import { formatAppDayLabel, studyDayStart } from "@/lib/time";
 
 export async function loadReviewOverview(now = new Date()) {
   const supabase = await createClient();
@@ -63,40 +51,27 @@ export async function loadReviewOverview(now = new Date()) {
   };
 }
 
-const EMPTY_COUNTS: RatingCounts = { again: 0, hard: 0, good: 0, easy: 0 };
-
 export async function loadReview(now = new Date()): Promise<ReviewPayload> {
   const supabase = await createClient();
   const dayLabel = formatAppDayLabel(now);
   const empty = emptyPayload(dayLabel);
 
-  const { data: deck, error: deckError } = await supabase
-    .from("deck")
-    .select("new_per_day")
-    .eq("is_default", true)
-    .maybeSingle();
-  if (deckError) return { ...empty, error: "複習沒有載入成功。" };
-  const newPerDay = deck?.new_per_day ?? 10;
-
-  const { data: cards, error: cardError } = await selectAll(
-    supabase
-      .from("card")
-      .select(
-        "id, type, lemma, reading, pattern, text, meaning_zh, notes, created_at, source_id, audio_clip_id",
-      ),
-    [{ column: "created_at" }, { column: "id" }],
-  );
-  if (cardError || !cards) return { ...empty, error: "複習沒有載入成功。" };
-
-  const [contexts, states, lookups, logs] = await Promise.all([
-    cards.length === 0
-      ? { data: [], error: null }
-      : selectAll(
-          supabase
-            .from("card_context")
-            .select("card_id, snippet, translation, created_at, audio_clip_id"),
-          [{ column: "created_at" }, { column: "id" }],
+  const [deck, cards, contexts, states, lookups, logs] = await Promise.all([
+    supabase.from("deck").select("new_per_day").eq("is_default", true).maybeSingle(),
+    selectAll(
+      supabase
+        .from("card")
+        .select(
+          "id, type, lemma, reading, pattern, text, meaning_zh, notes, created_at, source_id, audio_clip_id",
         ),
+      [{ column: "created_at" }, { column: "id" }],
+    ),
+    selectAll(
+      supabase
+        .from("card_context")
+        .select("card_id, snippet, translation, created_at, audio_clip_id"),
+      [{ column: "created_at" }, { column: "id" }],
+    ),
     selectAll(
       supabase
         .from("review_state")
@@ -119,221 +94,45 @@ export async function loadReview(now = new Date()): Promise<ReviewPayload> {
       [{ column: "id" }],
     ),
   ]);
-  if (contexts.error || states.error || lookups.error || logs.error) {
+  if (
+    deck.error ||
+    cards.error ||
+    contexts.error ||
+    states.error ||
+    lookups.error ||
+    logs.error
+  ) {
     return { ...empty, error: "複習沒有載入成功。" };
   }
 
-  const contextByCard = new Map<
-    string,
-    { snippet: string; translation: string | null; audioClipId: string | null }
-  >();
-  for (const context of contexts.data ?? []) {
-    if (!contextByCard.has(context.card_id)) {
-      contextByCard.set(context.card_id, {
-        snippet: context.snippet,
-        translation: context.translation,
-        audioClipId: context.audio_clip_id,
-      });
-    }
-  }
-  const stateByCard = new Map<string, NonNullable<typeof states.data>[number]>();
-  for (const state of states.data ?? [])
-    stateByCard.set(`${state.card_id}:${state.template}`, state);
-  const weightRows: LookupWeightRow[] = (lookups.data ?? []).map((row) => ({
-    cardId: row.card_id,
-    kind: row.kind === "grammar" ? "grammar" : "vocab",
-    lemmaKey: row.lemma_key,
-    readingKey: row.reading_key,
-    lookupCount: row.lookup_count,
-    lastLookedUpAt: row.last_looked_up_at,
-  }));
-
-  const studyCards: StudyCard[] = [];
-  const queueItems: (QueueItem & { card: StudyCard })[] = [];
-  for (const row of cards) {
-    if (!isCardType(row.type)) continue;
-    const context = contextByCard.get(row.id);
-    const faces = reviewFaces({
-      type: row.type,
-      lemma: row.lemma,
-      reading: row.reading,
-      pattern: row.pattern,
-      text: row.text,
-      meaningZh: row.meaning_zh,
-      notes: row.notes,
-      snippet: context?.snippet ?? null,
-      translation: context?.translation ?? null,
-    });
-    const weight = weightForCard(row, weightRows);
-    const state = stateByCard.get(`${row.id}:${faces.template}`);
-    const fsrs = state ? snapshotFromState(state) : null;
-    const card: StudyCard = {
-      id: row.id,
-      type: row.type,
-      template: faces.template,
-      lookupCount: weight.lookupCount,
-      label: faces.label,
-      front: faces.front,
-      cloze: faces.cloze,
-      headline: faces.headline,
-      reading: faces.reading,
-      meaning: faces.meaning,
-      example: faces.example,
-      translation: faces.translation,
-      notes: faces.notes,
-      source: row.source_id ? `解析 ${formatAppDate(row.created_at)}` : "手動新增",
-      spokenFront: faces.spokenFront,
-      spokenBack: faces.cloze && row.audio_clip_id ? faces.headline : faces.spokenBack,
-      frontAudioClipId: faces.cloze ? null : row.audio_clip_id,
-      backAudioClipId:
-        row.audio_clip_id ?? (faces.cloze ? (context?.audioClipId ?? null) : null),
-      exampleAudioClipId: faces.example ? (context?.audioClipId ?? null) : null,
-      fsrs,
-    };
-    studyCards.push(card);
-    queueItems.push({
-      id: card.id,
-      due: fsrs?.due ?? null,
-      state: fsrs?.state ?? null,
-      lookupCount: weight.lookupCount,
-      lastLookedUpAt: weight.lastLookedUpAt,
-      createdAt: row.created_at,
-      card,
-    });
-  }
-
-  const todayLogs = logs.data ?? [];
-  const introduced = introducedToday(todayLogs, now);
-  const queued = buildStudyQueue({
-    items: queueItems,
+  return buildReviewPayload({
     now,
-    newPerDay,
-    introducedToday: introduced,
+    newPerDay: deck.data?.new_per_day ?? 10,
+    cards: cards.data,
+    contexts: contexts.data ?? [],
+    states: states.data ?? [],
+    lookups: lookups.data ?? [],
+    logs: logs.data ?? [],
   });
-  const held = heldNewCards(queueItems, queued);
-  const dueCards = queued.filter((item) => item.state != null);
-  const summary = summarize(todayLogs, states.data ?? [], now);
-
-  return {
-    dayLabel,
-    dueCount: dueCards.length,
-    newCount: queued.length - dueCards.length,
-    newPerDay,
-    newRemaining: Math.max(0, newPerDay - introduced),
-    completedCount: summary.reviewedCount,
-    byType: countTypes(dueCards.map((item) => item.card.type)),
-    tomorrowDue: summary.tomorrowDue,
-    totalCards: studyCards.length,
-    queue: queued.map((item) => item.card),
-    heldNew: held.map((item) => item.card),
-    error: null,
-  };
 }
 
 export async function loadReviewSummary(now = new Date()): Promise<ReviewSummary | null> {
   const supabase = await createClient();
-  const [{ data: logs, error: logError }, { data: states, error: stateError }] =
-    await Promise.all([
-      selectAll(
-        supabase
-          .from("review_log")
-          .select("rating, duration_ms, reviewed_at")
-          .gte("reviewed_at", studyDayStart(now)),
-        [{ column: "id" }],
-      ),
-      selectAll(supabase.from("review_state").select("due"), [{ column: "id" }]),
-    ]);
-  if (logError || stateError || !logs || !states) return null;
-  return summarize(logs, states, now);
-}
-
-function introducedToday(
-  logs: readonly { state_before: number; reviewed_at: string }[],
-  now: Date,
-) {
-  return introducedNewCards(
-    logs.map((log) => ({ stateBefore: log.state_before, reviewedAt: log.reviewed_at })),
-    now,
-  );
-}
-
-function summarize(
-  logs: readonly { rating: number; duration_ms: number | null }[],
-  states: readonly { due: string }[],
-  now: Date,
-): ReviewSummary {
-  const ratings: RatingCounts = { ...EMPTY_COUNTS };
-  let durationMs = 0;
-  for (const log of logs) {
-    durationMs += log.duration_ms ?? 0;
-    if (log.rating === 1) ratings.again += 1;
-    else if (log.rating === 2) ratings.hard += 1;
-    else if (log.rating === 3) ratings.good += 1;
-    else if (log.rating === 4) ratings.easy += 1;
-  }
-  const reviewedCount = logs.length;
-  const goodOrBetter = ratings.good + ratings.easy;
-  const tomorrowStart = startOfNextAppDay(now).getTime();
-  const dayAfter = startOfNextAppDay(new Date(tomorrowStart)).getTime();
-  const tomorrowDue = states.filter((state) => {
-    const due = Date.parse(state.due);
-    return due >= tomorrowStart && due < dayAfter;
-  }).length;
-  return {
-    reviewedCount,
-    durationMs,
-    ratings,
-    goodOrBetterRatio:
-      reviewedCount === 0 ? 0 : Math.round((goodOrBetter / reviewedCount) * 100),
-    tomorrowDue,
-  };
-}
-
-function countTypes(types: CardType[]): ReviewPayload["byType"] {
-  const counts = { vocab: 0, grammar: 0, sentence: 0 };
-  for (const type of types) counts[type] += 1;
-  return counts;
-}
-
-function snapshotFromState(state: {
-  due: string;
-  stability: number;
-  difficulty: number;
-  elapsed_days: number;
-  scheduled_days: number;
-  reps: number;
-  lapses: number;
-  learning_steps: number;
-  state: number;
-  last_review: string | null;
-}): FsrsSnapshot {
-  return {
-    due: state.due,
-    stability: state.stability,
-    difficulty: state.difficulty,
-    elapsedDays: state.elapsed_days,
-    scheduledDays: state.scheduled_days,
-    reps: state.reps,
-    lapses: state.lapses,
-    learningSteps: state.learning_steps,
-    state: state.state,
-    lastReview: state.last_review,
-  };
-}
-
-function emptyPayload(dayLabel: string): ReviewPayload {
-  return {
-    dayLabel,
-    dueCount: 0,
-    newCount: 0,
-    newPerDay: 10,
-    newRemaining: 0,
-    completedCount: 0,
-    byType: { vocab: 0, grammar: 0, sentence: 0 },
-    tomorrowDue: 0,
-    totalCards: 0,
-    queue: [],
-    heldNew: [],
-    error: null,
-  };
+  const { start, end } = tomorrowRange(now);
+  const [logs, tomorrow] = await Promise.all([
+    selectAll(
+      supabase
+        .from("review_log")
+        .select("rating, duration_ms, reviewed_at")
+        .gte("reviewed_at", studyDayStart(now)),
+      [{ column: "id" }],
+    ),
+    supabase
+      .from("review_state")
+      .select("id", { count: "exact", head: true })
+      .gte("due", start.toISOString())
+      .lt("due", end.toISOString()),
+  ]);
+  if (logs.error || tomorrow.error || tomorrow.count === null) return null;
+  return summarizeLogs(logs.data, tomorrow.count);
 }
