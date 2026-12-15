@@ -1,6 +1,6 @@
 begin;
 
-select plan(7);
+select plan(8);
 
 insert into auth.users (
   instance_id, id, aud, role, email,
@@ -29,15 +29,18 @@ select user_id, id, 'vocab', 'lookup-dedupe', '同じ', 'おなじ', '相同'
 from public.deck;
 
 select results_eq(
-  $$ select lookup_count, last_looked_up_at from public.bump_word_lookup('同じ') $$,
-  $$ values (1, now()) $$,
-  'the first lookup is counted at the current time'
+  $$
+    select lookup_count, last_looked_up_at, last_counted_at
+    from public.bump_word_lookup('同じ')
+  $$,
+  $$ values (1, now(), now()) $$,
+  'the first lookup initializes both timestamps'
 );
 
 select results_eq(
   $$ select lookup_count, last_looked_up_at from public.bump_word_lookup('同じ') $$,
   $$ values (1, now()) $$,
-  'an immediate second lookup preserves count and timestamp'
+  'an immediate second lookup preserves the count'
 );
 
 select results_eq(
@@ -65,28 +68,45 @@ select results_eq(
 
 reset role;
 update public.word_lookup
-set last_looked_up_at = now() - interval '4 minutes 59 seconds'
+set last_counted_at = now() - interval '4 minutes 59 seconds',
+    last_looked_up_at = now() - interval '1 minute'
 where user_id = 'f548698b-49e8-4611-9811-1ecd9a77441e'
   and kind = 'vocab' and lemma_key = '同じ' and reading_key = '';
 set local role authenticated;
 
 select results_eq(
-  $$ select lookup_count, last_looked_up_at from public.bump_word_lookup('同じ') $$,
-  $$ values (1, now() - interval '4 minutes 59 seconds') $$,
-  'at 4 minutes 59 seconds the count and the window start stay the same'
+  $$
+    select lookup_count, last_looked_up_at, last_counted_at
+    from public.bump_word_lookup('同じ')
+  $$,
+  $$ values (1, now(), now() - interval '4 minutes 59 seconds') $$,
+  'at 4 minutes 59 seconds the lookup advances recency and keeps the count and window start'
+);
+
+select results_eq(
+  $$
+    select last_looked_up_at from public.word_lookup
+    where kind = 'vocab' and lemma_key = '同じ' and reading_key = ''
+  $$,
+  $$ values (now()) $$,
+  'lookup history sees the refreshed timestamp within the window'
 );
 
 reset role;
 update public.word_lookup
-set last_looked_up_at = now() - interval '5 minutes'
+set last_counted_at = now() - interval '5 minutes',
+    last_looked_up_at = now() - interval '1 minute'
 where user_id = 'f548698b-49e8-4611-9811-1ecd9a77441e'
   and kind = 'vocab' and lemma_key = '同じ' and reading_key = '';
 set local role authenticated;
 
 select results_eq(
-  $$ select lookup_count, last_looked_up_at from public.bump_word_lookup('同じ') $$,
-  $$ values (2, now()) $$,
-  'at exactly 5 minutes the count increments and a new window starts'
+  $$
+    select lookup_count, last_looked_up_at, last_counted_at
+    from public.bump_word_lookup('同じ')
+  $$,
+  $$ values (2, now(), now()) $$,
+  'at exactly 5 minutes the count increments and both timestamps advance'
 );
 
 select * from finish();

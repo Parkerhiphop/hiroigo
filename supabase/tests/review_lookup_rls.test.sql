@@ -181,14 +181,14 @@ select results_eq(
 
 reset role;
 update public.word_lookup
-set last_looked_up_at = now() - interval '6 minutes'
+set last_counted_at = now() - interval '6 minutes'
 where user_id = '33333333-3333-3333-3333-333333333333'
   and kind = 'vocab' and lemma_key = '生物' and reading_key = 'せいぶつ';
 set local role authenticated;
 
 select results_eq(
   $$
-    select last_looked_up_at from public.word_lookup
+    select last_counted_at from public.word_lookup
     where kind = 'vocab' and lemma_key = '生物' and reading_key = 'せいぶつ'
   $$,
   $$ values (now() - interval '6 minutes') $$,
@@ -218,14 +218,14 @@ select results_eq(
 
 reset role;
 update public.word_lookup
-set last_looked_up_at = now() - interval '6 minutes'
+set last_counted_at = now() - interval '6 minutes'
 where user_id = '33333333-3333-3333-3333-333333333333'
   and kind = 'grammar' and lemma_key = '〜わけにはいかない' and reading_key = '';
 set local role authenticated;
 
 select results_eq(
   $$
-    select last_looked_up_at from public.word_lookup
+    select last_counted_at from public.word_lookup
     where kind = 'grammar' and lemma_key = '〜わけにはいかない' and reading_key = ''
   $$,
   $$ values (now() - interval '6 minutes') $$,

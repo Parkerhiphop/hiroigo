@@ -685,6 +685,7 @@ export type Database = {
           lookup_count: number;
           first_looked_up_at: string;
           last_looked_up_at: string;
+          last_counted_at: string;
           card_id: string | null;
         };
         Insert: {
@@ -696,6 +697,7 @@ export type Database = {
           lookup_count?: number;
           first_looked_up_at?: string;
           last_looked_up_at?: string;
+          last_counted_at?: string;
           card_id?: string | null;
         };
         Update: {
@@ -707,6 +709,7 @@ export type Database = {
           lookup_count?: number;
           first_looked_up_at?: string;
           last_looked_up_at?: string;
+          last_counted_at?: string;
           card_id?: string | null;
         };
         Relationships: [];
