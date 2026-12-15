@@ -1,12 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useId, useState } from "react";
+import { useActionState, useState } from "react";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { ManualCardFields } from "@/components/analyze/manual-card-fields";
 import { TagSheet } from "@/components/cards/tag-sheet";
+import { Button } from "@/components/ui/button";
 import { applyCardTags } from "@/lib/cards/tag-actions";
 import { saveDictionaryCard } from "@/lib/dictionary/actions";
 import type { DictionaryMatch } from "@/lib/dictionary/lookup";
@@ -89,12 +88,9 @@ export function DictionaryRow({
     null,
   );
   const [editing, setEditing] = useState(false);
-  const [writing, setWriting] = useState(entry.writing);
   const [reading, setReading] = useState(entry.reading);
-  const [meaning, setMeaning] = useState("");
   const [tagging, setTagging] = useState(false);
   const [tagged, setTagged] = useState<string | null>(null);
-  const fieldId = useId();
   const saved = state?.status === "added" || state?.status === "duplicate";
   const manual = !saved && (editing || state?.status === "manual");
 
@@ -165,55 +161,18 @@ export function DictionaryRow({
           ) : null}
         </div>
         {manual ? (
-          <div className="grid gap-2 border-t bg-muted/50 px-3 py-3 text-sm">
-            <p className="font-medium">AI 沒有回應，請自己填中文意思</p>
+          <>
             <input type="hidden" name="manual" value="1" />
-            {[
-              {
-                name: "lemma",
-                label: "寫法",
-                value: writing,
-                change: setWriting,
-                max: 200,
-              },
-              {
-                name: "reading",
-                label: "讀音",
-                value: reading,
-                change: setReading,
-                max: 200,
-              },
-              {
-                name: "meaningZh",
-                label: "中文意思",
-                value: meaning,
-                change: setMeaning,
-                max: 2000,
-                placeholder: entry.gloss,
-              },
-            ].map(({ name, label, value, change, max, placeholder }) => (
-              <div className="grid gap-1" key={name}>
-                <Label htmlFor={`${fieldId}-${name}`}>{label}</Label>
-                <Input
-                  id={`${fieldId}-${name}`}
-                  name={name}
-                  value={value}
-                  onChange={(event) => change(event.target.value)}
-                  maxLength={max}
-                  placeholder={placeholder}
-                  required
-                />
-                {state?.status === "invalid" && state.fieldErrors[name] ? (
-                  <p className="text-destructive" role="alert">
-                    {state.fieldErrors[name]}
-                  </p>
-                ) : null}
-              </div>
-            ))}
-            <Button type="submit" className="h-11 justify-self-start" disabled={pending}>
-              {pending ? "儲存中…" : "儲存"}
-            </Button>
-          </div>
+            <ManualCardFields
+              heading="AI 沒有回應，請自己填中文意思"
+              writing={entry.writing}
+              reading={reading}
+              onReadingChange={setReading}
+              meaningPlaceholder={entry.gloss}
+              fieldErrors={state?.status === "invalid" ? state.fieldErrors : undefined}
+              pending={pending}
+            />
+          </>
         ) : null}
         {state?.status === "error" ? (
           <p role="alert" className="px-3 pb-2 text-sm text-destructive">

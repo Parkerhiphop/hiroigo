@@ -1,0 +1,505 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>R1.6 線稿：手動建卡與 Google 翻譯</title>
+    <meta
+      name="claude:search"
+      content="Low-fidelity clickable wireframe for a Japanese study app's input page. Shows a manual card form for words missing from the dictionary, with a Google Translate button that fills the Chinese fields and speak buttons, side by side at phone and desktop widths. Pick a state chip or click through the flow."
+    />
+    <style>
+      :root {
+        --bg: #fafafa;
+        --surface: #fff;
+        --muted: #f3f3f3;
+        --line: #b5b5b5;
+        --frame: #555;
+        --ink: #2b2b2b;
+        --sub: #8a8a8a;
+        --miss: #fbeeee;
+        --note: #fff7d6;
+        --good: #2d6a2d;
+        --bad: #b00020;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          15px/1.5 system-ui,
+          "Hiragino Sans",
+          "PingFang TC",
+          sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+      }
+      header.top {
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--line);
+        background: var(--surface);
+      }
+      header.top h1 {
+        margin: 0 0 4px;
+        font-size: 18px;
+      }
+      header.top p {
+        margin: 0;
+        color: var(--sub);
+        font-size: 13px;
+      }
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 10px;
+      }
+      .chip {
+        border: 1px solid var(--line);
+        background: var(--surface);
+        border-radius: 999px;
+        padding: 4px 10px;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .chip[aria-pressed="true"] {
+        background: var(--ink);
+        color: #fff;
+        border-color: var(--ink);
+      }
+      .stage {
+        display: flex;
+        gap: 32px;
+        padding: 24px 20px;
+        align-items: flex-start;
+        flex-wrap: wrap;
+      }
+      .device {
+        border: 2px solid var(--frame);
+        border-radius: 18px;
+        background: var(--surface);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .device.phone {
+        width: 390px;
+        min-height: 800px;
+      }
+      .device.desk {
+        width: 1100px;
+        min-height: 700px;
+        flex-direction: row;
+        border-radius: 8px;
+      }
+      .label {
+        font-size: 12px;
+        color: var(--sub);
+        margin-bottom: 6px;
+      }
+      .side {
+        width: 180px;
+        border-right: 1px solid var(--line);
+        padding: 16px 10px;
+        background: var(--muted);
+      }
+      .side div {
+        padding: 6px 10px;
+        border-radius: 8px;
+        font-size: 14px;
+      }
+      .side .on {
+        background: var(--surface);
+        font-weight: 600;
+      }
+      .main {
+        flex: 1;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .desk .main {
+        max-width: 640px;
+        margin: 0 auto;
+        padding-top: 40px;
+      }
+      .tabs {
+        display: flex;
+        border-top: 1px solid var(--line);
+        margin-top: auto;
+      }
+      .tabs div {
+        flex: 1;
+        text-align: center;
+        padding: 10px 0;
+        font-size: 12px;
+        color: var(--sub);
+      }
+      .tabs .on {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      h2.q {
+        margin: 0;
+        font-size: 24px;
+      }
+      .modes {
+        display: flex;
+        gap: 6px;
+      }
+      .modes span {
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 2px 10px;
+        font-size: 12px;
+      }
+      .modes .on {
+        background: var(--ink);
+        color: #fff;
+      }
+      .box {
+        border: 2px solid var(--ink);
+        border-radius: 12px;
+        padding: 10px 12px;
+        min-height: 52px;
+        font-size: 16px;
+      }
+      .drop {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      .sec {
+        padding: 6px 12px;
+        font-size: 12px;
+        color: var(--sub);
+        background: var(--muted);
+        border-bottom: 1px solid var(--line);
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      .t {
+        flex: 1;
+        min-width: 0;
+      }
+      .h {
+        font-weight: 600;
+      }
+      .r {
+        color: var(--sub);
+        font-size: 13px;
+        margin-left: 6px;
+        font-weight: 400;
+      }
+      .g {
+        font-size: 13px;
+        color: var(--sub);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .tag {
+        font-size: 11px;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 0 4px;
+        margin-left: 6px;
+        color: var(--sub);
+        font-weight: 400;
+      }
+      .done {
+        font-size: 13px;
+        color: var(--good);
+        flex: none;
+      }
+      .done a {
+        color: inherit;
+        margin-left: 6px;
+      }
+      .opt {
+        padding: 12px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        border-bottom: 1px solid var(--line);
+      }
+      .opt:last-child {
+        border-bottom: 0;
+      }
+      .empty {
+        padding: 12px;
+        font-size: 14px;
+        background: var(--miss);
+        border-bottom: 1px solid var(--line);
+      }
+      .form {
+        padding: 12px;
+        background: var(--note);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        font-size: 13px;
+        border-bottom: 1px solid var(--line);
+      }
+      .form label {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .form input,
+      .form textarea {
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 6px 8px;
+        font: inherit;
+        width: 100%;
+        background: var(--surface);
+      }
+      .form textarea {
+        min-height: 48px;
+        resize: vertical;
+      }
+      .fl {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .fl input,
+      .fl textarea {
+        flex: 1;
+      }
+      .spk {
+        width: 40px;
+        height: 40px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--surface);
+        flex: none;
+        cursor: pointer;
+        font-size: 16px;
+      }
+      .spk[disabled] {
+        opacity: 0.4;
+        cursor: default;
+      }
+      .err {
+        color: var(--bad);
+        font-size: 12px;
+      }
+      .ok {
+        color: var(--good);
+        font-size: 12px;
+      }
+      .divider {
+        border-top: 1px dashed var(--line);
+        margin: 2px 0;
+      }
+      .btn {
+        border: 1px solid var(--ink);
+        background: var(--ink);
+        color: #fff;
+        border-radius: 10px;
+        padding: 8px 14px;
+        font: inherit;
+        cursor: pointer;
+      }
+      .btn.o {
+        background: var(--surface);
+        color: var(--ink);
+      }
+      .btn[disabled] {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .btns {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .hint {
+        font-size: 13px;
+        color: var(--sub);
+      }
+      .note {
+        font-size: 12px;
+        color: var(--sub);
+        background: var(--surface);
+        border: 1px dashed var(--line);
+        border-radius: 8px;
+        padding: 6px 8px;
+      }
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px;
+        background: var(--muted);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+      .foot {
+        font-size: 12px;
+        color: var(--sub);
+        text-decoration: underline;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <h1>R1.6 線稿：字典也查不到 → 手動建卡 → Google 翻譯帶入 → 新增</h1>
+      <p>
+        低保真、假資料。點上方狀態切換，或在畫面裡按「手動建卡」「Google
+        翻譯」「新增卡片」往下走。左邊 390px 手機，右邊桌機。🔊
+        用現有發音（雲端語音快取，失敗改用瀏覽器語音）。
+      </p>
+      <div class="bar" id="chips"></div>
+    </header>
+    <div class="stage">
+      <div>
+        <div class="label">390px</div>
+        <div class="device phone" id="phone"></div>
+      </div>
+      <div>
+        <div class="label">桌機</div>
+        <div class="device desk" id="desk"></div>
+      </div>
+    </div>
+    <script>
+      const STATES = [
+        ["D6", "D6 字典也查不到（新增入口）"],
+        ["M1", "M1 手動表單"],
+        ["M1b", "M1 讀音斷不出（留空）"],
+        ["M2", "M2 翻譯中"],
+        ["M3", "M3 翻譯已帶入"],
+        ["M4", "M4 翻譯失敗"],
+        ["M5", "M5 中文意思空白"],
+        ["M6", "M6 已加入"],
+        ["M7", "M7 已經有這張卡"],
+        ["D5", "D5 AI 失敗（同一個表單）"],
+      ];
+      let state = "D6";
+      const NAV = ["輸入", "複習", "跟讀", "卡片", "就活"];
+
+      const WORD = { w: "推し活", r: "おしかつ" };
+      const EX = "週末は推し活で忙しい。";
+      const TR = { m: "追星活動", e: "週末忙著追星。" };
+
+      function input() {
+        if (state === "D5") return "忖度";
+        if (state === "M1b") return "ぴえん顔";
+        return WORD.w;
+      }
+
+      function field(label, value, opts = {}) {
+        const tag = opts.area
+          ? `<textarea placeholder="${opts.ph || ""}">${value}</textarea>`
+          : `<input value="${value}" placeholder="${opts.ph || ""}">`;
+        const speak = opts.speak
+          ? `<button class="spk" aria-label="發音" ${value ? "" : "disabled"}>🔊</button>`
+          : "";
+        const err = opts.err ? `<span class="err">${opts.err}</span>` : "";
+        return `<label>${label}<span class="fl">${tag}${speak}</span>${err}</label>`;
+      }
+
+      function form() {
+        const isD5 = state === "D5";
+        const w = isD5 ? "忖度" : state === "M1b" ? "ぴえん顔" : WORD.w;
+        const r = isD5 ? "そんたく" : state === "M1b" ? "" : WORD.r;
+        const ex = ["M1", "M1b", "D5"].includes(state) ? "" : EX;
+        const filled = ["M3", "M5"].includes(state);
+        const meaning = state === "M3" ? TR.m : "";
+        const exTr = filled ? TR.e : "";
+        const translating = state === "M2";
+        let msg = "";
+        if (state === "M3")
+          msg = '<span class="ok">Google 翻譯結果，請確認後再新增</span>';
+        if (state === "M4") msg = '<span class="err">翻譯失敗，請自己填中文意思</span>';
+        const head = isD5
+          ? "<b>AI 沒有回應，請自己填中文意思</b>"
+          : "<b>手動建卡（不用 AI）</b>";
+        return `<div class="form">${head}
+          ${field("寫法", w)}
+          ${field("讀音", r, { speak: true, ph: state === "M1b" ? "斷詞查不到讀音，請自己填" : "" })}
+          ${field("例句（選填）", ex, { speak: true, area: true, ph: "貼上在哪裡看到這個字" })}
+          <div class="btns"><button class="btn o" data-go="M2" ${translating ? "disabled" : ""}>${translating ? "翻譯中…" : "Google 翻譯"}</button></div>
+          ${msg}
+          <div class="divider"></div>
+          ${field("中文意思", meaning, { err: state === "M5" ? "請填寫中文意思" : "", ph: isD5 ? "surmise; conjecture" : "" })}
+          ${field("例句中文（選填）", exTr)}
+          <div class="btns"><button class="btn" data-go="M6">新增卡片</button><button class="btn o" data-go="D6">取消</button></div>
+        </div>`;
+      }
+
+      function dropdown() {
+        if (state === "D6")
+          return `<div class="drop"><div class="empty">沒有符合的卡片，字典也查不到</div><div class="opt" data-go="M1">手動建卡（不用 AI）</div><div class="opt">用 AI 解析（會呼叫 AI，計入用量）</div></div>`;
+        if (state === "D5")
+          return `<div class="drop"><div class="sec">沒有符合的卡片 · 字典 JMdict</div><div class="row"><div class="t"><div class="h">忖度<span class="r">そんたく</span><span class="tag">常用</span></div><div class="g">名詞・する動詞・surmise; conjecture</div></div></div>${form()}<div class="opt">用 AI 解析（會呼叫 AI，計入用量）</div></div>`;
+        const row = (right) =>
+          `<div class="row"><div class="t"><div class="h">${WORD.w}<span class="r">${WORD.r}</span></div><div class="g">手動建立</div></div>${right}</div>`;
+        if (state === "M6")
+          return `<div class="drop"><div class="empty">沒有符合的卡片，字典也查不到</div>${row('<span class="done">✓ 已加入<a href="#">查看卡片</a></span>')}</div>`;
+        if (state === "M7")
+          return `<div class="drop"><div class="empty">沒有符合的卡片，字典也查不到</div>${row('<span class="done">已經有這張卡<a href="#">查看</a></span>')}</div>`;
+        return `<div class="drop"><div class="empty">沒有符合的卡片，字典也查不到</div>${form()}<div class="opt">用 AI 解析（會呼叫 AI，計入用量）</div></div>`;
+      }
+
+      function notes() {
+        const map = {
+          D6: "新增「手動建卡（不用 AI）」選項，排在「用 AI 解析」上面。",
+          M1: "寫法帶入輸入框文字；讀音由本機斷詞帶入平假名（全假名就直接轉）。🔊 念讀音。",
+          M1b: "斷詞有一段沒有讀音 → 讀音留空，自己填。讀音空白時 🔊 改念寫法。",
+          M2: "同一個請求翻譯寫法與例句（ja → zh-TW）。其他欄位仍可編輯。",
+          M3: "翻譯結果直接取代中文意思與例句中文，確認後按「新增卡片」。",
+          M4: "沒有 key、網路錯誤或 Google 回錯 → 欄位不變，自己填。",
+          M5: "必填空白不送出。讀音空白時顯示「請填寫讀音」。",
+          M6: "表單收起，查詢次數記 1；例句存成第一個例句與情境。",
+          M7: "去重命中（辭書形加讀音），不建立、不合併例句。",
+          D5: "R1.5 的 AI 失敗表單換成同一個元件：多了例句和 Google 翻譯，中文意思以英文釋義當提示。",
+        };
+        return `<div class="note">${map[state]}</div>`;
+      }
+
+      function main() {
+        return `<h2 class="q">今天想查什麼？</h2><div class="modes"><span class="on">解析日文</span><span>日文怎麼說</span><span>對話</span></div><div class="box">${input()}</div>${dropdown()}${notes()}<div class="card"><div><b>今日複習</b><div class="hint">3 張到期 · 10 張新卡</div></div><button class="btn o">開始複習</button></div><div class="foot">斷詞辭典 IPADIC（NAIST／ICOT 聲明）・辭典 JMdict（EDRDG，CC BY-SA 4.0）</div>`;
+      }
+
+      function render() {
+        const nav = NAV.map(
+          (n, i) => `<div class="${i === 0 ? "on" : ""}">${n}</div>`,
+        ).join("");
+        document.getElementById("phone").innerHTML =
+          `<div class="main">${main()}</div><div class="tabs">${nav}</div>`;
+        document.getElementById("desk").innerHTML =
+          `<div class="side"><div><b>拾い語</b></div>${nav}</div><div class="main">${main()}</div>`;
+        document.getElementById("chips").innerHTML = STATES.map(
+          ([id, name]) =>
+            `<button class="chip" aria-pressed="${id === state}" data-go="${id}">${name}</button>`,
+        ).join("");
+      }
+
+      document.addEventListener("click", (ev) => {
+        const t = ev.target.closest("[data-go]");
+        if (!t || t.disabled) return;
+        ev.preventDefault();
+        const fromChip = t.classList.contains("chip");
+        state = t.dataset.go;
+        render();
+        if (state === "M2" && !fromChip)
+          setTimeout(() => {
+            state = "M3";
+            render();
+          }, 900);
+      });
+      render();
+    </script>
+  </body>
+</html>

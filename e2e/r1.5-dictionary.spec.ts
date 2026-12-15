@@ -121,16 +121,24 @@ test.describe("JMdict lookup", () => {
 
     await input.fill("失敗測試");
     await add("失敗測試").click();
-    await expect(page.getByLabel("寫法")).toHaveValue("失敗測試");
-    await expect(page.getByLabel("讀音")).toHaveValue("しっぱい");
-    await expect(page.getByLabel("中文意思")).toHaveValue("");
-    await expect(page.getByLabel("中文意思")).toHaveAttribute(
+    await expect(page.getByLabel("寫法", { exact: true })).toHaveValue("失敗測試");
+    await expect(page.getByLabel("讀音", { exact: true })).toHaveValue("しっぱい");
+    await expect(page.getByLabel("中文意思", { exact: true })).toHaveValue("");
+    await expect(page.getByLabel("中文意思", { exact: true })).toHaveAttribute(
       "placeholder",
       "failure test",
     );
     await shotPair(page, "dictionary-manual");
-    await page.getByLabel("中文意思").fill("測試失敗");
-    await page.getByRole("button", { name: "儲存", exact: true }).click();
+    // R1.6 acceptance 10: the AI-failure form is the manual form with Google Translate.
+    await page.getByLabel("例句（選填）", { exact: true }).fill("試験に失敗した。");
+    await page.getByRole("button", { name: "Google 翻譯" }).click();
+    await expect(page.getByLabel("中文意思", { exact: true })).toHaveValue(
+      "【譯】失敗測試",
+    );
+    await expect(page.getByLabel("例句中文（選填）", { exact: true })).toHaveValue(
+      "【譯】試験に失敗した。",
+    );
+    await page.getByRole("button", { name: "新增卡片" }).click();
     await expect(page.getByText("✓ 已加入")).toBeVisible();
 
     await input.fill("ぬぺぽぴ");

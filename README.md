@@ -9,18 +9,6 @@ Personal Japanese-learning and interview-practice app (code name `hiroigo`). Sli
 - Agent instructions: [AGENTS.md](AGENTS.md)
 - Auth, AI, TTS, and Workers: [docs/auth.md](docs/auth.md), [docs/ai.md](docs/ai.md), [docs/tts.md](docs/tts.md), [docs/cloudflare.md](docs/cloudflare.md)
 
-## Parker 待辦
-
-只列需要你親自處理的事。
-
-- [x] 提供四個含媒體的 Anki 匯出檔，並確認 S3.5b 用本機腳本匯入。細節見 [docs/product/slices/anki-import.md](docs/product/slices/anki-import.md)。
-- [ ] 檢視 [docs/product/slices/s3.md](docs/product/slices/s3.md) 與 [docs/product/slices/anki-import.md](docs/product/slices/anki-import.md) 裡尚未決定的問題。除非你提出不同意見，agent 會依文件中的建議預設實作。
-- [ ] 在 Cloudflare 建立只限 `hiroigo-audio` bucket 的 R2 Object Read & Write API 權杖。
-- [ ] 部署成功後，在自己的終端機執行正式環境 Anki 匯入。
-- [ ] 部署 R1.5 後，在自己的終端機跑一次 `pnpm dict:import -- --production`。沿用 Anki 匯入的 Supabase 環境變數。
-- [x] 核准 R4–R6 的切片文件與線稿：[r4.md](docs/product/slices/r4.md)、[r5.md](docs/product/slices/r5.md)、[r6.md](docs/product/slices/r6.md)、[r4-r6-wireframes.html](docs/product/slices/r4-r6-wireframes.html)。
-- [ ] 匯入後抽查 20 張卡片，比對單字、讀音、意思、例句與音檔。
-
 ## Stack
 
 - Next.js App Router, TypeScript (strict), Tailwind CSS, shadcn/ui
@@ -128,15 +116,16 @@ After deploying R1.5, set `HIROIGO_PROD_SUPABASE_URL` and `HIROIGO_PROD_SUPABASE
 
 ## Environment
 
-| Variable                                  | Where                                                                    |
-| ----------------------------------------- | ------------------------------------------------------------------------ |
-| `NEXT_PUBLIC_SUPABASE_URL`                | Browser and server. Local API is `http://127.0.0.1:54321`.               |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`    | Publishable (or legacy anon) key from `supabase status`. Safe to expose. |
-| `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` | Local GoTrue, only if Google is enabled.                                 |
-| `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`    | Local GoTrue. Never put this in `NEXT_PUBLIC_*`.                         |
-| `E2E_SHELL_PREVIEW`                       | Playwright sets this to `1`. Do not set it in production.                |
-| `E2E_AI_FAKE`                             | Playwright sets this to `1`. Ignored when `NODE_ENV` is `production`.    |
-| `GEMINI_API_KEY`                          | Server only. Worker secret in production. See [docs/ai.md](docs/ai.md).  |
+| Variable                                  | Where                                                                                   |
+| ----------------------------------------- | --------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`                | Browser and server. Local API is `http://127.0.0.1:54321`.                              |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`    | Publishable (or legacy anon) key from `supabase status`. Safe to expose.                |
+| `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` | Local GoTrue, only if Google is enabled.                                                |
+| `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET`    | Local GoTrue. Never put this in `NEXT_PUBLIC_*`.                                        |
+| `E2E_SHELL_PREVIEW`                       | Playwright sets this to `1`. Do not set it in production.                               |
+| `E2E_AI_FAKE`                             | Playwright sets this to `1`. Ignored when `NODE_ENV` is `production`.                   |
+| `GEMINI_API_KEY`                          | Server only. Worker secret in production. See [docs/ai.md](docs/ai.md).                 |
+| `GOOGLE_TRANSLATE_API_KEY`                | Server only. Worker secret in production. See [docs/cloudflare.md](docs/cloudflare.md). |
 
 AI and TTS keys stay server-only. Do not prefix them with `NEXT_PUBLIC_`.
 

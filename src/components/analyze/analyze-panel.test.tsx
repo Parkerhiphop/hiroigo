@@ -29,7 +29,11 @@ vi.mock("@/lib/ai/actions", () => ({
   analyzeInput: vi.fn(),
   saveSuggestedCards: vi.fn(),
 }));
-vi.mock("@/lib/dictionary/actions", () => ({ saveDictionaryCard: vi.fn() }));
+vi.mock("@/lib/dictionary/actions", () => ({
+  saveDictionaryCard: vi.fn(),
+  saveManualCard: vi.fn(),
+}));
+vi.mock("@/lib/translate/actions", () => ({ translateCardFields: vi.fn() }));
 vi.mock("@/lib/analyze/actions", () => ({ matchLocalSentence: vi.fn() }));
 vi.mock("@/lib/cards/tag-actions", () => ({
   applyCardTags: vi.fn(),
@@ -79,6 +83,7 @@ test.each([{ isComposing: true }, { keyCode: 229 }])(
     const input = renderLookup("ぬぺぽぴ");
     await finishDebounce();
     expect(screen.getByText("沒有符合的卡片，字典也查不到")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "手動建卡（不用 AI）" })).toBeTruthy();
 
     expect(fireEvent.keyDown(input, { key: "Enter", ...imeEvent })).toBe(true);
     expect(HTMLFormElement.prototype.requestSubmit).not.toHaveBeenCalled();
