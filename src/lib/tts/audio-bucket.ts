@@ -6,11 +6,6 @@ import path from "node:path";
 import type { AudioBucket } from "./audio-object.ts";
 import { isMp3, isWav } from "./wav.ts";
 
-/**
- * `cloudflare:workers` exists in the Worker and not under `next dev`.
- * The specifier stays inside `Function` so the Next bundler does not try to
- * resolve it while the dev server is running Playwright.
- */
 export async function openAudioBucket(): Promise<AudioBucket | null> {
   const remote = await loadWorkerBucket();
   if (remote) return remote;
@@ -61,19 +56,22 @@ export function createFileBucket(root: string): AudioBucket {
 }
 
 async function loadWorkerBucket(): Promise<AudioBucket | null> {
+  const production = process.env.NODE_ENV === "production";
   try {
-    const load = new Function("return import('cloudflare:workers')") as () => Promise<{
-      env?: { AUDIO?: AudioBucket };
-    }>;
-    const mod = await load();
-    const bucket = mod.env?.AUDIO;
-    if (!bucket || typeof bucket.get !== "function" || typeof bucket.put !== "function") {
-      return null;
+    // Workers resolve this runtime module. The ignore comments let Next dev
+    // reach the local file fallback without trying to bundle it.
+    const { env } = await import(
+      /* webpackIgnore: true */ /* turbopackIgnore: true */ "cloudflare:workers"
+    );
+    const bucket = env?.AUDIO;
+    if (bucket && typeof bucket.get === "function" && typeof bucket.put === "function") {
+      return bucket;
     }
-    return bucket;
+    if (production) console.error("TTS audio bucket: missing AUDIO binding");
   } catch {
-    return null;
+    if (production) console.error("TTS audio bucket: failed to load cloudflare:workers");
   }
+  return null;
 }
 
 function resolveInside(root: string, key: string): string | null {
