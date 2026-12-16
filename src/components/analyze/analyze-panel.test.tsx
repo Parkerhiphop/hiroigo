@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { AnalyzePanel } from "@/components/analyze/analyze-panel";
 import { analyzeInput, saveSuggestedCards } from "@/lib/ai/actions";
+import { lookupUnmatchedSpans, matchLocalSentence } from "@/lib/analyze/actions";
 import { saveDictionaryCard, type DictionaryCardState } from "@/lib/dictionary/actions";
 import {
   openLookupCard,
@@ -34,7 +35,10 @@ vi.mock("@/lib/dictionary/actions", () => ({
   saveManualCard: vi.fn(),
 }));
 vi.mock("@/lib/translate/actions", () => ({ translateCardFields: vi.fn() }));
-vi.mock("@/lib/analyze/actions", () => ({ matchLocalSentence: vi.fn() }));
+vi.mock("@/lib/analyze/actions", () => ({
+  lookupUnmatchedSpans: vi.fn(),
+  matchLocalSentence: vi.fn(),
+}));
 vi.mock("@/lib/cards/tag-actions", () => ({
   applyCardTags: vi.fn(),
   listTagOptions: vi.fn(),
@@ -214,4 +218,82 @@ test("opens the prefilled manual form after a failed dictionary completion", asy
   expect(screen.getByRole("link", { name: "查看卡片" }).getAttribute("href")).toBe(
     "/cards/manual-card?from=%2F",
   );
+});
+
+test("waits for JMdict and submits only the misses from the sentence form", async () => {
+  const text = "便とぬぺぽぴ。";
+  const result =
+    Promise.withResolvers<Awaited<ReturnType<typeof lookupUnmatchedSpans>>>();
+  vi.mocked(matchLocalSentence).mockResolvedValue({
+    ok: true,
+    analysis: {
+      text,
+      matches: [],
+      skip: [],
+      unmatched: [
+        {
+          lemma: "便",
+          surface: "便",
+          reading: "ビン",
+          partOfSpeech: "名詞",
+          tokenIndex: 0,
+        },
+        {
+          lemma: "ぬぺぽぴ",
+          surface: "ぬぺぽぴ",
+          reading: "",
+          partOfSpeech: "名詞",
+          tokenIndex: 2,
+        },
+      ],
+    },
+  });
+  vi.mocked(lookupUnmatchedSpans).mockReturnValue(result.promise);
+  vi.mocked(saveDictionaryCard).mockResolvedValue({
+    status: "added",
+    cardId: "flight-card",
+  });
+  render(<AnalyzePanel initialInput={text} />);
+  await act(async () => vi.advanceTimersByTimeAsync(0));
+
+  expect(screen.getByText("查字典中…")).toBeTruthy();
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: "用 AI 解析沒對到的 2 處" })
+      .disabled,
+  ).toBe(true);
+
+  await act(async () =>
+    result.resolve({
+      ok: true,
+      hits: [
+        {
+          id: "flight-entry",
+          writing: "便",
+          reading: "びん",
+          pos: ["n"],
+          gloss: "flight",
+          common: true,
+        },
+        null,
+      ],
+    }),
+  );
+  const add = screen.getByRole<HTMLButtonElement>("button", { name: "加入卡片：便" });
+  const analyze = screen.getByRole<HTMLButtonElement>("button", {
+    name: "用 AI 解析沒對到的 1 處",
+  });
+  expect(add.form).not.toBe(analyze.form);
+  await act(async () => fireEvent.click(add));
+  expect(vi.mocked(saveDictionaryCard).mock.calls[0]?.[1]).toEqual({
+    writing: "便",
+    reading: "びん",
+  });
+  expect(screen.getByText("✓ 已加入")).toBeTruthy();
+  expect(analyzeInput).not.toHaveBeenCalled();
+
+  await act(async () => fireEvent.click(analyze));
+  const formData = vi.mocked(analyzeInput).mock.calls[0]?.[1];
+  expect(formData?.get("misses")).toBe('["ぬぺぽぴ"]');
+  expect(formData?.get("mode")).toBe("misses");
+  expect(formData?.get("input")).toBe(text);
 });

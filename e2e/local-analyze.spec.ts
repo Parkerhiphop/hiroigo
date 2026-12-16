@@ -13,7 +13,41 @@ async function aiInputs(page: import("@playwright/test").Page): Promise<string[]
   return body.inputs ?? [];
 }
 
-test("matches cards locally before calling AI", async ({ page }) => {
+const testWithDictionary = test.extend<{ admin: ReturnType<typeof adminClient> }>({
+  admin: async ({}, provideAdmin) => {
+    const admin = adminClient();
+    const { data, error } = await admin
+      .from("dict_entry")
+      .upsert(
+        {
+          jmdict_seq: 999_035_000,
+          kanji: ["場合"],
+          kana: ["ばあい"],
+          common: true,
+          senses: [{ pos: ["n"], gloss: ["case"] }],
+        },
+        { onConflict: "jmdict_seq", ignoreDuplicates: true },
+      )
+      .select("id");
+    expect(error).toBeNull();
+    try {
+      await provideAdmin(admin);
+    } finally {
+      if (data?.length) {
+        const cleanup = await admin
+          .from("dict_entry")
+          .delete()
+          .in(
+            "id",
+            data.map(({ id }) => id),
+          );
+        expect(cleanup.error).toBeNull();
+      }
+    }
+  },
+});
+
+testWithDictionary("matches cards locally before calling AI", async ({ page, admin }) => {
   test.setTimeout(180_000);
   const email = `local-${Date.now()}@example.com`;
   await signIn(page, email);
@@ -75,30 +109,41 @@ test("matches cards locally before calling AI", async ({ page }) => {
     .getByLabel("日文")
     .fill("試験を諦めるわけにはいかない。ぐだぐだしてる場合じゃない。");
   await page.getByRole("button", { name: "送出", exact: true }).click();
-  await expect(page.getByText("ぐだぐだしてる", { exact: true })).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "用 AI 解析沒對到的 2 處" }),
+    page.getByText("本機斷詞完成 · 對到 3 張卡片、字典查到 1 個、1 處還沒對到"),
   ).toBeVisible();
+  const dictionaryHits = page.getByRole("region", { name: "還沒對到 · 字典查到" });
+  await expect(dictionaryHits.getByText("場合", { exact: true })).toBeVisible();
+  const dictionaryMisses = page.getByRole("region", { name: "還沒對到 · 字典也查不到" });
+  await expect(
+    dictionaryMisses.getByText("ぐだぐだしてる", { exact: true }),
+  ).toBeVisible();
+  const analyzeMisses = page.getByRole("button", { name: "用 AI 解析沒對到的 1 處" });
+  await expect(analyzeMisses).toBeEnabled();
   expect((await aiInputs(page)).some((input) => input.includes("ぐだぐだしてる"))).toBe(
     false,
   );
 
-  await page.getByRole("button", { name: "用 AI 解析沒對到的 2 處" }).click();
-  await expect(page.getByText("只補上還沒對到的 2 處。")).toBeVisible();
+  await analyzeMisses.click();
+  await expect(page.getByText("只補上還沒對到的 1 處。")).toBeVisible();
   await expect(page.getByText("拖拖拉拉、不乾脆", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("listitem").filter({ hasText: "試験" }).getByText("卡片"),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "收藏：試験" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "收藏：場合" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "收藏：ぐだぐだしてる" })).toBeEnabled();
   expect(
-    (await aiInputs(page)).filter((input) => input.includes("ぐだぐだしてる")),
-  ).toHaveLength(1);
+    (await aiInputs(page))
+      .filter((input) => input.includes("ぐだぐだしてる"))
+      .map((input) => input.split("\n\nSentence:")[0]),
+  ).toEqual(["Analyze only these unmatched spans:\n- ぐだぐだしてる"]);
   await shotPair(page, "ai-fallback");
 
   await page.getByRole("button", { name: "收藏：ぐだぐだしてる" }).click();
-  await page.getByRole("button", { name: "收藏：場合" }).click();
-  await expect(page.getByText("✓ 已收藏")).toHaveCount(2);
+  await expect(page.getByText("✓ 已收藏")).toBeVisible();
+  await dictionaryHits.getByRole("button", { name: "加入卡片：場合" }).click();
+  await expect(dictionaryHits.getByText("✓ 已加入")).toBeVisible();
 
   await page
     .getByLabel("日文")
@@ -115,7 +160,6 @@ test("matches cards locally before calling AI", async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByRole("button", { name: /用 AI 解析沒對到的/ })).toHaveCount(0);
 
-  const admin = adminClient();
   const userId = await userIdByEmail(email);
   const { data: state } = await admin
     .from("review_state")

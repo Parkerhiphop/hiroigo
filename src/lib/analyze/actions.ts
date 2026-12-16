@@ -9,6 +9,9 @@ import {
   type SentenceMatch,
   type UnmatchedSpan,
 } from "@/lib/analyze/match";
+import { normalizeLemma, normalizeReading } from "@/lib/cards/dedupe";
+import { sameDictionaryEntry, type DictionaryMatch } from "@/lib/dictionary/lookup";
+import { dictionaryArray, searchSentenceDictionary } from "@/lib/dictionary/queries";
 import { bumpLookupKeys } from "@/lib/lookup/bump";
 import { recordLookupInput } from "@/lib/lookup/history";
 import { lookupKeyId, type LookupKind } from "@/lib/lookup/keys";
@@ -30,6 +33,18 @@ const payloadSchema = z.object({
   text: z.string().trim().min(1).max(8000),
   tokens: z.array(morphemeSchema).min(1).max(400),
 });
+
+const dictionarySpansSchema = z
+  .array(
+    morphemeSchema
+      .pick({
+        surface: true,
+        lemma: true,
+        reading: true,
+      })
+      .extend({ lemma: z.string().min(1).max(80) }),
+  )
+  .max(400);
 
 export type LocalAnalysis = {
   text: string;
@@ -81,7 +96,31 @@ export async function matchLocalSentence(
     lastLookedUpAt: row.last_looked_up_at,
   }));
   const sentenceCards = toSentenceCards(cards, weights);
-  const matched = matchSentence(parsed.data.tokens, sentenceCards);
+  const tokens = parsed.data.tokens;
+  let matched = matchSentence(tokens, sentenceCards);
+  const savedLemmas = new Set(
+    sentenceCards.flatMap((card) =>
+      card.type === "vocab" && card.lemma ? [normalizeLemma(card.lemma)] : [],
+    ),
+  );
+  // Without aliases, the matcher already resolves exact and lemma-only matches.
+  const differingLemmas = new Set(
+    matched.unmatched
+      .filter((span) => span.surface === span.lemma && normalizeReading(span.reading))
+      .map((span) => normalizeLemma(span.lemma))
+      .filter((lemma) => savedLemmas.has(lemma)),
+  );
+  if (differingLemmas.size) {
+    const readings = await Promise.resolve(
+      supabase
+        .from("dict_entry")
+        .select("kanji, kana")
+        .overlaps("kanji", dictionaryArray([...differingLemmas])),
+    ).catch(() => null);
+    if (readings?.data?.length && !readings.error) {
+      matched = matchSentence(tokens, sentenceCards, sameDictionaryEntry(readings.data));
+    }
+  }
   const keys = lookupKeysForMatches(matched.matches, sentenceCards);
   const counts = await bumpLookupKeys(supabase, keys);
   await recordLookupInput(supabase, userId, text);
@@ -100,6 +139,20 @@ export async function matchLocalSentence(
       skip: keys.map((key) => lookupKeyId(key)),
     },
   };
+}
+
+export async function lookupUnmatchedSpans(
+  spans: unknown,
+): Promise<{ ok: true; hits: (DictionaryMatch | null)[] } | { ok: false }> {
+  const parsed = dictionarySpansSchema.safeParse(spans);
+  if (!parsed.success) return { ok: false };
+  const supabase = await createClient();
+  if (!(await getUserId(supabase))) return { ok: false };
+  try {
+    return { ok: true, hits: await searchSentenceDictionary(supabase, parsed.data) };
+  } catch {
+    return { ok: false };
+  }
 }
 
 function toSentenceCards(

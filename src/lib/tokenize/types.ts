@@ -1,4 +1,4 @@
-/** One morpheme. `reading` may be katakana or empty; sentence match ignores it. */
+/** One morpheme. Sentence matching uses the surface `reading`, which may be katakana or empty. */
 export type Morpheme = {
   surface: string;
   lemma: string;

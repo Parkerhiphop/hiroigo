@@ -29,6 +29,7 @@ export type SentenceMatch = {
 export type UnmatchedSpan = {
   surface: string;
   lemma: string;
+  reading: string;
   partOfSpeech: string;
   tokenIndex: number;
 };
@@ -56,6 +57,8 @@ export function grammarLiteral(pattern: string): string {
 export function matchSentence(
   tokens: readonly Morpheme[],
   cards: readonly SentenceCard[],
+  sameEntry: (lemma: string, tokenReading: string, cardReading: string) => boolean = () =>
+    false,
 ): { matches: SentenceMatch[]; unmatched: UnmatchedSpan[] } {
   const covered = new Set<number>();
   const matches: SentenceMatch[] = [];
@@ -90,11 +93,24 @@ export function matchSentence(
     if (covered.has(index) || isSkippableMorpheme(token.partOfSpeech)) return;
     const lemma = token.lemma && token.lemma !== "*" ? token.lemma : token.surface;
     const key = normalizeLemma(lemma);
-    const card = key ? pickCard(vocabByLemma.get(key) ?? []) : null;
+    const candidates = vocabByLemma.get(key) ?? [];
+    const reading = token.surface === lemma ? normalizeReading(token.reading) : "";
+    const card = reading
+      ? (pickCard(
+          candidates.filter((card) => normalizeReading(card.reading ?? "") === reading),
+        ) ??
+        pickCard(candidates.filter((card) => !normalizeReading(card.reading ?? ""))) ??
+        pickCard(
+          candidates.filter((card) =>
+            sameEntry(key, reading, normalizeReading(card.reading ?? "")),
+          ),
+        ))
+      : pickCard(candidates);
     if (!card) {
       unmatched.push({
         surface: token.surface,
         lemma,
+        reading: token.reading,
         partOfSpeech: token.partOfSpeech,
         tokenIndex: index,
       });

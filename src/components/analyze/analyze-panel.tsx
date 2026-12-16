@@ -23,7 +23,11 @@ import { RateControl, SpeakButton } from "@/components/tts/speak-button";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { matchLocalSentence, type LocalAnalysis } from "@/lib/analyze/actions";
+import {
+  lookupUnmatchedSpans,
+  matchLocalSentence,
+  type LocalAnalysis,
+} from "@/lib/analyze/actions";
 import { analyzeInput, saveSuggestedCards } from "@/lib/ai/actions";
 import { INPUT_MODES, type InputMode } from "@/lib/analyze/input-mode";
 import type { RecentLookup } from "@/lib/lookup/history";
@@ -460,15 +464,6 @@ export function AnalyzePanel({
             </Button>
           </div>
         ) : null}
-        {mode === "analyze" && local ? (
-          <LocalSentence
-            analysis={local}
-            pending={pending}
-            disabled={!canQuery || busy}
-            onMode={setSubmitMode}
-            onRetry={() => void runLocal()}
-          />
-        ) : null}
         {mode === "analyze" && localError ? (
           <div className="flex flex-col gap-3" role="alert">
             <p className="text-sm leading-6 text-destructive">{localError}</p>
@@ -493,6 +488,16 @@ export function AnalyzePanel({
           </div>
         ) : null}
       </form>
+      {mode === "analyze" && local ? (
+        <LocalSentence
+          analysis={local}
+          formId={formId}
+          pending={pending}
+          disabled={!canQuery || busy}
+          onMode={setSubmitMode}
+          onRetry={() => void runLocal()}
+        />
+      ) : null}
 
       {lookupError ? (
         <p className="text-sm text-destructive" role="alert">
@@ -602,26 +607,63 @@ function knownFrom(analysis: LocalAnalysis): {
 
 function LocalSentence({
   analysis,
+  formId,
   pending,
   disabled,
   onMode,
   onRetry,
 }: {
   analysis: LocalAnalysis;
+  formId: string;
   pending: boolean;
   disabled: boolean;
   onMode: (mode: "full" | "misses") => void;
   onRetry: () => void;
 }) {
-  const misses = analysis.unmatched.length;
+  const headingId = useId();
+  const [dictionary, setDictionary] = useState<{
+    analysis: LocalAnalysis;
+    result: Awaited<ReturnType<typeof lookupUnmatchedSpans>>;
+  } | null>(null);
+  useEffect(() => {
+    if (!analysis.unmatched.length) return;
+    let ignore = false;
+    const spans = analysis.unmatched.map(({ lemma, surface, reading }) => ({
+      lemma,
+      surface,
+      reading,
+    }));
+    void lookupUnmatchedSpans(spans)
+      .catch(() => ({ ok: false as const }))
+      .then((result) => {
+        if (!ignore) setDictionary({ analysis, result });
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [analysis]);
+
+  const result = dictionary?.analysis === analysis ? dictionary.result : null;
+  const lookingUp = analysis.unmatched.length > 0 && result === null;
+  const hits = result?.ok ? result.hits : [];
+  const dictionaryRows = analysis.unmatched.flatMap((span, index) => {
+    const entry = hits[index];
+    return entry ? [{ span, entry }] : [];
+  });
+  const misses = analysis.unmatched.filter((_, index) => !hits[index]);
+
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm text-muted-foreground">
-        本機斷詞完成 · 對到 {analysis.matches.length} 張卡片、{misses} 處還沒對到
+        本機斷詞完成 · 對到 {analysis.matches.length} 張卡片、
+        {result?.ok ? `字典查到 ${dictionaryRows.length} 個、` : null}
+        {misses.length} 處還沒對到
       </p>
       {analysis.matches.length > 0 ? (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium text-primary">已對到（來自你的字庫）</h2>
+        <section aria-labelledby={`${headingId}-matched`} className="flex flex-col gap-2">
+          <h2 id={`${headingId}-matched`} className="text-sm font-medium text-primary">
+            已對到（來自你的字庫）
+          </h2>
           <ul className="flex flex-col gap-2">
             {analysis.matches.map((match) => (
               <li key={match.cardId}>
@@ -647,50 +689,90 @@ function LocalSentence({
           </ul>
         </section>
       ) : null}
-      {misses > 0 ? (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium text-primary">還沒對到</h2>
+      {dictionaryRows.length > 0 ? (
+        <section
+          aria-labelledby={`${headingId}-hits`}
+          className="flex min-w-0 flex-col gap-2"
+        >
+          <h2 id={`${headingId}-hits`} className="text-sm font-medium text-primary">
+            還沒對到 · 字典查到
+          </h2>
+          <div className="overflow-hidden rounded-2xl border">
+            {dictionaryRows.map(({ span, entry }) => (
+              <DictionaryRow
+                key={span.tokenIndex}
+                entry={entry}
+                query={span.lemma}
+                preferredReading={entry.reading}
+              />
+            ))}
+          </div>
+        </section>
+      ) : null}
+      {misses.length > 0 ? (
+        <section aria-labelledby={`${headingId}-misses`} className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+            <h2 id={`${headingId}-misses`} className="text-sm font-medium text-primary">
+              {result?.ok ? "還沒對到 · 字典也查不到" : "還沒對到"}
+            </h2>
+            {lookingUp ? (
+              <span role="status" className="text-sm text-muted-foreground">
+                查字典中…
+              </span>
+            ) : result?.ok === false ? (
+              <span role="status" className="text-sm text-destructive">
+                字典沒有回應
+              </span>
+            ) : null}
+          </div>
           <ul className="flex flex-col gap-2">
-            {analysis.unmatched.map((span) => (
+            {misses.map((span) => (
               <li
                 key={`${span.tokenIndex}-${span.surface}`}
                 className="rounded-2xl border px-4 py-3"
               >
-                <p className="text-lg">{span.surface}</p>
+                <p className="text-lg break-words">{span.surface}</p>
                 <p className="text-sm text-muted-foreground">{span.partOfSpeech}</p>
               </li>
             ))}
           </ul>
           <Button
             type="submit"
-            className="h-11"
-            disabled={disabled}
+            form={formId}
+            className="h-11 self-start"
+            disabled={disabled || lookingUp}
             onClick={() => onMode("misses")}
           >
-            {pending ? "解析中…" : `用 AI 解析沒對到的 ${misses} 處`}
+            {pending ? "解析中…" : `用 AI 解析沒對到的 ${misses.length} 處`}
           </Button>
         </section>
       ) : null}
       <input
         type="hidden"
+        form={formId}
         name="misses"
-        value={JSON.stringify(analysis.unmatched.map((span) => span.surface))}
+        value={JSON.stringify(lookingUp ? [] : misses.map((span) => span.surface))}
       />
-      <input type="hidden" name="skip" value={JSON.stringify(analysis.skip)} />
-      <Button
-        type="submit"
-        variant="link"
-        disabled={disabled}
-        onClick={() => onMode("full")}
-      >
-        整句交給 AI
-      </Button>
-      <Button type="button" variant="ghost" disabled={disabled} onClick={onRetry}>
-        重新斷詞
-      </Button>
-      <p className="text-xs leading-5 text-muted-foreground">
-        「卡片」來自字庫。「查 N」是查詢次數。對到的字已各記一次。
-      </p>
+      <input
+        type="hidden"
+        form={formId}
+        name="skip"
+        value={JSON.stringify(analysis.skip)}
+      />
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="submit"
+          form={formId}
+          variant="link"
+          disabled={disabled}
+          onClick={() => onMode("full")}
+        >
+          整句交給 AI
+        </Button>
+        <Button type="button" variant="ghost" disabled={disabled} onClick={onRetry}>
+          重新斷詞
+        </Button>
+      </div>
     </div>
   );
 }

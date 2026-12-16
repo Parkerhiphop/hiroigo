@@ -80,12 +80,18 @@ function partOfSpeech(tags: string[]) {
 export function DictionaryRow({
   entry,
   query,
+  preferredReading,
 }: {
   entry: DictionaryMatch;
   query: string;
+  preferredReading?: string;
 }) {
   const [state, save, pending] = useActionState(
-    saveDictionaryCard.bind(null, entry.id, query),
+    saveDictionaryCard.bind(
+      null,
+      entry.id,
+      preferredReading ? { writing: query, reading: preferredReading } : query,
+    ),
     null,
   );
   const [editing, setEditing] = useState(false);

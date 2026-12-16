@@ -135,7 +135,7 @@ describe("sentence matching", () => {
     ).toEqual(["〜わけにもいかない"]);
   });
 
-  test("lists unmatched content words and does not require the reading to agree", () => {
+  test("lists unmatched content words without including particles or covered grammar", () => {
     const result = matchSentence(partial, [
       ...cards(),
       {
@@ -168,6 +168,80 @@ describe("sentence matching", () => {
     ]);
     expect(result.unmatched.map((span) => span.lemma)).not.toContain("を");
     expect(result.unmatched.map((span) => span.lemma)).not.toContain("いく");
+  });
+
+  test("prefers equal readings after normalization, then breaks ties by count and id", () => {
+    const base = { ...cards()[0], lemma: "便" };
+    const candidates = [
+      { ...base, id: "other-reading", reading: "べん", lookupCount: 99 },
+      { ...base, id: "missing-reading", reading: null, lookupCount: 98 },
+      { ...base, id: "lower-count", reading: "びん", lookupCount: 1 },
+      { ...base, id: "bin-b", reading: "びん", lookupCount: 2 },
+      { ...base, id: "bin-a", reading: "びん", lookupCount: 2 },
+    ];
+    const result = matchSentence([token("便", "便", "名詞", "ﾋﾞﾝ")], candidates);
+    expect(result.matches.map(({ cardId }) => cardId)).toEqual(["bin-a"]);
+
+    const loanword = { ...base, lemma: "スープ", reading: "すーぷ" };
+    expect(
+      matchSentence([token("スープ", "スープ", "名詞", "スープ")], [loanword]).matches,
+    ).toHaveLength(1);
+  });
+
+  test.each([
+    { surface: "振り替える", reading: "", cardReading: "ふりかえる" },
+    { surface: "振り替える", reading: "フリカエル", cardReading: null },
+    { surface: "振り替え", reading: "フリカエ", cardReading: "ふりかえる" },
+  ])("falls back to the lemma for $surface / $reading / $cardReading", (sample) => {
+    const saved = { ...cards()[0], lemma: "振り替える", reading: sample.cardReading };
+    const sameEntry = () => {
+      throw new Error("Lemma-only matches do not need JMdict");
+    };
+    const result = matchSentence(
+      [token(sample.surface, "振り替える", "動詞", sample.reading)],
+      [saved],
+      sameEntry,
+    );
+    expect(result.matches.map(({ cardId }) => cardId)).toEqual([saved.id]);
+  });
+
+  test("accepts different readings of a single dictionary entry", () => {
+    const saved = { ...cards()[0], lemma: "明日", reading: "あす" };
+    const result = matchSentence(
+      [token("明日", "明日", "名詞", "アシタ")],
+      [saved],
+      (lemma, tokenReading, cardReading) =>
+        lemma === "明日" && tokenReading === "あした" && cardReading === "あす",
+    );
+    expect(result.matches.map(({ cardId }) => cardId)).toEqual([saved.id]);
+  });
+
+  test("does not prefer a coincidental reading match for an inflected token", () => {
+    const base = { ...cards()[0], lemma: "振り替える" };
+    const result = matchSentence(
+      [token("振り替え", "振り替える", "動詞", "フリカエ")],
+      [
+        { ...base, id: "base-reading", reading: "ふりかえる", lookupCount: 8 },
+        { ...base, id: "surface-reading", reading: "ふりかえ", lookupCount: 1 },
+      ],
+    );
+    expect(result.matches.map(({ cardId }) => cardId)).toEqual(["base-reading"]);
+  });
+
+  test("leaves different words unmatched and produces no lookup key", () => {
+    const saved = { ...cards()[0], lemma: "便", reading: "べん" };
+    const result = matchSentence([token("便", "便", "名詞", "ビン")], [saved]);
+    expect(result.matches).toEqual([]);
+    expect(result.unmatched).toEqual([
+      {
+        lemma: "便",
+        surface: "便",
+        reading: "ビン",
+        partOfSpeech: "名詞",
+        tokenIndex: 0,
+      },
+    ]);
+    expect(lookupKeysForMatches(result.matches, [saved])).toEqual([]);
   });
 
   test("counts one repeated lemma once", () => {

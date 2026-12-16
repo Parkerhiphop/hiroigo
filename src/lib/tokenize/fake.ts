@@ -20,6 +20,26 @@ const ENTRIES: readonly Entry[] = [
   },
   // R1.6: a word outside the dictionary fixture whose reading IPADIC knows.
   { surface: "推し活", lemma: "推し活", partOfSpeech: "名詞,一般", reading: "オシカツ" },
+  // R8: the flight sentences exercise homographs and surface readings.
+  { surface: "明日", lemma: "明日", partOfSpeech: "名詞,副詞可能", reading: "アシタ" },
+  { surface: "便", lemma: "便", partOfSpeech: "名詞,一般", reading: "ビン" },
+  {
+    surface: "振り替え",
+    lemma: "振り替える",
+    partOfSpeech: "動詞,自立",
+    reading: "フリカエ",
+  },
+  {
+    surface: "てもらいました",
+    lemma: "てもらいました",
+    partOfSpeech: "助動詞",
+    reading: "テモライマシタ",
+  },
+  { surface: "台風", lemma: "台風", partOfSpeech: "名詞,一般", reading: "タイフウ" },
+  { surface: "飛行機", lemma: "飛行機", partOfSpeech: "名詞,一般", reading: "ヒコウキ" },
+  { surface: "欠航", lemma: "欠航", partOfSpeech: "名詞,サ変接続", reading: "ケッコウ" },
+  { surface: "なり", lemma: "なる", partOfSpeech: "動詞,自立", reading: "ナリ" },
+  { surface: "ました", lemma: "ます", partOfSpeech: "助動詞", reading: "マシタ" },
   { surface: "試験", lemma: "試験", partOfSpeech: "名詞,サ変接続", reading: "シケン" },
   { surface: "場合", lemma: "場合", partOfSpeech: "名詞,副詞可能", reading: "バアイ" },
   { surface: "今さら", lemma: "今さら", partOfSpeech: "副詞,一般", reading: "イマサラ" },

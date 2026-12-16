@@ -26,14 +26,20 @@ export type DictionaryCardState =
 
 export async function saveDictionaryCard(
   entryId: string,
-  query: string,
+  query: string | { writing: string; reading: string },
   previous: DictionaryCardState,
   formData: FormData,
 ): Promise<DictionaryCardState> {
   const supabase = await createClient();
   const userId = await getUserId(supabase);
   if (!userId) return { status: "error", message: "請先登入。" };
-  if (!z.uuid().safeParse(entryId).success || query.length > 200) {
+  const writing = typeof query === "string" ? query : query?.writing;
+  const reading = typeof query === "string" ? "" : query?.reading;
+  if (
+    !z.uuid().safeParse(entryId).success ||
+    !z.string().max(200).safeParse(writing).success ||
+    !z.string().max(200).safeParse(reading).success
+  ) {
     return { status: "error", message: "找不到這個字典條目。" };
   }
   if (previous?.status === "added" || previous?.status === "duplicate") return previous;
@@ -45,7 +51,11 @@ export async function saveDictionaryCard(
     .maybeSingle();
   if (error || !entry) return { status: "error", message: "找不到這個字典條目。" };
 
-  const headword = dictionaryHeadword(entry, query.normalize("NFKC"));
+  const headword = dictionaryHeadword(
+    entry,
+    writing.normalize("NFKC"),
+    normalizeReading(reading),
+  );
   const isManual = formData.get("manual") === "1";
   const fields = new FormData();
   fields.set("type", "vocab");

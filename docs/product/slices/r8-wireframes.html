@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>R8 線稿：句子比對讀音，沒對到先查字典</title>
+    <meta
+      name="claude:search"
+      content="Low-fidelity clickable wireframe for a Japanese study app's sentence analysis. Shows reading-aware card matches, dictionary lookup outcomes, one-click card creation, manual fallback, and AI actions at phone and desktop widths."
+    />
+    <style>
+      :root {
+        --bg: #fafafa;
+        --surface: #fff;
+        --muted: #f3f3f3;
+        --line: #b5b5b5;
+        --frame: #555;
+        --ink: #2b2b2b;
+        --sub: #8a8a8a;
+        --note: #fff7d6;
+        --bad: #b00020;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          15px/1.5 system-ui,
+          "Hiragino Sans",
+          "PingFang TC",
+          sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+      }
+      header.top {
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--line);
+        background: var(--surface);
+      }
+      header.top h1 {
+        margin: 0 0 4px;
+        font-size: 18px;
+      }
+      header.top p {
+        margin: 0;
+        color: var(--sub);
+        font-size: 13px;
+      }
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 10px;
+      }
+      .chip {
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--ink);
+        border-radius: 999px;
+        padding: 4px 10px;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .chip[aria-pressed="true"] {
+        background: var(--ink);
+        color: #fff;
+        border-color: var(--ink);
+      }
+      .stage {
+        display: flex;
+        gap: 32px;
+        padding: 24px 20px;
+        align-items: flex-start;
+        flex-wrap: wrap;
+      }
+      .label {
+        font-size: 12px;
+        color: var(--sub);
+        margin-bottom: 6px;
+      }
+      .device {
+        border: 2px solid var(--frame);
+        border-radius: 18px;
+        background: var(--surface);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .device.phone {
+        width: 390px;
+        min-height: 800px;
+      }
+      .device.desk {
+        width: 1100px;
+        min-height: 700px;
+        flex-direction: row;
+        border-radius: 8px;
+      }
+      .side {
+        width: 180px;
+        border-right: 1px solid var(--line);
+        padding: 16px 10px;
+        background: var(--muted);
+      }
+      .side div {
+        padding: 6px 10px;
+        border-radius: 8px;
+        font-size: 14px;
+      }
+      .side .on {
+        background: var(--surface);
+        font-weight: 600;
+      }
+      .main {
+        flex: 1;
+        min-width: 0;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .desk .main {
+        max-width: 640px;
+        margin: 0 auto;
+        padding-top: 40px;
+      }
+      .tabs {
+        display: flex;
+        border-top: 1px solid var(--line);
+        margin-top: auto;
+      }
+      .tabs div {
+        flex: 1;
+        text-align: center;
+        padding: 10px 0;
+        font-size: 12px;
+        color: var(--sub);
+      }
+      .tabs .on {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .link {
+        color: var(--ink);
+        text-decoration: underline;
+        cursor: pointer;
+        font-size: 13px;
+      }
+      h2.q {
+        margin: 0;
+        font-size: 24px;
+      }
+      .box {
+        border: 2px solid var(--ink);
+        border-radius: 12px;
+        padding: 10px 12px;
+        min-height: 52px;
+        color: var(--sub);
+      }
+      .hint {
+        color: var(--sub);
+        font-size: 13px;
+      }
+      .btn {
+        border: 1px solid var(--ink);
+        background: var(--ink);
+        color: #fff;
+        border-radius: 8px;
+        padding: 6px 12px;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .btn[disabled] {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .sechead {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+      }
+      .sechead h3 {
+        margin: 0;
+        font-size: 15px;
+      }
+      .list {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+        padding: 9px 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      .row:last-child {
+        border-bottom: 0;
+      }
+      .txt {
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+        font-size: 14px;
+      }
+      .badge {
+        flex-shrink: 0;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 0 7px;
+        font-size: 11px;
+        color: var(--sub);
+      }
+      .err {
+        color: var(--bad);
+        font-size: 13px;
+      }
+      .note {
+        background: var(--note);
+        border: 1px dashed #c9b25a;
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 12px;
+      }
+      .desktop-preview {
+        max-width: 100%;
+        overflow-x: auto;
+      }
+      @media (max-width: 430px) {
+        .stage {
+          padding-inline: 0;
+        }
+        .device.phone {
+          width: min(390px, 100vw);
+        }
+      }
+      .box {
+        color: var(--ink);
+      }
+      .section,
+      .manual {
+        display: grid;
+        gap: 8px;
+        min-width: 0;
+      }
+      .line {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .tail {
+        flex-shrink: 0;
+        align-self: center;
+        font-size: 12px;
+      }
+      .plus {
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        border-radius: 50%;
+        font-size: 18px;
+        line-height: 1;
+      }
+      .manual {
+        padding: 0 12px 12px;
+      }
+      .manual label {
+        display: grid;
+        gap: 2px;
+        font-size: 13px;
+      }
+      .manual input {
+        width: 100%;
+        min-width: 0;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 6px 8px;
+        font: inherit;
+      }
+      .manual .btn {
+        justify-self: start;
+      }
+      .footer,
+      .choices {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .choices {
+        margin-top: 6px;
+      }
+      button.link,
+      .ghost {
+        border: 0;
+        background: transparent;
+        padding: 6px 8px;
+        color: var(--ink);
+        font-size: 13px;
+        cursor: pointer;
+      }
+      dialog {
+        max-width: min(360px, calc(100% - 32px));
+        border: 1px solid var(--frame);
+        border-radius: 12px;
+        color: var(--ink);
+      }
+      dialog h2 {
+        margin: 0;
+        font-size: 18px;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <h1>R8 線稿：句子比對讀音，沒對到先查字典</h1>
+      <p>假資料、低保真。點上方切換狀態，或在畫面裡點「＋」「儲存」「重新斷詞」。</p>
+      <div class="bar" id="chips"></div>
+    </header>
+    <div class="stage">
+      <div>
+        <div class="label">390px</div>
+        <div class="device phone" id="phone"></div>
+      </div>
+      <div class="desktop-preview">
+        <div class="label">桌機</div>
+        <div class="device desk" id="desk"></div>
+      </div>
+    </div>
+
+    <dialog id="preview" aria-labelledby="preview-title">
+      <h2 id="preview-title"></h2>
+      <p id="preview-detail"></p>
+      <form method="dialog"><button class="btn">關閉</button></form>
+    </dialog>
+
+    <script>
+      const NAV = ["輸入", "複習", "跟讀", "卡片", "就活"];
+      const STATES = [
+        ["S1", "查字典中"],
+        ["S2", "兩組都有"],
+        ["S2a", "建卡中"],
+        ["S2b", "已加入"],
+        ["S2c", "手動表單"],
+        ["S3", "全部查到"],
+        ["S4", "字典沒有回應"],
+        ["S5", "全部查不到"],
+      ];
+      const SENTENCE =
+        "台風で飛行機が欠航になりました。明日の便に振り替えてもらいました。";
+      const MATCHES = [
+        ["台風", "たいふう", "颱風"],
+        ["飛行機", "ひこうき", "飛機"],
+        ["〜なり", "", "一…就…（文法）"],
+        ["明日", "あす", "明天"],
+      ];
+      const DICTIONARY = [
+        {
+          word: "欠航",
+          reading: "けっこう",
+          pos: "名詞・する動詞",
+          tokenPos: "名詞,サ変接続",
+          gloss: "flight cancellation; cancelled sailing",
+          meaning: "停航",
+        },
+        {
+          word: "便",
+          reading: "びん",
+          pos: "名詞",
+          tokenPos: "名詞,一般",
+          gloss: "flight; mail; (transport) service",
+          meaning: "班次",
+        },
+        {
+          word: "振り替える",
+          reading: "ふりかえる",
+          pos: "一段動詞・他動詞",
+          tokenPos: "動詞,自立",
+          gloss: "to change; to transfer; to switch over",
+          meaning: "改搭、轉換",
+        },
+      ];
+      const UNKNOWN = { word: "ぬぺぽ", tokenPos: "名詞,一般" };
+      const TOKENS = [...DICTIONARY, UNKNOWN];
+
+      let state = "S2";
+      let allFound = false;
+      let selectedIndex = 0;
+      let savedCard = DICTIONARY[0];
+
+      const matchedRow = ([word, reading, meaning]) =>
+        `<div class="row"><div class="txt"><b lang="ja">${word}</b>
+          <div class="hint">${reading ? `<span lang="ja">${reading}</span>・` : ""}${meaning}</div></div>
+          <span class="badge">卡片</span><span class="badge">查 1</span></div>`;
+
+      const plainRow = ({ word, tokenPos }) =>
+        `<div class="row"><div class="txt"><b lang="ja">${word}</b>
+          <div class="hint" lang="ja">${tokenPos}</div></div></div>`;
+
+      const manualForm = ({ word, reading, gloss }) => `
+        <form class="manual" data-manual>
+          <div class="hint">AI 沒有回應，自己填中文意思也能存。</div>
+          <label>寫法<input name="word" value="${word}" lang="ja" required /></label>
+          <label>讀音<input name="reading" value="${reading}" lang="ja" required /></label>
+          <label>中文意思<input name="meaning" placeholder="${gloss}" required /></label>
+          <button class="btn" type="submit">儲存</button>
+        </form>`;
+
+      function dictionaryRow(entry, index) {
+        const selected = index === selectedIndex;
+        const manual = selected && state === "S2c";
+        let action = `<button class="btn plus" data-add="${index}" aria-label="加入卡片：${entry.word}">＋</button>`;
+        if (selected && state === "S2a") action = `<span class="hint">建立中…</span>`;
+        if (selected && state === "S2b") {
+          action = `✓ 已加入 · <a class="link" href="#preview" data-preview="saved">查看卡片</a>`;
+        }
+        return `<div class="row"><div class="txt"><b lang="ja">${entry.word}</b> <span class="badge">常用</span>
+          <div class="hint line"><span lang="ja">${entry.reading}</span> · ${entry.pos} · <span lang="en">${entry.gloss}</span></div>
+          </div><div class="tail">${manual ? "" : action}</div></div>
+          ${manual ? manualForm(entry) : ""}`;
+      }
+
+      function note() {
+        if (state === "S1") {
+          return `<div class="note">先顯示本機比對結果，等字典查完再開放用 AI 解析沒對到的詞。
+            <div class="choices">${STATES.filter(([id]) =>
+              ["S2", "S3", "S4", "S5"].includes(id),
+            )
+              .map(
+                ([id, label]) => `<button class="chip" data-go="${id}">${label}</button>`,
+              )
+              .join("")}</div></div>`;
+        }
+        if (state === "S2a") {
+          return `<div class="note">模擬建卡結果
+            <div class="choices"><button class="chip" data-go="S2b">建卡成功</button>
+            <button class="chip" data-go="S2c">AI 沒有回應</button></div></div>`;
+        }
+        if (allFound) {
+          return `<div class="note">這個情境的 3 個詞都在字典查到，還可以把整句交給 AI。</div>`;
+        }
+        return "";
+      }
+
+      function analysis() {
+        const loading = state === "S1";
+        const failed = state === "S4";
+        const hits = loading || failed || state === "S5" ? [] : DICTIONARY;
+        const misses = hits.length ? (allFound ? [] : [UNKNOWN]) : TOKENS;
+        const dictionaryCount = loading || failed ? "" : `字典查到 ${hits.length} 個、`;
+        const missTitle = loading || failed ? "還沒對到" : "還沒對到 · 字典也查不到";
+        const status = loading
+          ? `<span class="hint" role="status">查字典中…</span>`
+          : failed
+            ? `<span class="err" role="status">字典沒有回應</span>`
+            : "";
+        const hitSection = hits.length
+          ? `<section class="section"><div class="sechead"><h3>還沒對到 · 字典查到</h3></div>
+              <div class="list">${hits.map(dictionaryRow).join("")}</div></section>`
+          : "";
+        const missSection = misses.length
+          ? `<section class="section"><div class="sechead"><h3>${missTitle}</h3>${status}</div>
+              <div class="list">${misses.map(plainRow).join("")}</div>
+              <div><button class="btn" data-preview="misses" ${loading ? "disabled" : ""}>用 AI 解析沒對到的 ${misses.length} 處</button></div></section>`
+          : "";
+        return `<h2 class="q">今天想查什麼？</h2><div class="box" lang="ja">${SENTENCE}</div>
+          <div class="hint">本機斷詞完成 · 對到 4 張卡片、${dictionaryCount}${misses.length} 處還沒對到</div>
+          <section class="section"><div class="sechead"><h3>已對到（來自你的字庫）</h3></div>
+            <div class="list">${MATCHES.map(matchedRow).join("")}</div></section>
+          ${hitSection}${missSection}${note()}
+          <div class="footer"><button class="link" data-preview="sentence">整句交給 AI</button>
+            <button class="ghost" data-go="S1">重新斷詞</button></div>`;
+      }
+
+      function render() {
+        const main = analysis();
+        const nav = NAV.map(
+          (n, i) => `<div class="${i === 0 ? "on" : ""}">${n}</div>`,
+        ).join("");
+        document.getElementById("phone").innerHTML =
+          `<div class="main">${main}</div><div class="tabs">${nav}</div>`;
+        document.getElementById("desk").innerHTML =
+          `<div class="side"><div><b>拾い語</b></div>${nav}</div><div class="main">${main}</div>`;
+        document.getElementById("chips").innerHTML = STATES.map(
+          ([id, name]) =>
+            `<button class="chip" aria-pressed="${id === state}" data-go="${id}">${id} ${name}</button>`,
+        ).join("");
+      }
+
+      function showPreview(kind) {
+        const previews = {
+          saved: [`${savedCard.word}（${savedCard.reading}）`, savedCard.meaning],
+          sentence: ["整句交給 AI", SENTENCE],
+          misses: [
+            "用 AI 解析沒對到的詞",
+            (["S4", "S5"].includes(state) ? TOKENS : [UNKNOWN])
+              .map(({ word }) => word)
+              .join("、"),
+          ],
+        };
+        const [title, detail] = previews[kind];
+        document.getElementById("preview-title").textContent = title;
+        document.getElementById("preview-detail").textContent = detail;
+        document.getElementById("preview").showModal();
+      }
+
+      document.addEventListener("click", (event) => {
+        const control = event.target.closest("[data-go], [data-add], [data-preview]");
+        if (!control || control.disabled) return;
+        const { go, add, preview } = control.dataset;
+        if (preview) {
+          event.preventDefault();
+          showPreview(preview);
+          return;
+        }
+        if (add !== undefined) {
+          selectedIndex = Number(add);
+          savedCard = DICTIONARY[selectedIndex];
+          state = "S2a";
+        } else {
+          if (!["S2b", "S2c"].includes(go) || control.closest("#chips")) {
+            allFound = go === "S3";
+            selectedIndex = 0;
+            savedCard = DICTIONARY[0];
+          }
+          state = go;
+        }
+        render();
+      });
+
+      document.addEventListener("submit", (event) => {
+        if (!event.target.matches("[data-manual]")) return;
+        event.preventDefault();
+        savedCard = Object.fromEntries(new FormData(event.target));
+        state = "S2b";
+        render();
+      });
+
+      render();
+    </script>
+  </body>
+</html>
