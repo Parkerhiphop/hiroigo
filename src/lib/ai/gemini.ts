@@ -135,6 +135,9 @@ export function parseGeminiHttp(input: {
   const payload = parseBody(input.body);
   const usage = usageFrom(payload, input.model);
   if (input.status < 200 || input.status >= 300) {
+    console.error(
+      `Gemini error: HTTP ${input.status} model=${input.model} ${redactSecret(input.body, input.apiKey)}`,
+    );
     return {
       ok: false,
       message: `AI 沒有回應（HTTP ${input.status}）。請稍後再試。`,

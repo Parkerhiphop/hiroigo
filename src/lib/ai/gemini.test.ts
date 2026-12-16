@@ -1,4 +1,4 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import {
   costForUsage,
@@ -10,6 +10,14 @@ import {
 const model = "gemini-3.5-flash-lite";
 
 describe("parseGeminiHttp", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   test("joins answer parts and bills thinking tokens as output", () => {
     const parsed = parseGeminiHttp({
       status: 200,
@@ -35,6 +43,7 @@ describe("parseGeminiHttp", () => {
       }),
     });
     expect(parsed.ok).toBe(true);
+    expect(console.error).not.toHaveBeenCalled();
     if (parsed.ok) {
       expect(parsed.text).toBe('{"result":1}');
       expect(parsed.usage).toEqual({
@@ -45,6 +54,28 @@ describe("parseGeminiHttp", () => {
       });
       expect(costForUsage(parsed.usage)).toBe("0.00002830");
     }
+  });
+
+  test("logs the HTTP status, model, and redacted Gemini error body once", () => {
+    const apiKey = "test-gemini-api-key";
+    const message = "API key is not authorized for this project";
+
+    parseGeminiHttp({
+      status: 403,
+      model,
+      apiKey,
+      body: JSON.stringify({
+        error: { code: 403, message: `${message}: ${apiKey}` },
+      }),
+    });
+
+    expect(console.error).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining(`HTTP 403 model=${model}`),
+    );
+    expect(console.error).toHaveBeenCalledWith(
+      expect.stringContaining(`${message}: [redacted]`),
+    );
+    expect(console.error).not.toHaveBeenCalledWith(expect.stringContaining(apiKey));
   });
 
   test("returns a status error and still keeps usage when the HTTP call fails", () => {
