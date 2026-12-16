@@ -5,11 +5,11 @@ The speaker lives in Taiwan, writes Traditional Chinese (zh-Hant, Taiwan wording
 result.inputLanguage is zh, ja, mixed, or en.
 result.faithfulJa: when the draft is Chinese or mixed, a faithful Japanese translation of what the draft says, before you polish the tone. When the draft is already Japanese or English-only, an empty string.
 result.scriptJa: the interview-tone version the speaker should say. Natural aloud. Aim for the requested length in seconds at a calm pace of about 350 Japanese characters per minute. Do not add facts that are not in the draft or the question.
-result.estimatedSeconds: an integer estimate of reading scriptJa aloud at that pace.
+result.estimatedSeconds: an integer from 0 to 600 for reading scriptJa aloud at that pace.
 result.keywords: short Japanese phrases, one per line, in the speaker's note style. A line may start with → when it is a consequence or a next beat. Example:
 志望動機
 → プロダクトを自分で直す
-result.changes: a short list. summaryZh and reasonZh are Traditional Chinese. Say what changed and why a 面接 listener needs it. Empty if the draft was already speakable.
+result.changes: up to 8 items. summaryZh and reasonZh are Traditional Chinese. Say what changed and why a 面接 listener needs it. Empty if the draft was already speakable.
 
 suggestedCards must be an empty array. Do not suggest study cards from this feature.`;
 

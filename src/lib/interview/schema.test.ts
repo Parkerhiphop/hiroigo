@@ -17,6 +17,28 @@ describe("interviewRewriteResponseSchema", () => {
     expect(parsed.suggestedCards).toEqual([]);
   });
 
+  test("keeps the first eight changes when the rewrite exceeds the cap", () => {
+    const payload = fakeInterviewRewrite("請自我介紹", 60);
+    payload.result.changes = Array.from({ length: 9 }, (_, index) => ({
+      ...payload.result.changes[0],
+      summaryZh: `修改${index + 1}`,
+    }));
+
+    const parsed = interviewRewriteResponseSchema.parse(payload);
+    expect(parsed.result.changes).toEqual(payload.result.changes.slice(0, 8));
+  });
+
+  test.each([
+    [-1, 0],
+    [900, 600],
+  ])("clamps estimatedSeconds from %i to %i", (seconds, expected) => {
+    const payload = fakeInterviewRewrite("請自我介紹", 60);
+    payload.result.estimatedSeconds = seconds;
+
+    const parsed = interviewRewriteResponseSchema.parse(payload);
+    expect(parsed.result.estimatedSeconds).toBe(expected);
+  });
+
   test("rejects a rewrite that has no spoken script", () => {
     const payload = fakeInterviewRewrite("自己紹介です。", 45);
     payload.result.scriptJa = "   ";
@@ -34,6 +56,12 @@ describe("interviewRewriteResponseSchema", () => {
 });
 
 describe("INTERVIEW_REWRITE_JSON_SCHEMA", () => {
+  test("omits array and numeric bounds", () => {
+    expect(JSON.stringify(INTERVIEW_REWRITE_JSON_SCHEMA)).not.toMatch(
+      /"(?:maxItems|minItems|minimum|maximum)"/,
+    );
+  });
+
   test("is one object Gemini can constrain, without unions or refs", () => {
     expect(INTERVIEW_REWRITE_JSON_SCHEMA.type).toBe("object");
     expect(INTERVIEW_REWRITE_JSON_SCHEMA.required).toEqual(["result", "suggestedCards"]);

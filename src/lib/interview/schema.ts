@@ -16,9 +16,12 @@ export const interviewRewriteResultSchema = z.object({
   inputLanguage: z.enum(INTERVIEW_INPUT_LANGUAGES),
   faithfulJa: short(8000),
   scriptJa: requiredText(8000),
-  estimatedSeconds: z.number().int().min(0).max(600),
+  estimatedSeconds: z
+    .number()
+    .int()
+    .transform((seconds) => Math.min(600, Math.max(0, seconds))),
   keywords: short(4000),
-  changes: z.array(interviewChangeSchema).max(8),
+  changes: z.array(interviewChangeSchema).transform((changes) => changes.slice(0, 8)),
 });
 
 export const interviewRewriteResponseSchema = aiEnvelopeSchema(
@@ -44,11 +47,10 @@ export const INTERVIEW_REWRITE_JSON_SCHEMA = {
         inputLanguage: { type: "string", enum: [...INTERVIEW_INPUT_LANGUAGES] },
         faithfulJa: stringField,
         scriptJa: stringField,
-        estimatedSeconds: { type: "integer", minimum: 0, maximum: 600 },
+        estimatedSeconds: { type: "integer" },
         keywords: stringField,
         changes: {
           type: "array",
-          maxItems: 8,
           items: {
             type: "object",
             properties: {
@@ -70,7 +72,6 @@ export const INTERVIEW_REWRITE_JSON_SCHEMA = {
     },
     suggestedCards: {
       type: "array",
-      maxItems: 8,
       items: {
         type: "object",
         properties: {
@@ -81,7 +82,7 @@ export const INTERVIEW_REWRITE_JSON_SCHEMA = {
           text: stringField,
           meaningZh: stringField,
           notes: stringField,
-          tags: { type: "array", maxItems: 8, items: stringField },
+          tags: { type: "array", items: stringField },
           snippet: stringField,
           translation: stringField,
           contextNote: stringField,

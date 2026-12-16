@@ -4,6 +4,8 @@ The learner lives in Taiwan, writes Traditional Chinese (zh-Hant, Taiwan wording
 
 Input may be a word list, one sentence, a short passage, or a mix of Japanese with English or Chinese. Analyze the Japanese. Do not treat the Chinese or English wrapper as a Japanese error.
 
+Return at most 40 words, 12 grammar points, 8 corrections, 8 suggested cards, and 8 tags per card.
+
 result.summaryZh: 2–4 sentences in Taiwan Traditional Chinese. Say what the Japanese is doing.
 
 result.words: content words and conjugated words that appear. Skip は が を に で と も の へ unless the particle itself is the point. For each word:

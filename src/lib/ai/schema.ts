@@ -34,9 +34,9 @@ export const analyzeRegisterSchema = z.object({
 
 export const analyzeResultSchema = z.object({
   summaryZh: requiredText(800),
-  words: z.array(analyzeWordSchema).max(40),
-  grammarPoints: z.array(analyzeGrammarSchema).max(12),
-  corrections: z.array(analyzeCorrectionSchema).max(8),
+  words: z.array(analyzeWordSchema).transform((words) => words.slice(0, 40)),
+  grammarPoints: z.array(analyzeGrammarSchema).transform((points) => points.slice(0, 12)),
+  corrections: z.array(analyzeCorrectionSchema).transform((items) => items.slice(0, 8)),
   register: analyzeRegisterSchema,
 });
 
@@ -49,7 +49,7 @@ export const suggestedCardSchema = z
     text: short(4000),
     meaningZh: requiredText(2000),
     notes: short(4000),
-    tags: z.array(z.string().trim().min(1).max(40)).max(8),
+    tags: z.array(requiredText(40)).transform((tags) => tags.slice(0, 8)),
     snippet: short(4000),
     translation: short(4000),
     contextNote: short(2000),
@@ -69,10 +69,7 @@ export const suggestedCardSchema = z
     }
   });
 
-export const analyzeResponseSchema = z.object({
-  result: analyzeResultSchema,
-  suggestedCards: z.array(suggestedCardSchema).max(8),
-});
+export const analyzeResponseSchema = aiEnvelopeSchema(analyzeResultSchema);
 
 export type AnalyzeWord = z.infer<typeof analyzeWordSchema>;
 export type AnalyzeGrammarPoint = z.infer<typeof analyzeGrammarSchema>;
@@ -88,7 +85,7 @@ export type AnalyzeResponse = z.infer<typeof analyzeResponseSchema>;
 export function aiEnvelopeSchema<Result extends z.ZodType>(result: Result) {
   return z.object({
     result,
-    suggestedCards: z.array(suggestedCardSchema).max(8),
+    suggestedCards: z.array(suggestedCardSchema).transform((cards) => cards.slice(0, 8)),
   });
 }
 
@@ -97,7 +94,8 @@ const stringField = { type: "string" };
 /**
  * JSON Schema sent as Gemini `responseJsonSchema`. Kept free of `$ref`,
  * `oneOf`, and `anyOf` because those shapes are rejected by structured output.
- * Zod applies the tighter per-type card rules and the length limits.
+ * Array caps can trigger Gemini's HTTP 400 "too many states" error.
+ * Zod truncates arrays and applies per-type card and string length rules.
  */
 export const ANALYZE_RESPONSE_JSON_SCHEMA = {
   type: "object",
@@ -108,7 +106,6 @@ export const ANALYZE_RESPONSE_JSON_SCHEMA = {
         summaryZh: stringField,
         words: {
           type: "array",
-          maxItems: 40,
           items: {
             type: "object",
             properties: {
@@ -131,7 +128,6 @@ export const ANALYZE_RESPONSE_JSON_SCHEMA = {
         },
         grammarPoints: {
           type: "array",
-          maxItems: 12,
           items: {
             type: "object",
             properties: {
@@ -145,7 +141,6 @@ export const ANALYZE_RESPONSE_JSON_SCHEMA = {
         },
         corrections: {
           type: "array",
-          maxItems: 8,
           items: {
             type: "object",
             properties: {
@@ -169,7 +164,6 @@ export const ANALYZE_RESPONSE_JSON_SCHEMA = {
     },
     suggestedCards: {
       type: "array",
-      maxItems: 8,
       items: {
         type: "object",
         properties: {
@@ -180,7 +174,7 @@ export const ANALYZE_RESPONSE_JSON_SCHEMA = {
           text: stringField,
           meaningZh: stringField,
           notes: stringField,
-          tags: { type: "array", maxItems: 8, items: stringField },
+          tags: { type: "array", items: stringField },
           snippet: stringField,
           translation: stringField,
           contextNote: stringField,

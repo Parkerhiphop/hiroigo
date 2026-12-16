@@ -27,6 +27,29 @@ describe("analyzeResponseSchema", () => {
     expect(parsed.suggestedCards).toHaveLength(3);
   });
 
+  test("keeps the first items when a response exceeds the array caps", () => {
+    const payload = fakeAnalyzeOutput("生物");
+    const { result, suggestedCards } = payload;
+    result.words = Array.from({ length: 41 }, (_, index) => ({
+      ...result.words[0],
+      surface: `単語${index + 1}`,
+    }));
+    result.grammarPoints = Array.from({ length: 13 }, () => result.grammarPoints[0]);
+    result.corrections = Array.from({ length: 9 }, () => result.corrections[0]);
+    const tags = Array.from({ length: 9 }, (_, index) => `タグ${index + 1}`);
+    payload.suggestedCards = Array.from({ length: 9 }, () => ({
+      ...suggestedCards[0],
+      tags,
+    }));
+
+    const parsed = analyzeResponseSchema.parse(payload);
+    expect(parsed.result.words).toEqual(result.words.slice(0, 40));
+    expect(parsed.result.grammarPoints).toHaveLength(12);
+    expect(parsed.result.corrections).toHaveLength(8);
+    expect(parsed.suggestedCards).toHaveLength(8);
+    expect(parsed.suggestedCards[0].tags).toEqual(tags.slice(0, 8));
+  });
+
   test("rejects a vocab card without a reading", () => {
     const parsed = analyzeResponseSchema.safeParse({
       ...fakeAnalyzeOutput("生物"),
@@ -62,6 +85,12 @@ describe("analyzeResponseSchema", () => {
 });
 
 describe("ANALYZE_RESPONSE_JSON_SCHEMA", () => {
+  test("omits array and numeric bounds", () => {
+    expect(JSON.stringify(ANALYZE_RESPONSE_JSON_SCHEMA)).not.toMatch(
+      /"(?:maxItems|minItems|minimum|maximum)"/,
+    );
+  });
+
   test("is a single object Gemini can constrain, without unions or refs", () => {
     expect(ANALYZE_RESPONSE_JSON_SCHEMA.type).toBe("object");
     expect(ANALYZE_RESPONSE_JSON_SCHEMA.required).toEqual(["result", "suggestedCards"]);
