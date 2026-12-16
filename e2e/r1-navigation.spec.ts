@@ -67,11 +67,12 @@ test("shows inactive modes, review, recent replay, and offline input", async ({
   const input = page.getByLabel("日文", { exact: true });
   const sentence = "私は昨日、映画を見ましたでした。";
   await input.fill(sentence);
-  for (const mode of ["日文怎麼說", "對話"]) {
-    await page.getByRole("button", { name: mode }).click();
-    await expect(page.getByText("這個模式會在之後的版本開放")).toBeVisible();
-    await expect(page.getByRole("button", { name: "送出", exact: true })).toBeDisabled();
-  }
+  await page.getByRole("button", { name: "日文怎麼說" }).click();
+  await expect(page.getByText("這個模式會在之後的版本開放")).not.toBeVisible();
+  await expect(page.getByRole("button", { name: "翻成日文" })).toBeVisible();
+  await page.getByRole("button", { name: "對話" }).click();
+  await expect(page.getByText("這個模式會在之後的版本開放")).toBeVisible();
+  await expect(page.getByRole("button", { name: "送出", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "解析日文" }).click();
   await page.getByRole("button", { name: "送出", exact: true }).click();
   await page.getByRole("button", { name: "整句交給 AI" }).click();

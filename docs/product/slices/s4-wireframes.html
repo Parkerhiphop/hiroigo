@@ -1,0 +1,721 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>S4 線稿：日文怎麼說</title>
+    <meta
+      name="claude:search"
+      content="Low-fidelity clickable wireframe for translating Chinese into Japanese, with three registers, ambiguous meanings, Taiwanese usage notes and suggested cards at phone and desktop widths."
+    />
+    <style>
+      :root {
+        --bg: #fafafa;
+        --surface: #fff;
+        --muted: #f3f3f3;
+        --line: #b5b5b5;
+        --frame: #555;
+        --ink: #2b2b2b;
+        --sub: #8a8a8a;
+        --note: #fff7d6;
+        --bad: #b00020;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          15px/1.5 system-ui,
+          "Hiragino Sans",
+          "PingFang TC",
+          sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+      }
+      button,
+      textarea {
+        font: inherit;
+      }
+      .top {
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--line);
+        background: var(--surface);
+      }
+      .top h1 {
+        margin: 0 0 4px;
+        font-size: 18px;
+      }
+      .top p {
+        margin: 0;
+        color: var(--frame);
+        font-size: 13px;
+      }
+      .bar,
+      .modes,
+      .actions,
+      .badges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .bar {
+        margin-top: 10px;
+      }
+      .chip,
+      .btn {
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--ink);
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .chip {
+        border-radius: 999px;
+        padding: 4px 10px;
+      }
+      .chip[aria-pressed="true"],
+      .btn.primary {
+        background: var(--ink);
+        color: var(--surface);
+        border-color: var(--ink);
+      }
+      .btn {
+        border-color: var(--ink);
+        border-radius: 8px;
+        padding: 6px 12px;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .stage {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 32px;
+        padding: 24px 20px;
+        align-items: flex-start;
+      }
+      .preview {
+        min-width: 0;
+        max-width: 100%;
+      }
+      .label {
+        font-size: 12px;
+        color: var(--sub);
+        margin-bottom: 6px;
+      }
+      .device {
+        max-width: 100%;
+        border: 2px solid var(--frame);
+        border-radius: 18px;
+        background: var(--surface);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .phone {
+        width: 390px;
+        min-height: 800px;
+      }
+      .desk {
+        width: 900px;
+        min-height: 700px;
+        flex-direction: row;
+        border-radius: 8px;
+      }
+      .side {
+        flex: 0 0 clamp(84px, 17vw, 180px);
+        border-right: 1px solid var(--line);
+        padding: 16px 10px;
+        background: var(--muted);
+      }
+      .side div {
+        padding: 6px 10px;
+        border-radius: 8px;
+        font-size: 14px;
+      }
+      .side .on {
+        background: var(--surface);
+        font-weight: 600;
+      }
+      .main {
+        flex: 1;
+        min-width: 0;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        overflow-wrap: anywhere;
+      }
+      .desk .main {
+        max-width: 576px;
+        margin: 0 auto;
+        padding-top: 40px;
+      }
+      .tabs {
+        display: flex;
+        border-top: 1px solid var(--line);
+        margin-top: auto;
+      }
+      .tabs div {
+        flex: 1;
+        text-align: center;
+        padding: 10px 0;
+        font-size: 12px;
+        color: var(--frame);
+      }
+      .tabs .on {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h2 {
+        font-size: 24px;
+      }
+      h3 {
+        font-size: 15px;
+      }
+      form {
+        display: grid;
+        gap: 8px;
+      }
+      .box {
+        display: block;
+        width: 100%;
+        min-height: 76px;
+        resize: vertical;
+        border: 2px solid var(--ink);
+        border-radius: 12px;
+        padding: 10px 12px;
+        color: var(--ink);
+        background: var(--surface);
+        overflow-wrap: anywhere;
+      }
+      .box:disabled {
+        background: var(--muted);
+      }
+      .form-foot,
+      .suggestion {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+      .hint,
+      .status,
+      .error {
+        font-size: 13px;
+      }
+      .hint {
+        color: var(--frame);
+      }
+      .hint a {
+        color: var(--ink);
+        white-space: nowrap;
+      }
+      .note,
+      .status,
+      .error {
+        border-radius: 8px;
+        padding: 8px 10px;
+      }
+      .note {
+        background: var(--note);
+        border: 1px dashed #c9b25a;
+        font-size: 13px;
+      }
+      .status {
+        background: var(--muted);
+        border: 1px solid var(--line);
+      }
+      .error {
+        background: #fff2f2;
+        border: 1px solid var(--bad);
+        color: var(--bad);
+      }
+      .error .btn {
+        margin-top: 6px;
+      }
+      .card,
+      .list {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+      }
+      .card h3 {
+        padding: 10px 12px 0;
+      }
+      .card h3:only-child {
+        padding-bottom: 10px;
+      }
+      .translation,
+      .suggestion {
+        padding: 10px 12px;
+      }
+      .translation + .translation,
+      .suggestion + .suggestion {
+        border-top: 1px solid var(--line);
+      }
+      .best {
+        background: var(--muted);
+      }
+      .card h3:has(+ .best) {
+        background: var(--muted);
+      }
+      .translation-line {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 8px;
+        margin: 5px 0;
+      }
+      .jp {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .best .jp {
+        font-size: 20px;
+        font-weight: 600;
+      }
+      .actions {
+        flex: 0 0 auto;
+      }
+      .actions .btn {
+        padding: 3px 7px;
+      }
+      .badge {
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 0 7px;
+        font-size: 11px;
+        color: var(--frame);
+        background: var(--surface);
+      }
+      .badge.emphasis {
+        border-color: var(--frame);
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .suggestion > div {
+        display: flex;
+        flex: 1;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 6px;
+        min-width: 0;
+      }
+      .suggestion > .btn,
+      .suggestion > .hint {
+        flex-shrink: 0;
+      }
+      .sechead {
+        margin-bottom: 6px;
+      }
+      .skeleton {
+        display: grid;
+        gap: 12px;
+        padding: 12px;
+      }
+      .skel {
+        height: 14px;
+        border-radius: 8px;
+        background: var(--muted);
+      }
+      .skel:first-child {
+        width: 25%;
+      }
+      .skel:nth-child(2) {
+        width: 80%;
+        height: 28px;
+      }
+      .skel:last-child {
+        width: 60%;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <h1>S4 線稿：日文怎麼說</h1>
+      <p>點狀態同步切換兩個畫面，或在狀態 1 按「送出」試試自動切換。</p>
+      <div class="bar" id="chips" aria-label="線稿狀態"></div>
+    </header>
+    <div class="stage">
+      <div class="preview">
+        <div class="label">390px</div>
+        <div class="device phone" id="phone"></div>
+      </div>
+      <div class="preview">
+        <div class="label">桌機 900px</div>
+        <div class="device desk" id="desk"></div>
+      </div>
+    </div>
+
+    <script>
+      const NAV = ["輸入", "複習", "跟讀", "卡片", "就活"];
+      const EXAMPLE = "可以幫我確認一下嗎";
+      const STATES = {
+        analyze: ["解析模式送出中文後自動切換", "你今天很累嗎"],
+        blank: ["日文怎麼說：空白輸入", ""],
+        loading: ["翻譯中", EXAMPLE],
+        single: ["單一解讀的結果", EXAMPLE],
+        ambiguous: ["有歧義（兩個解讀）", "他走了"],
+        taiwan: ["台灣用語：「先說明」", "他很機車"],
+        error: ["錯誤與重試", EXAMPLE],
+        offline: ["離線", ""],
+        cards: ["建議卡片：收藏前、已收藏", EXAMPLE],
+      };
+      const RESULTS = {
+        autoResult: {
+          interpretations: [
+            {
+              lines: [
+                [
+                  "丁寧語",
+                  "今日は疲れましたか。",
+                  "客氣地關心對方今天累不累，適合一般交談。",
+                ],
+                ["タメ口", "今日、疲れた？", "跟朋友或家人聊天時，這樣問比較自然。"],
+                [
+                  "敬語",
+                  "本日はお疲れでしょうか。",
+                  "用詞較正式，適合需要顧及禮貌的場合。",
+                ],
+              ],
+            },
+          ],
+          cards: [
+            ["單字", "疲れる"],
+            ["句子", "今日は疲れましたか。"],
+          ],
+        },
+        single: {
+          interpretations: [
+            {
+              lines: [
+                [
+                  "丁寧語",
+                  "確認していただけますか。",
+                  "客氣地請對方確認，適合同事之間或一般工作往來。",
+                ],
+                [
+                  "タメ口",
+                  "ちょっと確認してくれる？",
+                  "適合請朋友或熟悉的同事幫忙確認。",
+                ],
+                [
+                  "敬語",
+                  "ご確認いただけますでしょうか。",
+                  "適合寫信給客戶，語氣更委婉。",
+                ],
+              ],
+            },
+          ],
+          cards: [
+            ["單字", "確認"],
+            ["文法", "〜ていただけますか"],
+            ["句子", "確認していただけますか。"],
+          ],
+        },
+        ambiguous: {
+          lead: "這句有不只一種意思，分開翻給你看",
+          interpretations: [
+            {
+              meaning: "他離開了",
+              lines: [
+                ["丁寧語", "彼は帰りました。", "如果他已經回去了，這樣說自然又客氣。"],
+                ["タメ口", "もう帰ったよ。", "適合跟熟人說他已經回去了。"],
+                [
+                  "敬語",
+                  "もうお帰りになりました。",
+                  "適合向對方說明你尊敬的人已經離開。",
+                ],
+              ],
+            },
+            {
+              meaning: "他過世了",
+              lines: [
+                ["丁寧語", "彼は亡くなりました。", "禮貌地告知對方死訊，語氣平實。"],
+                ["タメ口", "亡くなったよ。", "跟熟人說起這件事時，可以用這個說法。"],
+                ["敬語", "お亡くなりになりました。", "適合在正式場合轉達死訊。"],
+              ],
+            },
+          ],
+          cards: [
+            ["單字", "亡くなる"],
+            ["文法", "お〜になる"],
+          ],
+        },
+        taiwan: {
+          note: '「機車」在這裡是指很煩、很難搞。日文沒有完全對應的詞，可以用 <span lang="ja">面倒くさい</span> 說對方難應付，或用 <span lang="ja">嫌な感じ</span> 表達對方給人的感覺很差。',
+          interpretations: [
+            {
+              lines: [
+                [
+                  "タメ口",
+                  "あの人、ほんと面倒くさい。",
+                  "跟朋友抱怨某人很難應付時，這句很自然。",
+                ],
+                [
+                  "丁寧語",
+                  "あの人はちょっと面倒な人ですね。",
+                  "用在還不太熟的對象面前，語氣稍微收斂。",
+                ],
+                [
+                  "敬語",
+                  "あの方への対応には、少し気を遣います。",
+                  "正式場合可以說和對方打交道需要多留意，語氣比較委婉。",
+                ],
+              ],
+            },
+          ],
+          cards: [
+            ["單字", "面倒くさい"],
+            ["句子", "あの人、ほんと面倒くさい。"],
+          ],
+        },
+      };
+
+      const chips = document.getElementById("chips");
+      const phone = document.getElementById("phone");
+      const desk = document.getElementById("desk");
+      const copyTimers = new WeakMap();
+      const saved = new Set(["確認"]);
+      let state = "analyze";
+      let input = STATES.analyze[1];
+      let loadingTimer;
+
+      function translation([register, japanese, note], index) {
+        const best = index === 0;
+        return `
+          <div class="translation ${best ? "best" : ""}">
+            <div class="badges">
+              ${best ? '<span class="badge emphasis">最自然</span>' : ""}
+              <span class="badge" lang="ja">${register}</span>
+            </div>
+            <div class="translation-line">
+              <span class="jp" lang="ja">${japanese}</span>
+              <div class="actions">
+                <button class="btn" type="button" data-play aria-label="播放">▶</button>
+                <button class="btn" type="button" data-copy aria-live="polite">複製</button>
+              </div>
+            </div>
+            <p class="hint">${note}</p>
+          </div>`;
+      }
+
+      function result({ lead, note, interpretations, cards }) {
+        return `
+          ${lead ? `<p>${lead}</p>` : ""}
+          ${note ? `<div class="note"><h3>先說明</h3><p>${note}</p></div>` : ""}
+          ${interpretations
+            .map(
+              ({ meaning, lines }) => `
+            <section class="card">
+              ${meaning ? `<h3>如果你是指：${meaning}</h3>` : ""}
+              ${lines.map(translation).join("")}
+            </section>`,
+            )
+            .join("")}
+          <section>
+            <h3 class="sechead">建議卡片</h3>
+            <div class="list">
+              ${cards
+                .map(
+                  ([kind, japanese], index) => `
+                <div class="suggestion">
+                  <div><span class="badge">${kind}</span><span class="jp" lang="ja">${japanese}</span></div>
+                  ${
+                    saved.has(japanese)
+                      ? '<span class="hint">已收藏</span>'
+                      : `<button class="btn" data-save="${index}" aria-label="收藏">＋</button>`
+                  }
+                </div>`,
+                )
+                .join("")}
+            </div>
+          </section>`;
+      }
+
+      function renderMain() {
+        const analyzing = state === "analyze" || state === "analyzed";
+        const busy = state === "loading" || state === "autoLoading";
+        const autoSwitched = state === "autoLoading" || state === "autoResult";
+        const currentResult = RESULTS[state === "cards" ? "single" : state];
+        return `
+          <h2>今天想查什麼？</h2>
+          <div class="modes" aria-label="輸入模式">
+            <button class="chip" aria-pressed="${analyzing}" data-state="analyze" ${busy ? "disabled" : ""}>解析日文</button>
+            <button class="chip" aria-pressed="${!analyzing}" data-state="blank" ${busy ? "disabled" : ""}>日文怎麼說</button>
+            <button class="chip" aria-pressed="false" disabled>對話</button>
+          </div>
+          <form>
+            ${autoSwitched ? '<p class="hint">看起來是中文，已改用『日文怎麼說』 <a href="#" data-revert>改回解析日文</a></p>' : ""}
+            <textarea class="box" rows="2" aria-label="${analyzing ? "輸入日文" : "輸入中文"}"
+              placeholder="${analyzing ? "貼上日文，或打一個字…" : "輸入中文：一個詞、一句話或一小段"}"
+              ${busy ? "disabled" : ""}></textarea>
+            <div class="form-foot">
+              <span class="hint">${analyzing ? "日文先比對自己的卡片，沒對到才問 AI" : "最多 500 字"}</span>
+              <button class="btn primary" type="submit">${busy ? "翻譯中…" : analyzing ? "送出" : "翻成日文"}</button>
+            </div>
+            <p class="error" data-limit role="alert" hidden>一次最多 500 個字。</p>
+          </form>
+          ${state === "offline" ? '<p class="status" role="status">目前離線，連線後才能查詢</p>' : ""}
+          ${state === "error" ? '<div class="error"><p role="alert">AI 暫時沒有回應，請再試一次。</p><button class="btn" data-retry>重試</button></div>' : ""}
+          ${busy ? '<div class="card skeleton" aria-hidden="true"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>' : ""}
+          ${state === "analyzed" ? '<section class="card"><h3>解析結果（S2 既有畫面）</h3></section>' : ""}
+          ${currentResult ? result(currentResult) : ""}`;
+      }
+
+      function syncInputs() {
+        const trimmed = input.trim();
+        const tooLong = Array.from(trimmed).length > 500;
+        for (const form of document.forms) {
+          const textarea = form.querySelector("textarea");
+          if (textarea.value !== input) textarea.value = input;
+          form.querySelector('[type="submit"]').disabled =
+            !trimmed || tooLong || textarea.disabled || state === "offline";
+          form.querySelector("[data-limit]").hidden = !tooLong;
+        }
+      }
+
+      function render() {
+        const main = `<div class="main">${renderMain()}</div>`;
+        const nav = NAV.map(
+          (label, index) => `<div class="${index === 0 ? "on" : ""}">${label}</div>`,
+        ).join("");
+        phone.innerHTML = `${main}<nav class="tabs" aria-label="主選單">${nav}</nav>`;
+        desk.innerHTML = `<nav class="side" aria-label="主選單"><div><b>拾い語</b></div>${nav}</nav>${main}`;
+        const selectedState = ["autoLoading", "autoResult", "analyzed"].includes(state)
+          ? "analyze"
+          : state;
+        for (const chip of chips.children) {
+          chip.setAttribute("aria-pressed", String(chip.dataset.state === selectedState));
+        }
+        syncInputs();
+      }
+
+      function go(next, value = STATES[next][1]) {
+        clearTimeout(loadingTimer);
+        state = next;
+        input = value;
+        render();
+        if (state === "loading") loadingTimer = setTimeout(() => go("single"), 1000);
+        if (state === "autoLoading")
+          loadingTimer = setTimeout(() => go("autoResult", input), 1000);
+      }
+
+      async function copyLine(button, japanese) {
+        try {
+          await navigator.clipboard.writeText(japanese);
+        } catch {
+          // Support local previews where the async clipboard API is unavailable.
+          const field = document.createElement("textarea");
+          field.value = japanese;
+          field.style.position = "fixed";
+          field.style.opacity = "0";
+          document.body.append(field);
+          field.select();
+          try {
+            document.execCommand("copy");
+          } finally {
+            field.remove();
+            if (button.isConnected) button.focus();
+          }
+        }
+        clearTimeout(copyTimers.get(button));
+        button.textContent = "已複製";
+        copyTimers.set(
+          button,
+          setTimeout(() => {
+            button.textContent = "複製";
+            copyTimers.delete(button);
+          }, 1500),
+        );
+      }
+
+      chips.innerHTML = Object.entries(STATES)
+        .map(
+          ([id, [label]], index) =>
+            `<button class="chip" data-state="${id}">${index + 1} ${label}</button>`,
+        )
+        .join("");
+
+      document.addEventListener("input", (event) => {
+        if (!event.target.matches(".box")) return;
+        input = event.target.value;
+        syncInputs();
+      });
+
+      document.addEventListener("submit", (event) => {
+        if (!event.target.closest(".device")) return;
+        event.preventDefault();
+        if (event.target.querySelector('[type="submit"]').disabled) return;
+        if (state === "analyze" || state === "analyzed") {
+          const trimmed = input.trim();
+          const looksChinese =
+            Array.from(trimmed).length > 2 &&
+            /\p{Script=Han}/u.test(trimmed) &&
+            !/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(trimmed);
+          go(looksChinese ? "autoLoading" : "analyzed", input);
+        } else {
+          go("loading", input);
+        }
+      });
+
+      document.addEventListener("click", (event) => {
+        if (event.target.closest("[data-revert]")) {
+          event.preventDefault();
+          go("analyzed", input);
+          return;
+        }
+        const button = event.target.closest("button");
+        if (!button || button.disabled) return;
+        if (button.dataset.state) {
+          if (
+            button.closest("#chips") &&
+            ["single", "cards"].includes(button.dataset.state)
+          ) {
+            for (const [, japanese] of RESULTS.single.cards.slice(1))
+              saved.delete(japanese);
+          }
+          go(button.dataset.state);
+        } else if (button.hasAttribute("data-retry")) {
+          go("loading", input);
+        } else if (button.hasAttribute("data-save")) {
+          const currentResult = RESULTS[state === "cards" ? "single" : state];
+          const [, japanese] = currentResult.cards[Number(button.dataset.save)];
+          saved.add(japanese);
+          for (const control of document.querySelectorAll(
+            `[data-save="${button.dataset.save}"]`,
+          )) {
+            const status = document.createElement("span");
+            status.className = "hint";
+            status.setAttribute("role", "status");
+            status.textContent = "已收藏";
+            control.replaceWith(status);
+          }
+        } else if (button.hasAttribute("data-copy") || button.hasAttribute("data-play")) {
+          const japanese = button
+            .closest(".translation-line")
+            .querySelector(".jp").textContent;
+          if (button.hasAttribute("data-copy")) {
+            copyLine(button, japanese);
+          } else if ("speechSynthesis" in window) {
+            const utterance = new SpeechSynthesisUtterance(japanese);
+            utterance.lang = "ja-JP";
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.speak(utterance);
+          }
+        }
+      });
+
+      render();
+    </script>
+  </body>
+</html>

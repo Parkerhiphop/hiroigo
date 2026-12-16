@@ -203,3 +203,95 @@ export const ANALYZE_RESPONSE_JSON_SCHEMA = {
   },
   required: ["result", "suggestedCards"],
 } as const;
+
+const TRANSLATE_REGISTERS = ["タメ口", "丁寧語", "敬語"] as const;
+
+const translateLineSchema = z.object({
+  ja: requiredText(4000),
+  register: z.enum(TRANSLATE_REGISTERS),
+});
+
+const interpretationSchema = z
+  .object({
+    meaningZh: short(500).optional(),
+    best: translateLineSchema.extend({ whyZh: requiredText(500) }),
+    variants: z
+      .array(translateLineSchema.extend({ noteZh: requiredText(500) }))
+      .length(2),
+  })
+  .refine(
+    ({ best, variants }) =>
+      new Set([best.register, ...variants.map((line) => line.register)]).size === 3,
+    { path: ["variants"], message: "Use each of the three registers exactly once." },
+  );
+
+export const translateResponseSchema = z
+  .object({
+    interpretations: z
+      .array(interpretationSchema)
+      .min(1)
+      .max(3)
+      .refine(
+        (interpretations) =>
+          interpretations.length === 1 || interpretations.every((item) => item.meaningZh),
+        "Provide a meaning for each interpretation when the input is ambiguous.",
+      ),
+    noteZh: short(1000).optional(),
+    suggestedCards: z.array(suggestedCardSchema).max(8),
+  })
+  .superRefine(({ interpretations, suggestedCards }, context) => {
+    if (interpretations.length < 2) return;
+    const bestLines = new Set(interpretations.map(({ best }) => best.ja));
+    suggestedCards.forEach((card, index) => {
+      if (!bestLines.has(card.translation)) {
+        context.addIssue({
+          code: "custom",
+          path: ["suggestedCards", index, "translation"],
+          message: "Use the exact best Japanese line of this card's interpretation.",
+        });
+      }
+    });
+  });
+
+export type TranslateResponse = z.infer<typeof translateResponseSchema>;
+
+const translateLineProperties = {
+  ja: stringField,
+  register: { type: "string", enum: TRANSLATE_REGISTERS },
+};
+
+export const TRANSLATE_RESPONSE_JSON_SCHEMA = {
+  type: "object",
+  properties: {
+    interpretations: {
+      type: "array",
+      minItems: 1,
+      maxItems: 3,
+      items: {
+        type: "object",
+        properties: {
+          meaningZh: stringField,
+          best: {
+            type: "object",
+            properties: { ...translateLineProperties, whyZh: stringField },
+            required: ["ja", "register", "whyZh"],
+          },
+          variants: {
+            type: "array",
+            minItems: 2,
+            maxItems: 2,
+            items: {
+              type: "object",
+              properties: { ...translateLineProperties, noteZh: stringField },
+              required: ["ja", "register", "noteZh"],
+            },
+          },
+        },
+        required: ["best", "variants"],
+      },
+    },
+    noteZh: stringField,
+    suggestedCards: ANALYZE_RESPONSE_JSON_SCHEMA.properties.suggestedCards,
+  },
+  required: ["interpretations", "suggestedCards"],
+} as const;

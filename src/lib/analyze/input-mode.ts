@@ -10,3 +10,12 @@ export function parseInputMode(raw: string | readonly string[] | undefined): Inp
   const value = typeof raw === "string" ? raw : raw?.[0];
   return value === "ja" || value === "chat" ? value : "analyze";
 }
+
+export const MAX_TRANSLATE_INPUT = 500;
+
+export function looksLikeChinese(text: string): boolean {
+  return (
+    !/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(text.normalize("NFKC")) &&
+    /[你她們嗎呢吧這麼什怎說很沒跟讓對會]/u.test(text)
+  );
+}

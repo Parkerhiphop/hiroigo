@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  startTransition,
   Suspense,
   use,
   useActionState,
@@ -17,9 +18,10 @@ import {
 
 import { DictionaryRow } from "@/components/analyze/dictionary-row";
 import { ManualCardRow } from "@/components/analyze/manual-card-row";
+import { SuggestionList } from "@/components/analyze/suggestion-list";
+import { TranslateLoading, TranslateResult } from "@/components/analyze/translate-result";
 import { LookupBadge } from "@/components/lookup-badge";
 import { SourceBadge } from "@/components/source-badge";
-import { RateControl, SpeakButton } from "@/components/tts/speak-button";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -28,10 +30,15 @@ import {
   matchLocalSentence,
   type LocalAnalysis,
 } from "@/lib/analyze/actions";
-import { analyzeInput, saveSuggestedCards } from "@/lib/ai/actions";
-import { INPUT_MODES, type InputMode } from "@/lib/analyze/input-mode";
+import { analyzeInput, translateToJapanese } from "@/lib/ai/actions";
+import {
+  INPUT_MODES,
+  looksLikeChinese,
+  MAX_TRANSLATE_INPUT,
+  type InputMode,
+} from "@/lib/analyze/input-mode";
 import type { RecentLookup } from "@/lib/lookup/history";
-import type { AnalyzeView, SuggestionView } from "@/lib/ai/view";
+import type { AnalyzeView } from "@/lib/ai/view";
 import { cardHrefFromHome } from "@/lib/cards/back-link";
 import { canonicalizeGrammarPattern, normalizeLemma } from "@/lib/cards/dedupe";
 import {
@@ -78,6 +85,13 @@ export function AnalyzePanel({
   const [lookupAttempt, setLookupAttempt] = useState(0);
   const [opening, setOpening] = useState(false);
   const [state, action, pending] = useActionState(analyzeInput, null);
+  const [translation, translateAction, translating] = useActionState(
+    translateToJapanese,
+    null,
+  );
+  const [hideTranslation, setHideTranslation] = useState(false);
+  const [autoSwitched, setAutoSwitched] = useState(false);
+  const [analyzeChosen, setAnalyzeChosen] = useState(false);
   const [lookupResult, setLookupResult] = useState<{
     query: string;
     result: LookupResult;
@@ -95,10 +109,14 @@ export function AnalyzePanel({
   const modeInput = useRef<HTMLInputElement>(null);
   const view = !hideAi && state?.status === "ok" ? state.view : null;
   const canQuery = online && mode === "analyze";
-  const lookupQuery = canQuery && isLookupQuery(input);
+  const chinese = looksLikeChinese(input);
+  const lookupQuery = canQuery && !chinese && isLookupQuery(input);
+  const tooLongToTranslate =
+    mode === "ja" && [...input.trim()].length > MAX_TRANSLATE_INPUT;
+  const visibleTranslation = !hideTranslation && !translating ? translation : null;
   const showLookup = lookupQuery && !dismissed;
   const showDropdown = showLookup && !pending && !view;
-  const busy = pending || preparing || opening;
+  const busy = pending || preparing || opening || translating;
   const visibleLookup = showLookup && lookupResult?.query === input ? lookupResult : null;
   const visibleMatches = visibleLookup?.result.matches ?? null;
 
@@ -199,13 +217,22 @@ export function AnalyzePanel({
 
   useEffect(() => {
     const text = initialInput.trim();
-    if (initialMode !== "analyze" || !text || isLookupQuery(text)) return;
+    if (
+      initialMode !== "analyze" ||
+      !text ||
+      looksLikeChinese(text) ||
+      isLookupQuery(text)
+    )
+      return;
     const handle = window.setTimeout(() => replayInitialSentence(text), 0);
     return () => window.clearTimeout(handle);
   }, [initialInput, initialMode]);
 
   function resetInput(text: string) {
     setInput(text);
+    if (!text) setAnalyzeChosen(false);
+    setHideTranslation(true);
+    setAutoSwitched(false);
     setDismissed(false);
     setLocal(null);
     setLocalError(null);
@@ -217,12 +244,32 @@ export function AnalyzePanel({
     if (!online || busy) return;
     setMode("analyze");
     resetInput(text);
+    if (looksLikeChinese(text)) return;
     if (!isLookupQuery(text)) {
       void runLocal(text);
       return;
     }
     setLookupResult(null);
     setLookupAttempt((attempt) => attempt + 1);
+  }
+
+  function submitTranslation() {
+    const data = new FormData();
+    data.set("input", input);
+    setHideTranslation(false);
+    startTransition(() => translateAction(data));
+  }
+
+  function revertToAnalyze() {
+    if (!online) return;
+    const data = new FormData();
+    data.set("input", input);
+    data.set("mode", "full");
+    setMode("analyze");
+    setAnalyzeChosen(true);
+    setAutoSwitched(false);
+    setHideAi(true);
+    startTransition(() => action(data));
   }
 
   async function choose(match: LookupMatch) {
@@ -260,7 +307,11 @@ export function AnalyzePanel({
               className="rounded-full"
               aria-pressed={mode === option}
               disabled={busy}
-              onClick={() => setMode(option)}
+              onClick={() => {
+                setMode(option);
+                setAutoSwitched(false);
+                if (option === "analyze") setAnalyzeChosen(true);
+              }}
             >
               {INPUT_MODES[option]}
             </Button>
@@ -271,19 +322,35 @@ export function AnalyzePanel({
             目前離線，連線後才能查詢
           </p>
         )}
+        {mode === "ja" && autoSwitched ? (
+          <p className="text-sm text-muted-foreground">
+            <span>看起來是中文，已改用『日文怎麼說』</span>{" "}
+            <Button
+              type="button"
+              variant="link"
+              className="h-auto p-0 underline"
+              onClick={revertToAnalyze}
+              disabled={!online}
+            >
+              改回解析日文
+            </Button>
+          </p>
+        ) : null}
         <Label htmlFor="analyze-input" className="sr-only">
-          日文
+          {mode === "ja" ? "輸入中文" : "日文"}
         </Label>
         <Textarea
           id="analyze-input"
           form={formId}
           name="input"
           required
-          rows={lookupQuery ? 2 : 4}
+          rows={lookupQuery || mode === "ja" ? 2 : 4}
           value={input}
           maxLength={8000}
           disabled={busy}
-          placeholder="貼上或輸入日文、中文…"
+          placeholder={
+            mode === "ja" ? "輸入中文：一個詞、一句話或一小段" : "貼上或輸入日文、中文…"
+          }
           aria-autocomplete={showDropdown && visibleMatches?.length ? "list" : undefined}
           aria-controls={
             showDropdown && visibleMatches?.length ? "lookup-matches" : undefined
@@ -323,7 +390,7 @@ export function AnalyzePanel({
             }
           }}
         />
-        {pending ? (
+        {mode === "analyze" && pending ? (
           <p role="status" className="text-sm text-muted-foreground">
             解析中…
           </p>
@@ -419,8 +486,23 @@ export function AnalyzePanel({
         action={action}
         className={showLookup ? "hidden" : "flex flex-col gap-3"}
         onSubmit={(event) => {
-          if (!canQuery || busy) {
+          if (!online || busy || mode === "chat" || !input.trim()) {
             event.preventDefault();
+            return;
+          }
+          const shouldSwitch = mode === "analyze" && chinese && !analyzeChosen;
+          if (mode === "ja" || shouldSwitch) {
+            event.preventDefault();
+            if (shouldSwitch) {
+              setMode("ja");
+              setAutoSwitched(true);
+            }
+            if ([...input.trim()].length <= MAX_TRANSLATE_INPUT) submitTranslation();
+            return;
+          }
+          if (chinese) {
+            setSubmitMode("full");
+            setHideAi(true);
             return;
           }
           const submitMode = modeInput.current?.value;
@@ -442,7 +524,7 @@ export function AnalyzePanel({
         }}
       >
         <input ref={modeInput} type="hidden" name="mode" defaultValue="" />
-        {mode !== "analyze" && (
+        {mode === "chat" && (
           <p role="status" className="text-sm text-muted-foreground">
             這個模式會在之後的版本開放
           </p>
@@ -454,15 +536,31 @@ export function AnalyzePanel({
                 日文先比對自己的卡片，沒對到才問 AI
               </p>
             )}
+            {mode === "ja" && (
+              <p className="text-sm text-muted-foreground">最多 500 字</p>
+            )}
             <Button
               type="submit"
               className="ml-auto h-11"
-              disabled={!canQuery || busy || !input.trim()}
+              disabled={
+                !online || mode === "chat" || busy || !input.trim() || tooLongToTranslate
+              }
               onClick={() => setSubmitMode(dismissed && lookupQuery ? "full" : "")}
             >
-              {preparing ? "斷詞中…" : "送出"}
+              {mode === "ja"
+                ? translating
+                  ? "翻譯中…"
+                  : "翻成日文"
+                : preparing
+                  ? "斷詞中…"
+                  : "送出"}
             </Button>
           </div>
+        ) : null}
+        {tooLongToTranslate ? (
+          <p role="alert" className="text-sm text-destructive">
+            一次最多 500 個字。
+          </p>
         ) : null}
         {mode === "analyze" && localError ? (
           <div className="flex flex-col gap-3" role="alert">
@@ -516,6 +614,28 @@ export function AnalyzePanel({
           key={view.sourceId}
           view={view}
           known={local ? knownFrom(local) : undefined}
+        />
+      ) : null}
+      {mode === "ja" && translating ? <TranslateLoading /> : null}
+      {mode === "ja" && visibleTranslation?.status === "error" ? (
+        <div className="flex flex-col items-start gap-3 rounded-xl border border-destructive/30 px-4 py-3">
+          <p className="text-sm text-destructive" role="alert">
+            {visibleTranslation.message}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!online || busy}
+            onClick={submitTranslation}
+          >
+            重試
+          </Button>
+        </div>
+      ) : null}
+      {mode === "ja" && visibleTranslation?.status === "ok" ? (
+        <TranslateResult
+          key={visibleTranslation.view.sourceId}
+          view={visibleTranslation.view}
         />
       ) : null}
       {children}
@@ -911,97 +1031,5 @@ function AnalyzeResult({
         <SuggestionList view={{ ...view, suggestions }} marked={Boolean(known)} />
       ) : null}
     </div>
-  );
-}
-
-function SuggestionList({
-  view,
-  marked = false,
-}: {
-  view: AnalyzeView;
-  marked?: boolean;
-}) {
-  const [rate, setRate] = useState(1);
-  return (
-    <section className="flex flex-col gap-3">
-      <div>
-        <h2 className="text-sm font-medium text-primary">建議卡片</h2>
-        <p className="mt-1 text-sm leading-6 text-muted-foreground">按「＋」存那一張</p>
-      </div>
-      <RateControl value={rate} onChange={setRate} />
-      <ul className="flex flex-col gap-3">
-        {view.suggestions.map((suggestion) => (
-          <SuggestionRow
-            key={suggestion.index}
-            sourceId={view.sourceId}
-            suggestion={suggestion}
-            rate={rate}
-            marked={marked}
-          />
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function SuggestionRow({
-  sourceId,
-  suggestion,
-  rate,
-  marked = false,
-}: {
-  sourceId: string;
-  suggestion: SuggestionView;
-  rate: number;
-  marked?: boolean;
-}) {
-  const [state, saveAction, pending] = useActionState(saveSuggestedCards, null);
-  const saved = suggestion.saved || state?.status === "saved";
-  return (
-    <li className="rounded-2xl border px-4 py-3">
-      <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 text-xs font-medium text-primary">
-            <span>{suggestion.typeLabel}</span>
-            {marked && !saved ? <SourceBadge source="ai" /> : null}
-          </p>
-          <p className="mt-1 text-lg leading-snug break-words">{suggestion.headline}</p>
-          {suggestion.reading ? (
-            <p className="text-sm text-muted-foreground">{suggestion.reading}</p>
-          ) : null}
-          <p className="mt-1 text-sm leading-6">{suggestion.meaningZh}</p>
-          {suggestion.notes ? (
-            <p className="mt-1 text-sm leading-6 text-muted-foreground">
-              {suggestion.notes}
-            </p>
-          ) : null}
-        </div>
-        <SpeakButton text={suggestion.spoken} rate={rate} />
-        {saved ? (
-          <span role="status" className="shrink-0 text-sm text-primary">
-            ✓ 已收藏
-          </span>
-        ) : (
-          <form action={saveAction}>
-            <input type="hidden" name="sourceId" value={sourceId} />
-            <input type="hidden" name="index" value={suggestion.index} />
-            <Button
-              type="submit"
-              variant="outline"
-              className="h-11 min-w-11 shrink-0 px-2"
-              aria-label={`收藏：${suggestion.headline}`}
-              disabled={pending}
-            >
-              {pending ? "儲存中…" : <span className="text-xl">＋</span>}
-            </Button>
-          </form>
-        )}
-      </div>
-      {state?.status === "error" ? (
-        <p role="alert" className="mt-2 text-sm text-destructive">
-          {state.message}
-        </p>
-      ) : null}
-    </li>
   );
 }

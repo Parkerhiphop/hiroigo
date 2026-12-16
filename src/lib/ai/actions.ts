@@ -3,16 +3,24 @@
 import { revalidatePath } from "next/cache";
 
 import { logAnalyzeUsage } from "@/lib/ai/usage";
-import { orchestrateAnalyze } from "@/lib/ai/orchestrate";
+import { orchestrateAnalyze, orchestrateTranslate } from "@/lib/ai/orchestrate";
 import { analyzeMissesUserPrompt } from "@/lib/ai/prompt";
 import { resolveAiProvider } from "@/lib/ai/resolve-provider";
-import { analyzeResponseSchema, type AnalyzeResponse } from "@/lib/ai/schema";
+import {
+  analyzeResponseSchema,
+  translateResponseSchema,
+  type AnalyzeResponse,
+  type SuggestedCard,
+  type TranslateResponse,
+} from "@/lib/ai/schema";
 import { prepareSuggestion, type PreparedSuggestion } from "@/lib/ai/suggestion";
 import {
   withLookupCounts,
   type AnalyzeActionState,
   type SaveActionState,
+  type TranslateActionState,
 } from "@/lib/ai/view";
+import { looksLikeChinese, MAX_TRANSLATE_INPUT } from "@/lib/analyze/input-mode";
 import { lookupKeysAfterAnalyze, withoutSkippedKeys } from "@/lib/lookup/keys";
 import { recordLookupInput } from "@/lib/lookup/history";
 import { bumpLookupKeys } from "@/lib/lookup/bump";
@@ -52,11 +60,13 @@ export async function analyzeInput(
     text,
     userPrompt: mode === "misses" ? analyzeMissesUserPrompt(text, misses) : undefined,
     actor: userId,
-    lookupSavedKeys: (response) => lookupSavedKeys(supabase, response),
-    log: (usage) => logAnalyzeUsage(supabase, userId, usage, resolved.provider),
-    store: (output) => storeSource(supabase, userId, text, output),
+    lookupSavedKeys: (response) => lookupSavedKeys(supabase, response.suggestedCards),
+    log: (usage) =>
+      logAnalyzeUsage(supabase, userId, usage, resolved.provider, "analyze"),
+    store: (output) => storeSource(supabase, userId, text, "analyze", output),
   });
   if (!result.ok) return { status: "error", message: result.message };
+  if (looksLikeChinese(text)) return { status: "ok", view: result.view };
   const keys = withoutSkippedKeys(
     lookupKeysAfterAnalyze({
       ok: true,
@@ -68,6 +78,37 @@ export async function analyzeInput(
   const counts = await bumpLookupKeys(supabase, keys);
   await recordLookupInput(supabase, userId, text);
   return { status: "ok", view: withLookupCounts(result.view, counts) };
+}
+
+export async function translateToJapanese(
+  _previous: TranslateActionState,
+  formData: FormData,
+): Promise<TranslateActionState> {
+  const text = String(formData.get("input") ?? "").trim();
+  if (!text) return { status: "error", message: "請輸入想翻譯的中文。" };
+  if ([...text].length > MAX_TRANSLATE_INPUT) {
+    return { status: "error", message: "一次最多 500 個字。" };
+  }
+
+  const supabase = await createClient();
+  const userId = await getUserId(supabase);
+  if (!userId) return { status: "error", message: "請先登入。" };
+
+  const resolved = resolveAiProvider();
+  if (!resolved.ok) return { status: "error", message: resolved.message };
+
+  const result = await orchestrateTranslate({
+    provider: resolved.provider,
+    text,
+    actor: userId,
+    lookupSavedKeys: (response) => lookupSavedKeys(supabase, response.suggestedCards),
+    log: (usage) =>
+      logAnalyzeUsage(supabase, userId, usage, resolved.provider, "translate"),
+    store: (output) => storeSource(supabase, userId, text, "translate", output),
+  });
+  return result.ok
+    ? { status: "ok", view: result.view }
+    : { status: "error", message: result.message };
 }
 
 export async function saveSuggestedCards(
@@ -86,15 +127,28 @@ export async function saveSuggestedCards(
 
   const { data: source, error: sourceError } = await supabase
     .from("source")
-    .select("id, ai_output")
+    .select("id, kind, raw_input, ai_output")
     .eq("id", sourceId)
     .maybeSingle();
   if (sourceError || !source) return { status: "error", message: "找不到這次解析。" };
 
-  const parsed = analyzeResponseSchema.safeParse(source.ai_output);
-  if (!parsed.success) return { status: "error", message: "這次解析的格式無法再讀。" };
+  let suggestion: SuggestedCard | undefined;
+  if (source.kind === "analyze") {
+    const parsed = analyzeResponseSchema.safeParse(source.ai_output);
+    if (!parsed.success) return { status: "error", message: "這次解析的格式無法再讀。" };
+    suggestion = parsed.data.suggestedCards[index];
+  } else if (source.kind === "translate") {
+    const parsed = translateResponseSchema.safeParse(source.ai_output);
+    if (!parsed.success) return { status: "error", message: "這次解析的格式無法再讀。" };
+    const card = parsed.data.suggestedCards[index];
+    const best =
+      parsed.data.interpretations.find(({ best }) => best.ja === card?.translation)
+        ?.best ?? parsed.data.interpretations[0].best;
+    if (card) suggestion = { ...card, snippet: source.raw_input, translation: best.ja };
+  } else {
+    return { status: "error", message: "這次解析的格式無法再讀。" };
+  }
 
-  const suggestion = parsed.data.suggestedCards[index];
   if (!suggestion) return { status: "error", message: "找不到這張建議卡片。" };
   const card = prepareSuggestion(suggestion, index);
 
@@ -116,14 +170,10 @@ export async function saveSuggestedCards(
 
 async function lookupSavedKeys(
   supabase: AppClient,
-  response: AnalyzeResponse,
+  cards: SuggestedCard[],
 ): Promise<ReadonlySet<string>> {
   const keys = [
-    ...new Set(
-      response.suggestedCards.map(
-        (card, index) => prepareSuggestion(card, index).dedupeKey,
-      ),
-    ),
+    ...new Set(cards.map((card, index) => prepareSuggestion(card, index).dedupeKey)),
   ];
   if (keys.length === 0) return new Set();
   const { data, error } = await supabase
@@ -138,13 +188,14 @@ async function storeSource(
   supabase: AppClient,
   userId: string,
   text: string,
-  output: AnalyzeResponse,
+  kind: "analyze" | "translate",
+  output: AnalyzeResponse | TranslateResponse,
 ): Promise<string | null> {
   const { data, error } = await supabase
     .from("source")
     .insert({
       user_id: userId,
-      kind: "analyze",
+      kind,
       raw_input: text,
       ai_output: output as unknown as Json,
     })

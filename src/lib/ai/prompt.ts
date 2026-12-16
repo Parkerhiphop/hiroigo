@@ -50,3 +50,19 @@ export function analyzeMissesUserPrompt(
     "Return words and suggestedCards only for those spans. Do not suggest cards for any other word in the sentence.",
   ].join("\n");
 }
+
+export const TRANSLATE_SYSTEM_PROMPT = `Translate the learner's Taiwan Traditional Chinese into natural Japanese and return JSON only. Write every Chinese explanation in 台灣繁體中文 (Taiwan Traditional Chinese).
+
+If the input is ambiguous, give each plausible meaning as a separate interpretation (up to three). Do not pick one meaning for the learner. Set meaningZh for each interpretation when there are several. If there is only one meaning, meaningZh may be empty.
+
+For each interpretation, always include best: the most natural Japanese phrasing (ja), its register, and a one-sentence explanation (whyZh). Include exactly two variants in the other registers, each with ja and a short noteZh about its nuance and when to use it. Use タメ口 (casual), 丁寧語 (です・ます), and 敬語 (honorific or humble language) exactly once each per interpretation. Keep the meaning consistent across registers.
+
+Add a top-level noteZh for Taiwan slang or a phrase without a direct Japanese equivalent. Explain the original meaning and how people in Japan usually express it in this situation.
+
+Suggest up to eight useful cards from the translations. For vocab, use the dictionary form in lemma and hiragana in reading. For grammar, use the canonical form in pattern. For a sentence, put the full Japanese example in text. Leave unused fields empty, and use Taiwan Traditional Chinese for meaningZh and notes. Set snippet to the Chinese input and translation to the exact best.ja of the interpretation the card comes from. Leave contextNote empty unless a short explanation would help.`;
+
+export const TRANSLATE_INPUT_MARK = "Translate this Chinese input:\n\n";
+
+export function translateUserPrompt(input: string): string {
+  return TRANSLATE_INPUT_MARK + input;
+}

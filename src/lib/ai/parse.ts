@@ -1,7 +1,9 @@
+import type { z } from "zod";
+
 import { analyzeResponseSchema, type AnalyzeResponse } from "./schema.ts";
 
-export type ParseResult =
-  { ok: true; data: AnalyzeResponse } | { ok: false; issues: string[] };
+export type ParseResult<Output = AnalyzeResponse> =
+  { ok: true; data: Output } | { ok: false; issues: string[] };
 
 export function extractJsonText(raw: string): string {
   const trimmed = raw.trim();
@@ -10,13 +12,20 @@ export function extractJsonText(raw: string): string {
 }
 
 export function parseAnalyzeResponse(raw: string): ParseResult {
+  return parseAiResponse(raw, analyzeResponseSchema);
+}
+
+export function parseAiResponse<Output>(
+  raw: string,
+  schema: z.ZodType<Output>,
+): ParseResult<Output> {
   let value: unknown;
   try {
     value = JSON.parse(extractJsonText(raw));
   } catch {
     return { ok: false, issues: ["Response is not JSON."] };
   }
-  const parsed = analyzeResponseSchema.safeParse(value);
+  const parsed = schema.safeParse(value);
   if (!parsed.success) {
     return {
       ok: false,

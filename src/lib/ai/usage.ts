@@ -9,10 +9,11 @@ export async function logAnalyzeUsage(
   userId: string,
   usage: AiUsage | null,
   provider: Pick<AiProvider, "id" | "model">,
+  kind: "analyze" | "translate" = "analyze",
 ): Promise<void> {
   const { error } = await supabase.from("usage_event").insert({
     user_id: userId,
-    kind: "analyze",
+    kind,
     provider: usage?.provider ?? provider.id,
     model: usage?.model ?? provider.model,
     input_tokens: usage?.inputTokens ?? 0,

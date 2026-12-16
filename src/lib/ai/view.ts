@@ -6,7 +6,7 @@ import {
 import { lookupKeyId } from "@/lib/lookup/keys";
 import type { CardType } from "@/lib/cards/types";
 
-import type { AnalyzeResponse } from "./schema";
+import type { AnalyzeResponse, SuggestedCard, TranslateResponse } from "./schema";
 import { markSaved, prepareSuggestion } from "./suggestion";
 
 export type WordView = {
@@ -66,10 +66,6 @@ export function toAnalyzeView(
   savedKeys: ReadonlySet<string>,
 ): AnalyzeView {
   const register = response.result.register;
-  const suggestions = markSaved(
-    response.suggestedCards.map((card, index) => prepareSuggestion(card, index)),
-    savedKeys,
-  );
   return {
     sourceId,
     summaryZh: response.result.summaryZh,
@@ -83,18 +79,51 @@ export function toAnalyzeView(
       register.label === "不適用" && !register.noteZh
         ? null
         : { label: register.label, noteZh: register.noteZh },
-    suggestions: suggestions.map((suggestion) => ({
-      index: suggestion.index,
-      type: suggestion.type,
-      typeLabel: suggestion.typeLabel,
-      headline: suggestion.headline,
-      reading: suggestion.reading,
-      meaningZh: suggestion.meaningZh,
-      notes: suggestion.notes,
-      spoken: suggestion.spoken,
-      saved: suggestion.saved,
-    })),
+    suggestions: toSuggestionViews(response.suggestedCards, savedKeys),
   };
+}
+
+export type TranslateView = Pick<TranslateResponse, "interpretations" | "noteZh"> & {
+  sourceId: string;
+  suggestions: SuggestionView[];
+};
+
+export type TranslateActionState =
+  null | { status: "error"; message: string } | { status: "ok"; view: TranslateView };
+
+export function toTranslateView(
+  sourceId: string,
+  response: TranslateResponse,
+  savedKeys: ReadonlySet<string>,
+): TranslateView {
+  return {
+    sourceId,
+    interpretations: response.interpretations,
+    noteZh: response.noteZh,
+    suggestions: toSuggestionViews(response.suggestedCards, savedKeys),
+  };
+}
+
+function toSuggestionViews(
+  cards: SuggestedCard[],
+  savedKeys: ReadonlySet<string>,
+): SuggestionView[] {
+  return markSaved(
+    cards.map((card, index) => prepareSuggestion(card, index)),
+    savedKeys,
+  ).map(
+    ({ index, type, typeLabel, headline, reading, meaningZh, notes, spoken, saved }) => ({
+      index,
+      type,
+      typeLabel,
+      headline,
+      reading,
+      meaningZh,
+      notes,
+      spoken,
+      saved,
+    }),
+  );
 }
 
 export function withLookupCounts(

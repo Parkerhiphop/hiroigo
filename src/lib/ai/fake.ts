@@ -1,7 +1,8 @@
 import { FAKE_TRANSCRIPT, fakeInterviewRewrite } from "@/lib/interview/fake-rewrite";
 import { isLookupQuery } from "@/lib/lookup/rank";
 
-import { ANALYZE_MISSES_MARK } from "./prompt";
+import { fakeTranslation } from "./fixtures";
+import { ANALYZE_MISSES_MARK, TRANSLATE_INPUT_MARK } from "./prompt";
 
 import type { AnalyzeResponse } from "./schema";
 import type {
@@ -47,6 +48,22 @@ export class FakeAiProvider implements AiProvider {
         text: JSON.stringify(fakeInterviewRewrite(draft, seconds)),
         usage: { provider: "fake", model: "fake", inputTokens: 0, outputTokens: 0 },
       };
+    }
+    if (request.task === "translate") {
+      const input = request.user.startsWith(TRANSLATE_INPUT_MARK)
+        ? request.user.slice(TRANSLATE_INPUT_MARK.length)
+        : request.user.slice(
+            request.user.lastIndexOf("Original input:\n") + "Original input:\n".length,
+          );
+      const usage = {
+        provider: this.id,
+        model: this.model,
+        inputTokens: 0,
+        outputTokens: 0,
+      };
+      return input === "失敗測試"
+        ? { ok: false, message: "AI 暫時沒有回應，請再試一次。", usage }
+        : { ok: true, text: JSON.stringify(fakeTranslation(input)), usage };
     }
     const actor = request.actor ?? "";
     const current = logs().get(actor) ?? { count: 0, inputs: [] };

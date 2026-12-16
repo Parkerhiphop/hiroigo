@@ -5,9 +5,10 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { AnalyzePanel } from "@/components/analyze/analyze-panel";
-import { analyzeInput, saveSuggestedCards } from "@/lib/ai/actions";
-import { lookupUnmatchedSpans, matchLocalSentence } from "@/lib/analyze/actions";
+import { analyzeInput, saveSuggestedCards, translateToJapanese } from "@/lib/ai/actions";
+import type { TranslateActionState } from "@/lib/ai/view";
 import { saveDictionaryCard, type DictionaryCardState } from "@/lib/dictionary/actions";
+import { lookupUnmatchedSpans, matchLocalSentence } from "@/lib/analyze/actions";
 import {
   openLookupCard,
   searchLookup,
@@ -28,6 +29,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 vi.mock("@/lib/ai/actions", () => ({
   analyzeInput: vi.fn(),
+  translateToJapanese: vi.fn(),
   saveSuggestedCards: vi.fn(),
 }));
 vi.mock("@/lib/dictionary/actions", () => ({
@@ -296,4 +298,59 @@ test("waits for JMdict and submits only the misses from the sentence form", asyn
   expect(formData?.get("misses")).toBe('["ぬぺぽぴ"]');
   expect(formData?.get("mode")).toBe("misses");
   expect(formData?.get("input")).toBe(text);
+});
+
+test("shows the translation placeholder and submit label", () => {
+  render(<AnalyzePanel initialMode="ja" initialInput="可以幫我確認一下嗎" />);
+  expect(screen.getByPlaceholderText("輸入中文：一個詞、一句話或一小段")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "翻成日文" })).toBeTruthy();
+  expect(screen.queryByText("這個模式會在之後的版本開放")).toBeNull();
+  expect(translateToJapanese).not.toHaveBeenCalled();
+});
+
+test("switches on submit and can analyze the same text after reverting", async () => {
+  const text = "你今天很累嗎";
+  const translation = Promise.withResolvers<TranslateActionState>();
+  vi.mocked(translateToJapanese).mockReturnValue(translation.promise);
+  const { container } = render(<AnalyzePanel />);
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: text } });
+  await finishDebounce();
+  expect(searchLookup).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "解析日文", pressed: true })).toBeTruthy();
+
+  await act(async () => fireEvent.submit(container.querySelector("form")!));
+  expect(
+    screen.getByRole("button", { name: "日文怎麼說", pressed: true }),
+  ).toHaveProperty("disabled", true);
+  expect(screen.getByRole("button", { name: "翻譯中…" })).toHaveProperty(
+    "disabled",
+    true,
+  );
+  expect(screen.getByRole("textbox")).toHaveProperty("disabled", true);
+  expect(screen.getByText("看起來是中文，已改用『日文怎麼說』")).toBeTruthy();
+  expect(vi.mocked(translateToJapanese).mock.calls[0]?.[1].get("input")).toBe(text);
+
+  await act(async () => fireEvent.click(screen.getByText("改回解析日文")));
+  expect(screen.getByRole("button", { name: "解析日文", pressed: true })).toBeTruthy();
+  expect(vi.mocked(analyzeInput).mock.calls[0]?.[1].get("input")).toBe(text);
+  expect(translateToJapanese).toHaveBeenCalledTimes(1);
+  await act(async () => translation.resolve({ status: "error", message: "翻譯失敗" }));
+  expect(screen.queryByText("翻譯失敗")).toBeNull();
+});
+
+test("an explicit analyze choice suppresses switching until the input is cleared", async () => {
+  const { container } = render(<AnalyzePanel />);
+  const form = container.querySelector("form")!;
+  const input = screen.getByRole("textbox");
+  fireEvent.click(screen.getByRole("button", { name: "解析日文" }));
+  fireEvent.change(input, { target: { value: "這個怎麼說" } });
+  await act(async () => fireEvent.submit(form));
+  expect(translateToJapanese).not.toHaveBeenCalled();
+  expect(vi.mocked(analyzeInput).mock.calls[0]?.[1].get("input")).toBe("這個怎麼說");
+  expect(screen.getByRole("button", { name: "解析日文", pressed: true })).toBeTruthy();
+
+  fireEvent.change(input, { target: { value: "" } });
+  fireEvent.change(input, { target: { value: "你今天很累嗎" } });
+  await act(async () => fireEvent.submit(form));
+  expect(translateToJapanese).toHaveBeenCalledTimes(1);
 });
