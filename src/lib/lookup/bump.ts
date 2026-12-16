@@ -1,5 +1,7 @@
 import "server-only";
 
+import { revalidatePath } from "next/cache";
+
 import { lookupKeyId, type LookupKey } from "@/lib/lookup/keys";
 import type { Database } from "@/lib/supabase/database.types";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -34,5 +36,6 @@ export async function bumpLookupKeys(
       row.lookup_count,
     );
   }
+  if (counts.size > 0) revalidatePath("/history");
   return counts;
 }

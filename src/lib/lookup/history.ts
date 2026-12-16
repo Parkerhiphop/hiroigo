@@ -4,12 +4,17 @@ import { revalidatePath } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { bumpLookupKeys } from "@/lib/lookup/bump";
+import {
+  buildHistoryCursorCondition,
+  classifyLookup,
+  INPUT_KEY,
+  SOURCE_KEY,
+  type HistoryCursor,
+  type HistoryKind,
+} from "@/lib/lookup/history-rules";
 import type { Database } from "@/lib/supabase/database.types";
 
 type AppClient = SupabaseClient<Database>;
-
-const INPUT_KEY = ":input:";
-const SOURCE_KEY = ":input-source:";
 
 export type RecentLookup = { id: string; text: string; label: string };
 
@@ -64,19 +69,77 @@ export async function readRecentLookups(supabase: AppClient): Promise<RecentLook
     .order("id")
     .limit(5);
   if (error || !data) return [];
+  const { lookups } = await resolveLookups(supabase, data);
+  return lookups.map(({ id, text, label }) => ({ id, text, label }));
+}
+
+type LookupRow = Pick<
+  Database["public"]["Tables"]["word_lookup"]["Row"],
+  "id" | "kind" | "lemma_key" | "reading_key"
+>;
+
+export type HistoryLookup = RecentLookup & { count: number; lastLookedUpAt: string };
+export type HistoryPage = { rows: HistoryLookup[]; nextCursor: HistoryCursor | null };
+
+const PAGE_SIZE = 50;
+
+export async function readLookupHistory(
+  supabase: AppClient,
+  kind: HistoryKind,
+  cursor?: HistoryCursor,
+): Promise<HistoryPage | null> {
+  let query = supabase
+    .from("word_lookup")
+    .select("id, kind, lemma_key, reading_key, lookup_count, last_looked_up_at")
+    .order("last_looked_up_at", { ascending: false })
+    .order("id")
+    .limit(PAGE_SIZE + 1);
+
+  if (kind === "input") query = query.in("reading_key", [INPUT_KEY, SOURCE_KEY]);
+  if (kind === "grammar") query = query.eq("kind", "grammar");
+  if (kind === "vocab") {
+    query = query
+      .eq("kind", "vocab")
+      .not("reading_key", "in", `(${INPUT_KEY},${SOURCE_KEY})`);
+  }
+  if (cursor) query = query.or(buildHistoryCursorCondition(cursor));
+
+  const { data, error } = await query;
+  if (error || !data) return null;
+
+  const page = data.slice(0, PAGE_SIZE);
+  const { lookups, error: sourceError } = await resolveLookups(supabase, page);
+  if (sourceError) return null;
+
+  const last = page.at(-1);
+  return {
+    rows: lookups.map(({ id, text, label, lookup_count, last_looked_up_at }) => ({
+      id,
+      text,
+      label,
+      count: lookup_count,
+      lastLookedUpAt: last_looked_up_at,
+    })),
+    nextCursor:
+      last && data.length > PAGE_SIZE
+        ? { id: last.id, lastLookedUpAt: last.last_looked_up_at }
+        : null,
+  };
+}
+
+async function resolveLookups<Row extends LookupRow>(supabase: AppClient, data: Row[]) {
   const sourceIds = data
     .filter((row) => row.reading_key === SOURCE_KEY)
     .map((row) => row.lemma_key);
-  const sources =
+  const { data: sources, error } =
     sourceIds.length > 0
       ? await supabase.from("source").select("id, raw_input").in("id", sourceIds)
-      : { data: [] };
-  const rawInputs = new Map(sources.data?.map((source) => [source.id, source.raw_input]));
-  return data.flatMap((row) => {
-    const isInput = row.reading_key === INPUT_KEY || row.reading_key === SOURCE_KEY;
+      : { data: [], error: null };
+  const rawInputs = new Map(sources?.map((source) => [source.id, source.raw_input]));
+  const lookups = data.flatMap((row) => {
     const text =
       row.reading_key === SOURCE_KEY ? rawInputs.get(row.lemma_key) : row.lemma_key;
-    const label = isInput ? "解析" : row.kind === "grammar" ? "文法" : "單字";
-    return text ? [{ id: row.id, text, label }] : [];
+    return text ? [{ ...row, text, label: classifyLookup(row) }] : [];
   });
+  return { lookups, error };
 }

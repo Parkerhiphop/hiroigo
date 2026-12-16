@@ -7,6 +7,7 @@ import {
   use,
   useActionState,
   useEffect,
+  useEffectEvent,
   useId,
   useRef,
   useState,
@@ -187,6 +188,17 @@ export function AnalyzePanel({
       setPreparing(false);
     }
   }
+
+  const replayInitialSentence = useEffectEvent((text: string) => {
+    void runLocal(text);
+  });
+
+  useEffect(() => {
+    const text = initialInput.trim();
+    if (initialMode !== "analyze" || !text || isLookupQuery(text)) return;
+    const handle = window.setTimeout(() => replayInitialSentence(text), 0);
+    return () => window.clearTimeout(handle);
+  }, [initialInput, initialMode]);
 
   function resetInput(text: string) {
     setInput(text);
@@ -539,9 +551,14 @@ function RecentLookups({
   if (recent.length === 0) return null;
   return (
     <section aria-labelledby="recent-lookups" className="flex flex-col gap-2">
-      <h2 id="recent-lookups" className="font-medium">
-        最近查詢
-      </h2>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="recent-lookups" className="font-medium">
+          最近查詢
+        </h2>
+        <Link href="/history" className="text-sm underline underline-offset-4">
+          看全部
+        </Link>
+      </div>
       <ul className="divide-y rounded-xl border">
         {recent.map(({ id, text, label }) => (
           <li key={id}>

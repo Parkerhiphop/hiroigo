@@ -22,7 +22,7 @@ export const APP_NAV: readonly AppNavItem[] = [
 ];
 
 export function isNavItemActive(pathname: string, href: string): boolean {
-  if (href === "/") return pathname === "/";
+  if (href === "/") return pathname === "/" || pathname === "/history";
   if (
     href === "/shukatsu" &&
     (pathname === "/interview" || pathname.startsWith("/interview/"))
