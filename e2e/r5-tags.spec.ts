@@ -164,12 +164,13 @@ test("select all matching tags every card in the filter, not only the page", asy
 });
 
 test.describe("tag right after creating a card from the dictionary", () => {
+  const writing = "面接鯨";
   const entry = {
-    jmdict_seq: 999_100_000,
-    kanji: ["面接官"],
-    kana: ["めんせつかん"],
+    jmdict_seq: 999_100_001,
+    kanji: [writing],
+    kana: ["めんせつくじら"],
     common: false,
-    senses: [{ pos: ["n"], gloss: ["interviewer"] }],
+    senses: [{ pos: ["n"], gloss: ["interview whale"] }],
   };
 
   test.beforeAll(async () => {
@@ -189,11 +190,13 @@ test.describe("tag right after creating a card from the dictionary", () => {
     await signIn(page, email);
     const userId = await seedCards(email, [{ lemma: "御社", tags: ["面試"] }]);
     await page.goto("/");
-    await page.getByRole("textbox", { name: "日文" }).fill("面接官");
-    await page.getByRole("button", { name: "加入卡片：面接官" }).click();
+    await page.getByRole("textbox", { name: "日文" }).fill(writing);
+    const add = page.getByRole("button", { name: `加入卡片：${writing}`, exact: true });
+    await expect(add).toHaveCount(1);
+    await add.click();
     await expect(page.getByText("✓ 已加入")).toBeVisible();
     await page.getByRole("button", { name: "加標籤" }).click();
-    const sheet = page.getByRole("region", { name: "幫「面接官」加標籤" });
+    const sheet = page.getByRole("region", { name: `幫「${writing}」加標籤` });
     const recent = sheet.getByRole("button", { name: "面試", exact: true });
     await expect(recent).toBeVisible();
     await recent.click();
@@ -203,7 +206,7 @@ test.describe("tag right after creating a card from the dictionary", () => {
       .from("card")
       .select("tags")
       .eq("user_id", userId)
-      .eq("lemma", "面接官")
+      .eq("lemma", writing)
       .single();
     expect(data?.tags).toEqual(["面試"]);
   });

@@ -61,9 +61,12 @@ test("creates a card by hand with Google Translate when the dictionary has nothi
   await expect(page.getByText("✓ 已加入")).toBeVisible();
 
   // Acceptance 3: the tokenizer fills the reading for a kanji word.
-  await input.fill("推し活");
+  const writing = "霞鯨縫";
+  const reading = "かすみくじらぬい";
+  const example = `週末は${writing}で忙しい。`;
+  await input.fill(writing);
   await page.getByRole("button", { name: "手動建卡（不用 AI）" }).click();
-  await expect(field(page, "讀音")).toHaveValue("おしかつ");
+  await expect(field(page, "讀音")).toHaveValue(reading);
 
   // Acceptance 9: speak buttons follow their fields.
   const speakExample = page.getByRole("button", { name: "發音：例句" });
@@ -72,26 +75,24 @@ test("creates a card by hand with Google Translate when the dictionary has nothi
     (request) => request.url().endsWith("/api/tts") && request.method() === "POST",
   );
   await page.getByRole("button", { name: "發音：單字" }).click();
-  expect((await ttsRequest).postData()).toContain("おしかつ");
-  await field(page, "例句（選填）").fill("週末は推し活で忙しい。");
+  expect((await ttsRequest).postData()).toContain(reading);
+  await field(page, "例句（選填）").fill(example);
   await expect(speakExample).toBeEnabled();
 
   // Acceptance 4–5: translate fills both Chinese fields, then save directly.
   await page.getByRole("button", { name: "Google 翻譯" }).click();
-  await expect(field(page, "中文意思")).toHaveValue("【譯】推し活");
-  await expect(field(page, "例句中文（選填）")).toHaveValue(
-    "【譯】週末は推し活で忙しい。",
-  );
+  await expect(field(page, "中文意思")).toHaveValue(`【譯】${writing}`);
+  await expect(field(page, "例句中文（選填）")).toHaveValue(`【譯】${example}`);
   await expect(page.getByText("Google 翻譯結果，請確認後再新增")).toBeVisible();
   await shotPair(page, "manual-translated");
   await page.getByRole("button", { name: "新增卡片" }).click();
   await expect(page.getByText("✓ 已加入")).toBeVisible();
   await shotPair(page, "manual-added");
   await page.getByRole("link", { name: "查看卡片" }).click();
-  await expect(page.getByRole("heading", { name: "推し活", exact: true })).toBeVisible();
-  await expect(page.getByText("【譯】推し活")).toBeVisible();
-  await expect(page.getByText("週末は推し活で忙しい。", { exact: true })).toBeVisible();
-  await expect(page.getByText("【譯】週末は推し活で忙しい。")).toBeVisible();
+  await expect(page.getByRole("heading", { name: writing, exact: true })).toBeVisible();
+  await expect(page.getByText(`【譯】${writing}`)).toBeVisible();
+  await expect(page.getByText(example, { exact: true })).toBeVisible();
+  await expect(page.getByText(`【譯】${example}`)).toBeVisible();
   await expect(page.getByText("查 1")).toBeVisible();
 
   // Acceptance 11: each translate press is logged.

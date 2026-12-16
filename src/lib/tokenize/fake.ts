@@ -18,8 +18,13 @@ const ENTRIES: readonly Entry[] = [
     partOfSpeech: "動詞,自立",
     reading: "アキラメル",
   },
-  // R1.6: a word outside the dictionary fixture whose reading IPADIC knows.
-  { surface: "推し活", lemma: "推し活", partOfSpeech: "名詞,一般", reading: "オシカツ" },
+  // R1.6: a synthetic kanji word that stays a miss with a full JMdict import.
+  {
+    surface: "霞鯨縫",
+    lemma: "霞鯨縫",
+    partOfSpeech: "名詞,一般",
+    reading: "カスミクジラヌイ",
+  },
   // R8: the flight sentences exercise homographs and surface readings.
   { surface: "明日", lemma: "明日", partOfSpeech: "名詞,副詞可能", reading: "アシタ" },
   { surface: "便", lemma: "便", partOfSpeech: "名詞,一般", reading: "ビン" },
