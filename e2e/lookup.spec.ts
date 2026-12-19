@@ -20,7 +20,9 @@ test("matches a saved card before AI and badges lookup counts", async ({ page })
   await page.goto("/");
   await page.getByLabel("日文").fill("あきら");
   await expect(page.getByRole("option", { name: /諦める/ })).toBeVisible();
-  await expect(page.getByText("沒有想要的？用 AI 解析")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "沒有想要的？用 AI 解析「あきら」", exact: true }),
+  ).toBeVisible();
   await expect(page.getByText("常查未收藏")).toHaveCount(0);
   await expect(page.getByText("已查")).toHaveCount(0);
   await shotPair(page, "lookup-matches");
@@ -41,6 +43,9 @@ test("matches a saved card before AI and badges lookup counts", async ({ page })
   await expect(page).toHaveURL("/");
   await page.getByLabel("日文").fill("ぬぺぽぴ");
   await expect(page.getByText("沒有符合的卡片，字典也查不到")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "用 AI 解析", exact: true }),
+  ).toBeVisible();
   await shotPair(page, "lookup-no-match");
   await page.getByLabel("日文").press("Enter");
   await expect(page.getByText("解析完成：ぬぺぽぴ")).toBeVisible();

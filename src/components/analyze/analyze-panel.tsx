@@ -119,6 +119,11 @@ export function AnalyzePanel({
   const busy = pending || preparing || opening || translating;
   const visibleLookup = showLookup && lookupResult?.query === input ? lookupResult : null;
   const visibleMatches = visibleLookup?.result.matches ?? null;
+  const noLookupHits =
+    visibleLookup !== null &&
+    !visibleLookup.result.dictionary.length &&
+    !visibleLookup.result.matches.length &&
+    !lookupError;
 
   useEffect(() => {
     if (pending) {
@@ -417,13 +422,15 @@ export function AnalyzePanel({
                 ))}
               </>
             ) : null}
-            {visibleLookup &&
-            !visibleLookup.result.dictionary.length &&
-            !visibleMatches?.length &&
-            !lookupError ? (
+            {noLookupHits ? (
               <>
                 <p className="bg-muted px-3 py-3 text-sm">沒有符合的卡片，字典也查不到</p>
-                <ManualCardRow key={input.trim()} word={input} disabled={busy} />
+                <ManualCardRow
+                  key={input.trim()}
+                  word={input}
+                  disabled={busy}
+                  onRequestAi={requestAi}
+                />
               </>
             ) : null}
             {visibleMatches?.length ? (
@@ -464,7 +471,7 @@ export function AnalyzePanel({
                 </div>
               </>
             ) : null}
-            {visibleLookup ? (
+            {visibleLookup && !noLookupHits ? (
               <button
                 type="button"
                 className="w-full border-t px-3 py-3 text-left text-sm font-medium"

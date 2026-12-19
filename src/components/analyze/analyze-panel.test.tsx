@@ -7,7 +7,11 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AnalyzePanel } from "@/components/analyze/analyze-panel";
 import { analyzeInput, saveSuggestedCards, translateToJapanese } from "@/lib/ai/actions";
 import type { TranslateActionState } from "@/lib/ai/view";
-import { saveDictionaryCard, type DictionaryCardState } from "@/lib/dictionary/actions";
+import {
+  saveDictionaryCard,
+  saveManualCard,
+  type DictionaryCardState,
+} from "@/lib/dictionary/actions";
 import { lookupUnmatchedSpans, matchLocalSentence } from "@/lib/analyze/actions";
 import {
   openLookupCard,
@@ -89,13 +93,62 @@ test.each([{ isComposing: true }, { keyCode: 229 }])(
     const input = renderLookup("ぬぺぽぴ");
     await finishDebounce();
     expect(screen.getByText("沒有符合的卡片，字典也查不到")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "手動建卡（不用 AI）" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "手動建卡" })).toBeTruthy();
 
     expect(fireEvent.keyDown(input, { key: "Enter", ...imeEvent })).toBe(true);
     expect(HTMLFormElement.prototype.requestSubmit).not.toHaveBeenCalled();
     expect(analyzeInput).not.toHaveBeenCalled();
   },
 );
+
+test("keeps the AI action below the manual form and restores both buttons on cancel", async () => {
+  vi.mocked(searchLookup).mockResolvedValue({ matches: [], dictionary: [] });
+  renderLookup("ぬぺぽぴ");
+  await finishDebounce();
+
+  const manualButton = { name: "手動建卡" };
+  const aiButton = { name: "用 AI 解析" };
+  const quietAiButton = { name: "改用 AI 解析" };
+  expect(screen.getByRole("button", aiButton)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", manualButton));
+
+  const form = screen.getByRole("form", manualButton);
+  const quietAi = screen.getByRole("button", quietAiButton);
+  expect(form.compareDocumentPosition(quietAi)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(screen.queryByRole("button", aiButton)).toBeNull();
+
+  fireEvent.click(screen.getByRole("button", { name: "取消" }));
+  expect(screen.queryByRole("form", manualButton)).toBeNull();
+  expect(screen.queryByRole("button", quietAiButton)).toBeNull();
+  expect(screen.getByRole("button", manualButton)).toBeTruthy();
+  expect(screen.getByRole("button", aiButton)).toBeTruthy();
+});
+
+test("requests AI on Enter when the lookup has no matches", async () => {
+  vi.mocked(searchLookup).mockResolvedValue({ matches: [], dictionary: [] });
+  const input = renderLookup("ぬぺぽぴ");
+  await finishDebounce();
+
+  expect(fireEvent.keyDown(input, { key: "Enter" })).toBe(false);
+  expect(HTMLFormElement.prototype.requestSubmit).toHaveBeenCalledOnce();
+});
+
+test.each([
+  ["added", "✓ 已加入"],
+  ["duplicate", "已經有這張卡"],
+] as const)("keeps AI available after a manual card is %s", async (status, message) => {
+  vi.mocked(searchLookup).mockResolvedValue({ matches: [], dictionary: [] });
+  vi.mocked(saveManualCard).mockResolvedValue({ status, cardId: "manual-card" });
+  renderLookup("ぬぺぽぴ");
+  await finishDebounce();
+  fireEvent.click(screen.getByRole("button", { name: "手動建卡" }));
+  const form = screen.getByRole("form", { name: "手動建卡" });
+  await act(async () => fireEvent.submit(form));
+
+  expect(screen.getByRole("status").textContent).toContain(message);
+  fireEvent.click(screen.getByRole("button", { name: "改用 AI 解析" }));
+  expect(HTMLFormElement.prototype.requestSubmit).toHaveBeenCalledOnce();
+});
 
 test("leaves IME arrow keys to the input method without moving the selection", async () => {
   vi.mocked(searchLookup).mockResolvedValue({ matches: [savedMatch], dictionary: [] });

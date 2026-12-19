@@ -323,6 +323,28 @@
         gap: 8px;
         flex-wrap: wrap;
       }
+      .lookup-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        padding: 12px 12px 4px;
+      }
+      .usage-hint {
+        margin: 0;
+        padding: 0 12px 12px;
+        color: var(--sub);
+        font-size: 12px;
+        text-align: right;
+        white-space: nowrap;
+      }
+      .quiet-action {
+        width: 100%;
+        border: 0;
+        background: var(--surface);
+        color: var(--ink);
+        font-family: inherit;
+        text-align: left;
+      }
       .hint {
         font-size: 13px;
         color: var(--sub);
@@ -374,7 +396,7 @@
     </div>
     <script>
       const STATES = [
-        ["D6", "D6 字典也查不到（新增入口）"],
+        ["D6", "D6 字典也查不到（方案 A）"],
         ["M1", "M1 手動表單"],
         ["M1b", "M1 讀音斷不出（留空）"],
         ["M2", "M2 翻譯中"],
@@ -383,6 +405,7 @@
         ["M5", "M5 中文意思空白"],
         ["M6", "M6 已加入"],
         ["M7", "M7 已經有這張卡"],
+        ["AI", "AI 解析中"],
         ["D5", "D5 AI 失敗（同一個表單）"],
       ];
       let state = "D6";
@@ -439,22 +462,25 @@
       }
 
       function dropdown() {
+        const quietAi =
+          '<button class="opt quiet-action" data-go="AI">改用 AI 解析</button>';
+        if (state === "AI") return '<div role="status" class="hint">解析中…</div>';
         if (state === "D6")
-          return `<div class="drop"><div class="empty">沒有符合的卡片，字典也查不到</div><div class="opt" data-go="M1">手動建卡（不用 AI）</div><div class="opt">用 AI 解析（會呼叫 AI，計入用量）</div></div>`;
+          return `<div class="drop"><div class="empty">沒有符合的卡片，字典也查不到</div><div class="lookup-actions"><button class="btn o" data-go="M1">手動建卡</button><button class="btn" data-go="AI">用 AI 解析</button></div><p class="usage-hint">會呼叫 AI，計入用量</p></div>`;
         if (state === "D5")
           return `<div class="drop"><div class="sec">沒有符合的卡片 · 字典 JMdict</div><div class="row"><div class="t"><div class="h">忖度<span class="r">そんたく</span><span class="tag">常用</span></div><div class="g">名詞・する動詞・surmise; conjecture</div></div></div>${form()}<div class="opt">用 AI 解析（會呼叫 AI，計入用量）</div></div>`;
         const row = (right) =>
           `<div class="row"><div class="t"><div class="h">${WORD.w}<span class="r">${WORD.r}</span></div><div class="g">手動建立</div></div>${right}</div>`;
         if (state === "M6")
-          return `<div class="drop"><div class="empty">沒有符合的卡片，字典也查不到</div>${row('<span class="done">✓ 已加入<a href="#">查看卡片</a></span>')}</div>`;
+          return `<div class="drop"><div class="empty">沒有符合的卡片，字典也查不到</div>${row('<span class="done">✓ 已加入<a href="#">查看卡片</a></span>')}${quietAi}</div>`;
         if (state === "M7")
-          return `<div class="drop"><div class="empty">沒有符合的卡片，字典也查不到</div>${row('<span class="done">已經有這張卡<a href="#">查看</a></span>')}</div>`;
-        return `<div class="drop"><div class="empty">沒有符合的卡片，字典也查不到</div>${form()}<div class="opt">用 AI 解析（會呼叫 AI，計入用量）</div></div>`;
+          return `<div class="drop"><div class="empty">沒有符合的卡片，字典也查不到</div>${row('<span class="done">已經有這張卡<a href="#">查看</a></span>')}${quietAi}</div>`;
+        return `<div class="drop"><div class="empty">沒有符合的卡片，字典也查不到</div>${form()}${quietAi}</div>`;
       }
 
       function notes() {
         const map = {
-          D6: "新增「手動建卡（不用 AI）」選項，排在「用 AI 解析」上面。",
+          D6: "「手動建卡」與「用 AI 解析」並排等寬，下方單行顯示用量提示。",
           M1: "寫法帶入輸入框文字；讀音由本機斷詞帶入平假名（全假名就直接轉）。🔊 念讀音。",
           M1b: "斷詞有一段沒有讀音 → 讀音留空，自己填。讀音空白時 🔊 改念寫法。",
           M2: "同一個請求翻譯寫法與例句（ja → zh-TW）。其他欄位仍可編輯。",
@@ -463,6 +489,7 @@
           M5: "必填空白不送出。讀音空白時顯示「請填寫讀音」。",
           M6: "表單收起，查詢次數記 1；例句存成第一個例句與情境。",
           M7: "去重命中（辭書形加讀音），不建立、不合併例句。",
+          AI: "按「用 AI 解析」或「改用 AI 解析」後，沿用現有解析流程。",
           D5: "R1.5 的 AI 失敗表單換成同一個元件：多了例句和 Google 翻譯，中文意思以英文釋義當提示。",
         };
         return `<div class="note">${map[state]}</div>`;

@@ -129,4 +129,19 @@
   html {
     @apply font-sans;
   }
+  :where(
+    button:not(:disabled),
+    [role="button"]:not([aria-disabled="true"]),
+    [role="option"],
+    [role="tab"],
+    label[for],
+    summary,
+    select
+  ) {
+    cursor: pointer;
+  }
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
 }

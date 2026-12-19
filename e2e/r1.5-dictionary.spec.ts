@@ -144,7 +144,7 @@ test.describe("JMdict lookup", () => {
     await input.fill("ぬぺぽぴ");
     await expect(page.getByText("沒有符合的卡片，字典也查不到")).toBeVisible();
     await expect(page.getByRole("button", { name: "送出", exact: true })).toHaveCount(0);
-    await page.getByRole("button", { name: /^用 AI 解析/ }).click();
+    await page.getByRole("button", { name: "用 AI 解析", exact: true }).click();
     await page.getByRole("button", { name: "收藏：ぬぺぽぴ" }).click();
     await expect(page.getByText("✓ 已收藏")).toBeVisible();
     await expect(page.getByRole("checkbox")).toHaveCount(0);

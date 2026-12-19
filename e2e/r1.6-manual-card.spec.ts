@@ -37,9 +37,13 @@ test("creates a card by hand with Google Translate when the dictionary has nothi
   // Acceptance 1–2: D6 offers manual entry, and kana fills the reading.
   await input.fill("ぬぺぽぴ");
   await expect(page.getByText("沒有符合的卡片，字典也查不到")).toBeVisible();
-  await expect(page.getByRole("button", { name: /^用 AI 解析/ })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "用 AI 解析", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("會呼叫 AI，計入用量", { exact: true })).toBeVisible();
   await shotPair(page, "manual-entry");
-  await page.getByRole("button", { name: "手動建卡（不用 AI）" }).click();
+  await page.getByRole("button", { name: "手動建卡", exact: true }).click();
+  await expect(page.getByRole("button", { name: "改用 AI 解析" })).toBeVisible();
   await expect(field(page, "寫法")).toHaveValue("ぬぺぽぴ");
   await expect(field(page, "讀音")).toHaveValue("ぬぺぽぴ");
   await expect(field(page, "中文意思")).toHaveValue("");
@@ -65,7 +69,7 @@ test("creates a card by hand with Google Translate when the dictionary has nothi
   const reading = "かすみくじらぬい";
   const example = `週末は${writing}で忙しい。`;
   await input.fill(writing);
-  await page.getByRole("button", { name: "手動建卡（不用 AI）" }).click();
+  await page.getByRole("button", { name: "手動建卡", exact: true }).click();
   await expect(field(page, "讀音")).toHaveValue(reading);
 
   // Acceptance 9: speak buttons follow their fields.
@@ -87,6 +91,7 @@ test("creates a card by hand with Google Translate when the dictionary has nothi
   await shotPair(page, "manual-translated");
   await page.getByRole("button", { name: "新增卡片" }).click();
   await expect(page.getByText("✓ 已加入")).toBeVisible();
+  await expect(page.getByRole("button", { name: "改用 AI 解析" })).toBeVisible();
   await shotPair(page, "manual-added");
   await page.getByRole("link", { name: "查看卡片" }).click();
   await expect(page.getByRole("heading", { name: writing, exact: true })).toBeVisible();
@@ -130,7 +135,7 @@ test("a duplicate manual card links to the existing one", async ({ page }) => {
   await signIn(page, email);
   await page.goto("/");
   await page.getByRole("textbox", { name: "日文" }).fill("ぽぽぬぺ");
-  await page.getByRole("button", { name: "手動建卡（不用 AI）" }).click();
+  await page.getByRole("button", { name: "手動建卡", exact: true }).click();
   await field(page, "中文意思").fill("重複測試");
 
   // Acceptance 8: the card appears (e.g. from another tab) before this form saves.
@@ -158,6 +163,7 @@ test("a duplicate manual card links to the existing one", async ({ page }) => {
 
   await page.getByRole("button", { name: "新增卡片" }).click();
   await expect(page.getByText("已經有這張卡")).toBeVisible();
+  await expect(page.getByRole("button", { name: "改用 AI 解析" })).toBeVisible();
   await expect(page.getByRole("link", { name: "查看", exact: true })).toHaveAttribute(
     "href",
     /\/cards\/[\w-]+\?from=%2F$/,
