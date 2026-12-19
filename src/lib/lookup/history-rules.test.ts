@@ -5,6 +5,7 @@ import {
   classifyLookup,
   formatHistoryDay,
   formatHistoryTime,
+  historyRowHref,
   parseHistoryKind,
 } from "./history-rules";
 
@@ -61,4 +62,13 @@ test("cursor condition keeps timestamp precision and advances through tied IDs",
   expect(buildHistoryCursorCondition({ lastLookedUpAt, id })).toBe(
     `last_looked_up_at.lt.${lastLookedUpAt},and(last_looked_up_at.eq.${lastLookedUpAt},id.gt.${id})`,
   );
+});
+
+test("links history rows to a single card, filtered library, or replay", () => {
+  expect(historyRowHref("生", ["a"], "vocab")).toBe(
+    "/cards/a?from=%2Fhistory%3Fkind%3Dvocab",
+  );
+  expect(historyRowHref("生", ["a"], "all")).toBe("/cards/a?from=%2Fhistory");
+  expect(historyRowHref("生", ["a", "b"], "vocab")).toBe("/cards?q=%E7%94%9F&type=vocab");
+  expect(historyRowHref("生", [], "vocab")).toBe("/?q=%E7%94%9F");
 });

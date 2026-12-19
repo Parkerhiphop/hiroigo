@@ -58,14 +58,12 @@ export function prepareSuggestion(
 
 export function markSaved<T extends { dedupeKey: string }>(
   suggestions: readonly T[],
-  savedKeys: ReadonlySet<string>,
-): Array<T & { saved: boolean }> {
-  const seen = new Set(savedKeys);
-  return suggestions.map((suggestion) => {
-    const saved = seen.has(suggestion.dedupeKey);
-    if (!saved) seen.add(suggestion.dedupeKey);
-    return { ...suggestion, saved };
-  });
+  savedCards: ReadonlyMap<string, string>,
+): Array<T & { cardId: string | null }> {
+  return suggestions.map((suggestion) => ({
+    ...suggestion,
+    cardId: savedCards.get(suggestion.dedupeKey) ?? null,
+  }));
 }
 
 function headlineOf(card: {

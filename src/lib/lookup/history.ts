@@ -84,7 +84,7 @@ export type HistoryLookup = RecentLookup & {
   count: number;
   lastLookedUpAt: string;
   reading: string;
-  saved: boolean;
+  cardIds: string[];
 };
 export type HistoryPage = { rows: HistoryLookup[]; nextCursor: HistoryCursor | null };
 
@@ -109,7 +109,7 @@ export async function readLookupHistory(
   if (cursor) query = query.or(buildHistoryCursorCondition(cursor));
 
   const [cards, result] = await Promise.all([
-    readSavedMatcher(supabase),
+    readSavedMatcher(supabase, true),
     kind === "unsaved"
       ? selectAll(query, [
           { column: "last_looked_up_at", ascending: false },
@@ -135,7 +135,7 @@ export async function readLookupHistory(
       text: row.text,
       label: row.label,
       reading: row.label === "單字" ? row.reading_key : "",
-      saved: cards(row).length > 0,
+      cardIds: cards(row),
       count: row.lookup_count,
       lastLookedUpAt: row.last_looked_up_at,
     })),
@@ -163,10 +163,10 @@ async function resolveLookups<Row extends LookupRow>(supabase: AppClient, data: 
   return { lookups, error };
 }
 
-export async function readSavedMatcher(supabase: AppClient) {
+export async function readSavedMatcher(supabase: AppClient, includeSentences = false) {
   const cards = await selectAll(
     supabase.from("card").select("id, type, lemma, dedupe_key"),
     [{ column: "id" }],
   );
-  return cards.error ? null : savedLookupMatcher(cards.data);
+  return cards.error ? null : savedLookupMatcher(cards.data, includeSentences);
 }

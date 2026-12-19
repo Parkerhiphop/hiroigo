@@ -205,44 +205,62 @@ test("discards a late response for an older query", async () => {
   expect(screen.getByText("沒有符合的卡片，字典也查不到")).toBeTruthy();
 });
 
-test("saves one suggested card and replaces its plus with the saved status", async () => {
-  vi.mocked(analyzeInput).mockResolvedValue({
-    status: "ok",
-    view: {
-      sourceId: "test-source",
-      summaryZh: "解析完成",
-      words: [],
-      grammarPoints: [],
-      corrections: [],
-      register: null,
-      suggestions: ["試験", "昨日、映画を見ました。"].map((headline, index) => ({
-        index,
-        type: index ? "sentence" : "vocab",
-        typeLabel: index ? "句子" : "單字",
-        headline,
-        reading: "",
-        meaningZh: "測試",
-        notes: "",
-        spoken: headline,
-        saved: false,
-      })),
-    },
-  });
-  vi.mocked(saveSuggestedCards).mockResolvedValue({ status: "saved" });
-  const { container } = render(<AnalyzePanel />);
-  fireEvent.change(screen.getByRole("textbox", { name: "日文" }), {
-    target: { value: "試験" },
-  });
-  vi.mocked(searchLookup).mockResolvedValue({ matches: [], dictionary: [] });
-  await finishDebounce();
-  await act(async () => fireEvent.submit(container.querySelector("form")!));
-  expect(screen.queryByRole("checkbox")).toBeNull();
-  const sentence = screen.getByRole("button", { name: "收藏：昨日、映画を見ました。" });
-  await act(async () => fireEvent.submit(sentence.closest("form")!));
-  expect(vi.mocked(saveSuggestedCards).mock.calls[0]?.[1].getAll("index")).toEqual(["1"]);
-  expect(screen.getByText("✓ 已收藏")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "收藏：試験" })).toBeTruthy();
-});
+test.each([
+  ["saved", "✓ 已加入", "查看卡片"],
+  ["duplicate", "已經有這張卡", "查看"],
+] as const)(
+  "links a %s suggestion after retrying a failed save",
+  async (status, label, link) => {
+    vi.mocked(analyzeInput).mockResolvedValue({
+      status: "ok",
+      view: {
+        sourceId: "test-source",
+        summaryZh: "解析完成",
+        words: [],
+        grammarPoints: [],
+        corrections: [],
+        register: null,
+        suggestions: ["試験", "昨日、映画を見ました。"].map((headline, index) => ({
+          index,
+          type: index ? "sentence" : "vocab",
+          typeLabel: index ? "句子" : "單字",
+          headline,
+          reading: "",
+          meaningZh: "測試",
+          notes: "",
+          spoken: headline,
+          cardId: null,
+        })),
+      },
+    });
+    vi.mocked(saveSuggestedCards)
+      .mockResolvedValueOnce({ status: "error", message: "卡片沒有存成功。" })
+      .mockResolvedValue({ status, cardId: "sentence-card" });
+    const { container } = render(<AnalyzePanel />);
+    fireEvent.change(screen.getByRole("textbox", { name: "日文" }), {
+      target: { value: "試験" },
+    });
+    vi.mocked(searchLookup).mockResolvedValue({ matches: [], dictionary: [] });
+    await finishDebounce();
+    await act(async () => fireEvent.submit(container.querySelector("form")!));
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    const sentence = screen.getByRole("button", { name: "收藏：昨日、映画を見ました。" });
+    await act(async () => fireEvent.submit(sentence.closest("form")!));
+    expect(screen.getByRole("alert").textContent).toContain("卡片沒有存成功。");
+    const retry = screen.getByRole("button", { name: "收藏：昨日、映画を見ました。" });
+    expect((retry as HTMLButtonElement).disabled).toBe(false);
+    await act(async () => fireEvent.submit(retry.closest("form")!));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(vi.mocked(saveSuggestedCards).mock.calls[0]?.[1].getAll("index")).toEqual([
+      "1",
+    ]);
+    expect(screen.getByText(label)).toBeTruthy();
+    expect(screen.getByRole("link", { name: link }).getAttribute("href")).toBe(
+      "/cards/sentence-card?from=%2F",
+    );
+    expect(screen.getByRole("button", { name: "收藏：試験" })).toBeTruthy();
+  },
+);
 
 test("opens the prefilled manual form after a failed dictionary completion", async () => {
   const result = Promise.withResolvers<DictionaryCardState>();

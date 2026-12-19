@@ -32,15 +32,15 @@ describe("markSaved", () => {
     const cards = fakeAnalyzeOutput("x").suggestedCards.map((card, index) =>
       prepareSuggestion(card, index),
     );
-    const saved = new Set([cards[0]!.dedupeKey]);
+    const saved = new Map([[cards[0]!.dedupeKey, "card-id"]]);
     const marked = markSaved(cards, saved);
-    expect(marked.map((card) => card.saved)).toEqual([true, false, false]);
+    expect(marked.map((card) => card.cardId)).toEqual(["card-id", null, null]);
   });
 
-  test("treats a second copy of a new key as already taken", () => {
+  test("does not claim an unsaved duplicate has a card", () => {
     const card = prepareSuggestion(fakeAnalyzeOutput("x").suggestedCards[0]!, 0);
-    const marked = markSaved([card, { ...card, index: 1 }], new Set());
-    expect(marked.map((item) => item.saved)).toEqual([false, true]);
+    const marked = markSaved([card, { ...card, index: 1 }], new Map());
+    expect(marked.map((item) => item.cardId)).toEqual([null, null]);
   });
 });
 
@@ -49,18 +49,18 @@ describe("toAnalyzeView", () => {
     const response = fakeAnalyzeOutput("貼上的句子");
     response.result.register = { label: "不適用", noteZh: "" };
     response.result.grammarPoints[0]!.pattern = "〜わけにもいきません";
-    const view = toAnalyzeView("source-1", response, new Set());
+    const view = toAnalyzeView("source-1", response, new Map());
     expect(view.register).toBeNull();
     expect(view.grammarPoints[0]?.pattern).toBe("〜わけにはいかない");
     expect(view.summaryZh).toContain("貼上的句子");
-    expect(view.suggestions[0]?.saved).toBe(false);
+    expect(view.suggestions[0]?.cardId).toBeNull();
   });
 
   test("marks a suggestion saved when its dedupe key is already in the library", () => {
     const response = fakeAnalyzeOutput("生物");
     const key = prepareSuggestion(response.suggestedCards[0]!, 0).dedupeKey;
-    const view = toAnalyzeView("source-1", response, new Set([key]));
-    expect(view.suggestions[0]?.saved).toBe(true);
-    expect(view.suggestions[1]?.saved).toBe(false);
+    const view = toAnalyzeView("source-1", response, new Map([[key, "card-id"]]));
+    expect(view.suggestions[0]?.cardId).toBe("card-id");
+    expect(view.suggestions[1]?.cardId).toBeNull();
   });
 });

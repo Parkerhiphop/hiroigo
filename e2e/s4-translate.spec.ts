@@ -69,7 +69,7 @@ test("shows all registers at 390px, plays and copies each line, and saves a card
   await expect(page.getByRole("heading", { name: "最近查詢" })).toHaveCount(0);
 
   await page.getByRole("button", { name: "收藏：確認", exact: true }).click();
-  await expect(page.getByText("✓ 已收藏")).toBeVisible();
+  await expect(page.getByText("✓ 已加入")).toBeVisible();
   await page.goto("/cards");
   await page.getByRole("link", { name: /確認/ }).click();
   await expect(page.getByText(input, { exact: true })).toBeVisible();
@@ -79,7 +79,7 @@ test("shows all registers at 390px, plays and copies each line, and saves a card
   await expect(page.getByRole("textbox", { name: "輸入中文" })).toHaveValue(input);
   await expect(result).toHaveCount(0);
   await page.getByRole("button", { name: "翻成日文" }).click();
-  await expect(page.getByText("✓ 已收藏")).toBeVisible();
+  await expect(page.getByText("已經有這張卡")).toBeVisible();
 });
 
 test("displays separate interpretations and explains Taiwan slang", async ({ page }) => {

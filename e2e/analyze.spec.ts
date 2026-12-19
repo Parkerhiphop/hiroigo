@@ -28,7 +28,7 @@ test("paste a sentence and save only one suggested card", async ({ page }) => {
   await expect(page.getByText("改成 見ました")).toBeVisible();
   await expect(page.getByText("丁寧語")).toBeVisible();
 
-  await expect(page.getByText("✓ 已收藏")).toBeVisible();
+  await expect(page.getByText("已經有這張卡")).toBeVisible();
   await expect(page.getByRole("button", { name: "收藏：生物" })).toHaveCount(0);
   const grammar = page.getByRole("button", { name: "收藏：〜わけにはいかない" });
   const speak = page.getByRole("button", { name: "朗讀：〜わけにはいかない" });
@@ -37,7 +37,7 @@ test("paste a sentence and save only one suggested card", async ({ page }) => {
   await finishUtterance(page);
 
   await grammar.click();
-  await expect(page.getByText("✓ 已收藏")).toHaveCount(2);
+  await expect(page.getByText("✓ 已加入")).toBeVisible();
 
   await page.goto("/cards");
   await expect(page.getByRole("heading", { name: "生物", exact: true })).toHaveCount(1);

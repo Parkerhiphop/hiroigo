@@ -115,11 +115,8 @@ test("records lookups, filters by kind, and replays words and long input", async
     .filter({ has: page.getByText("諦める", { exact: true }) })
     .getByRole("link")
     .click();
-  await expect(page).toHaveURL(
-    (url) => url.pathname === "/" && url.searchParams.get("q") === "諦める",
-  );
-  await expect(input(page)).toHaveValue("諦める");
-  await expect(page.getByRole("option", { name: /諦める/ })).toBeVisible();
+  await expect(page).toHaveURL(/\/cards\/[a-f\d-]+\?from=%2Fhistory$/);
+  await expect(page.getByRole("link", { name: "← 查詢紀錄" })).toBeVisible();
 
   await page.goto("/history?kind=input");
   await rows(page).first().getByRole("link").click();

@@ -1,13 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useActionState, useContext, useState } from "react";
 
 import { ManualCardFields } from "@/components/analyze/manual-card-fields";
 import { TagSheet } from "@/components/cards/tag-sheet";
 import { Button } from "@/components/ui/button";
 import { LookupPatchContext } from "@/lib/lookup/use-lookup-index";
-import { cardHrefFromHome } from "@/lib/cards/back-link";
+import { SavedCardStatus } from "@/components/analyze/saved-card-status";
 import { applyCardTags } from "@/lib/cards/tag-actions";
 import { saveDictionaryCard } from "@/lib/dictionary/actions";
 import type { DictionaryMatch } from "@/lib/dictionary/lookup";
@@ -143,17 +142,10 @@ export function DictionaryRow({
             </p>
           </div>
           {saved ? (
-            <div
-              role="status"
-              className="flex shrink-0 flex-wrap gap-x-1.5 text-sm text-primary"
+            <SavedCardStatus
+              state={state.status === "added" ? "added" : "existing"}
+              cardId={state.cardId}
             >
-              <span>{state.status === "added" ? "✓ 已加入" : "已經有這張卡"}</span>
-              <Link
-                className="underline underline-offset-4"
-                href={cardHrefFromHome(state.cardId)}
-              >
-                {state.status === "added" ? "查看卡片" : "查看"}
-              </Link>
               {tagged ? (
                 <span>已加上「{tagged}」</span>
               ) : (
@@ -165,7 +157,7 @@ export function DictionaryRow({
                   加標籤
                 </button>
               )}
-            </div>
+            </SavedCardStatus>
           ) : !manual ? (
             <Button
               type="submit"

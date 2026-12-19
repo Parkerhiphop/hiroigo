@@ -4,6 +4,8 @@ import { getCardBackLink } from "./back-link";
 
 test.each([
   ["/", "/", "← 首頁"],
+  ["/history?kind=vocab", "/history?kind=vocab", "← 查詢紀錄"],
+  ["/history", "/history", "← 查詢紀錄"],
   ["/cards?tag=x", "/cards?tag=x", "← 卡片庫"],
   [undefined, "/cards", "← 卡片庫"],
   ["//evil.com", "/cards", "← 卡片庫"],

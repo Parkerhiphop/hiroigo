@@ -31,7 +31,7 @@ type OrchestrateInput<Output> = {
   provider: AiProvider;
   text: string;
   actor?: string;
-  lookupSavedKeys: (response: Output) => Promise<ReadonlySet<string>>;
+  lookupSavedCards: (response: Output) => Promise<ReadonlyMap<string, string>>;
   log: (usage: AiUsage | null) => Promise<void>;
   store: (output: Output) => Promise<string | null>;
 };
@@ -71,7 +71,11 @@ async function orchestrate<Output, View>(
   input: OrchestrateInput<Output>,
   config: Pick<AiCompletionRequest, "system" | "user" | "jsonSchema" | "task"> & {
     parse: (raw: string) => ParseResult<Output>;
-    toView: (sourceId: string, output: Output, savedKeys: ReadonlySet<string>) => View;
+    toView: (
+      sourceId: string,
+      output: Output,
+      savedCards: ReadonlyMap<string, string>,
+    ) => View;
     storeError: string;
   },
 ): Promise<AiResult<View>> {
@@ -90,12 +94,12 @@ async function orchestrate<Output, View>(
 
     const parsed = config.parse(completion.text);
     if (parsed.ok) {
-      const [sourceId, savedKeys] = await Promise.all([
+      const [sourceId, savedCards] = await Promise.all([
         input.store(parsed.data),
-        input.lookupSavedKeys(parsed.data),
+        input.lookupSavedCards(parsed.data),
       ]);
       if (!sourceId) return { ok: false, message: config.storeError };
-      return { ok: true, view: config.toView(sourceId, parsed.data, savedKeys) };
+      return { ok: true, view: config.toView(sourceId, parsed.data, savedCards) };
     }
 
     if (attempt === 0)

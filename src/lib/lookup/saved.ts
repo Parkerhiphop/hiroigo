@@ -7,10 +7,11 @@ type Lookup = {
   kind: string;
   lemma_key: string;
   reading_key: string;
+  text?: string;
 };
 
 /** Index the user's cards once for both history and focused review. */
-export function savedLookupMatcher(cards: readonly Card[]) {
+export function savedLookupMatcher(cards: readonly Card[], includeSentences = false) {
   const ids = new Set(cards.map((card) => card.id));
   const byKey = new Map(
     cards.map((card) => [`${card.type}:${card.dedupe_key}`, card.id]),
@@ -24,7 +25,12 @@ export function savedLookupMatcher(cards: readonly Card[]) {
     byLemma.set(lemma, matches);
   }
   return (lookup: Lookup): string[] => {
-    if (lookup.reading_key === INPUT_KEY || lookup.reading_key === SOURCE_KEY) return [];
+    if (lookup.reading_key === INPUT_KEY || lookup.reading_key === SOURCE_KEY) {
+      if (!includeSentences || lookup.text === undefined) return [];
+      const key = dedupeKeyForCard({ type: "sentence", text: lookup.text });
+      const id = byKey.get(`sentence:${key}`);
+      return id ? [id] : [];
+    }
     const matches = new Set<string>();
     if (lookup.card_id && ids.has(lookup.card_id)) matches.add(lookup.card_id);
     if (lookup.kind === "vocab" && !normalizeReading(lookup.reading_key)) {

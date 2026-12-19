@@ -23,6 +23,7 @@ import type { HistoryLookup, HistoryPage } from "@/lib/lookup/history";
 import {
   formatHistoryDay,
   formatHistoryTime,
+  historyRowHref,
   type HistoryKind,
 } from "@/lib/lookup/history-rules";
 
@@ -256,7 +257,7 @@ export function HistoryList({
                 <li key={id}>
                   <div className="flex items-center gap-2 px-3 py-2">
                     <Link
-                      href={`/?q=${encodeURIComponent(text)}`}
+                      href={historyRowHref(text, row.cardIds, kind)}
                       prefetch={false}
                       className="min-w-0 flex-1 text-sm hover:underline"
                     >
@@ -279,7 +280,7 @@ export function HistoryList({
                       <span className="mt-1 flex flex-wrap items-center gap-1.5">
                         <span className={badgeClass}>{label}</span>
                         <span className={badgeClass}>查 {count}</span>
-                        {kind !== "unsaved" && row.saved && (
+                        {kind !== "unsaved" && row.cardIds.length > 0 && (
                           <span className="text-xs text-muted-foreground">✓ 已收藏</span>
                         )}
                         {kind === "unsaved" && (

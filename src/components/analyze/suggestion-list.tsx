@@ -2,6 +2,7 @@
 
 import { useActionState, useContext, useState } from "react";
 
+import { SavedCardStatus } from "@/components/analyze/saved-card-status";
 import { SourceBadge } from "@/components/source-badge";
 import { RateControl, SpeakButton } from "@/components/tts/speak-button";
 import { Button } from "@/components/ui/button";
@@ -56,19 +57,23 @@ function SuggestionRow({
   const [state, saveAction, pending] = useActionState(
     async (previous: import("@/lib/ai/view").SaveActionState, form: FormData) => {
       const result = await saveSuggestedCards(previous, form);
-      if (result?.status === "saved") patch(result.patch);
+      if (result?.status === "saved" || result?.status === "duplicate")
+        patch(result.patch);
       return result;
     },
     null,
   );
-  const saved = suggestion.saved || state?.status === "saved";
+  const cardId =
+    state?.status === "saved" || state?.status === "duplicate"
+      ? state.cardId
+      : suggestion.cardId;
   return (
     <li className="rounded-2xl border px-4 py-3">
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 text-xs font-medium text-primary">
             <span>{suggestion.typeLabel}</span>
-            {marked && !saved ? <SourceBadge source="ai" /> : null}
+            {marked && !cardId ? <SourceBadge source="ai" /> : null}
           </p>
           <p lang="ja" className="mt-1 text-lg leading-snug break-words">
             {suggestion.headline}
@@ -86,10 +91,11 @@ function SuggestionRow({
           ) : null}
         </div>
         <SpeakButton text={suggestion.spoken} rate={rate} />
-        {saved ? (
-          <span role="status" className="shrink-0 text-sm text-primary">
-            ✓ 已收藏
-          </span>
+        {cardId ? (
+          <SavedCardStatus
+            state={state?.status === "saved" ? "added" : "existing"}
+            cardId={cardId}
+          />
         ) : (
           <form action={saveAction}>
             <input type="hidden" name="sourceId" value={sourceId} />

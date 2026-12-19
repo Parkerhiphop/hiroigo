@@ -41,7 +41,7 @@ export type SuggestionView = {
   meaningZh: string;
   notes: string;
   spoken: string;
-  saved: boolean;
+  cardId: string | null;
 };
 
 export type AnalyzeView = {
@@ -60,12 +60,16 @@ export type AnalyzeActionState =
 export type SaveActionState =
   | null
   | { status: "error"; message: string }
-  | { status: "saved"; patch?: import("@/lib/lookup/index-payload").LookupPatch };
+  | {
+      status: "saved" | "duplicate";
+      cardId: string;
+      patch?: import("@/lib/lookup/index-payload").LookupPatch;
+    };
 
 export function toAnalyzeView(
   sourceId: string,
   response: AnalyzeResponse,
-  savedKeys: ReadonlySet<string>,
+  savedCards: ReadonlyMap<string, string>,
 ): AnalyzeView {
   const register = response.result.register;
   return {
@@ -81,7 +85,7 @@ export function toAnalyzeView(
       register.label === "不適用" && !register.noteZh
         ? null
         : { label: register.label, noteZh: register.noteZh },
-    suggestions: toSuggestionViews(response.suggestedCards, savedKeys),
+    suggestions: toSuggestionViews(response.suggestedCards, savedCards),
   };
 }
 
@@ -96,25 +100,25 @@ export type TranslateActionState =
 export function toTranslateView(
   sourceId: string,
   response: TranslateResponse,
-  savedKeys: ReadonlySet<string>,
+  savedCards: ReadonlyMap<string, string>,
 ): TranslateView {
   return {
     sourceId,
     interpretations: response.interpretations,
     noteZh: response.noteZh,
-    suggestions: toSuggestionViews(response.suggestedCards, savedKeys),
+    suggestions: toSuggestionViews(response.suggestedCards, savedCards),
   };
 }
 
 function toSuggestionViews(
   cards: SuggestedCard[],
-  savedKeys: ReadonlySet<string>,
+  savedCards: ReadonlyMap<string, string>,
 ): SuggestionView[] {
   return markSaved(
     cards.map((card, index) => prepareSuggestion(card, index)),
-    savedKeys,
+    savedCards,
   ).map(
-    ({ index, type, typeLabel, headline, reading, meaningZh, notes, spoken, saved }) => ({
+    ({
       index,
       type,
       typeLabel,
@@ -123,7 +127,17 @@ function toSuggestionViews(
       meaningZh,
       notes,
       spoken,
-      saved,
+      cardId,
+    }) => ({
+      index,
+      type,
+      typeLabel,
+      headline,
+      reading,
+      meaningZh,
+      notes,
+      spoken,
+      cardId,
     }),
   );
 }

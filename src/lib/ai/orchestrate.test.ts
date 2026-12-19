@@ -51,7 +51,7 @@ describe("orchestrateAnalyze", () => {
     const result = await orchestrateAnalyze({
       provider,
       text: "生物",
-      lookupSavedKeys: async () => new Set(),
+      lookupSavedCards: async () => new Map(),
       log: async (entry) => {
         logs.push(entry);
       },
@@ -76,7 +76,7 @@ describe("orchestrateAnalyze", () => {
     const result = await orchestrateAnalyze({
       provider,
       text: "生物",
-      lookupSavedKeys: async () => new Set(),
+      lookupSavedCards: async () => new Map(),
       log: async (entry) => {
         logs.push(entry);
       },
@@ -95,7 +95,7 @@ describe("orchestrateAnalyze", () => {
     const result = await orchestrateAnalyze({
       provider,
       text: "生物",
-      lookupSavedKeys: async () => new Set(),
+      lookupSavedCards: async () => new Map(),
       log: async () => {},
       store: async () => {
         stored += 1;
@@ -116,7 +116,7 @@ describe("orchestrateAnalyze", () => {
     const result = await orchestrateAnalyze({
       provider,
       text: "生物",
-      lookupSavedKeys: async () => new Set(),
+      lookupSavedCards: async () => new Map(),
       log: async (entry) => {
         logs.push(entry);
       },

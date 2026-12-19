@@ -62,7 +62,7 @@ export async function analyzeInput(
     text,
     userPrompt: mode === "misses" ? analyzeMissesUserPrompt(text, misses) : undefined,
     actor: userId,
-    lookupSavedKeys: (response) => lookupSavedKeys(supabase, response.suggestedCards),
+    lookupSavedCards: (response) => lookupSavedCards(supabase, response.suggestedCards),
     log: (usage) =>
       logAnalyzeUsage(supabase, userId, usage, resolved.provider, "analyze"),
     store: (output) => storeSource(supabase, userId, text, "analyze", output),
@@ -103,7 +103,7 @@ export async function translateToJapanese(
     provider: resolved.provider,
     text,
     actor: userId,
-    lookupSavedKeys: (response) => lookupSavedKeys(supabase, response.suggestedCards),
+    lookupSavedCards: (response) => lookupSavedCards(supabase, response.suggestedCards),
     log: (usage) =>
       logAnalyzeUsage(supabase, userId, usage, resolved.provider, "translate"),
     store: (output) => storeSource(supabase, userId, text, "translate", output),
@@ -164,44 +164,37 @@ export async function saveSuggestedCards(
   }
 
   const outcome = await insertSuggestedCard(supabase, userId, deck.id, sourceId, card);
-  if (outcome === "error") return { status: "error", message: "卡片沒有存成功。" };
+  if (!outcome) return { status: "error", message: "卡片沒有存成功。" };
   revalidatePath("/");
   revalidatePath("/cards", "layout");
-  const { data: saved } = await supabase
-    .from("card")
-    .select("id")
-    .eq("dedupe_key", card.dedupeKey)
-    .maybeSingle();
   return {
-    status: "saved",
-    patch: saved
-      ? await readCardPatch(
-          supabase,
-          saved.id,
-          userId,
-          card.type === "grammar"
-            ? canonicalizeGrammarPattern(card.pattern)
-            : normalizeLemma(card.lemma),
-          card.type,
-        )
-      : undefined,
+    ...outcome,
+    patch: await readCardPatch(
+      supabase,
+      outcome.cardId,
+      userId,
+      card.type === "grammar"
+        ? canonicalizeGrammarPattern(card.pattern)
+        : normalizeLemma(card.lemma),
+      card.type,
+    ),
   };
 }
 
-async function lookupSavedKeys(
+async function lookupSavedCards(
   supabase: AppClient,
   cards: SuggestedCard[],
-): Promise<ReadonlySet<string>> {
+): Promise<ReadonlyMap<string, string>> {
   const keys = [
     ...new Set(cards.map((card, index) => prepareSuggestion(card, index).dedupeKey)),
   ];
-  if (keys.length === 0) return new Set();
+  if (keys.length === 0) return new Map();
   const { data, error } = await supabase
     .from("card")
-    .select("dedupe_key")
+    .select("id, dedupe_key")
     .in("dedupe_key", keys);
-  if (error) return new Set();
-  return new Set((data ?? []).map((row) => row.dedupe_key));
+  if (error) return new Map();
+  return new Map((data ?? []).map((row) => [row.dedupe_key, row.id]));
 }
 
 async function storeSource(
@@ -234,7 +227,7 @@ async function insertSuggestedCard(
   deckId: string,
   sourceId: string,
   card: PreparedSuggestion,
-): Promise<"saved" | "skipped" | "error"> {
+): Promise<{ status: "saved" | "duplicate"; cardId: string } | null> {
   const { data, error } = await supabase
     .from("card")
     .insert({
@@ -255,9 +248,17 @@ async function insertSuggestedCard(
     .select("id")
     .single();
 
-  if (error?.code === "23505") return "skipped";
-  if (error || !data) return "error";
-  if (!card.snippet) return "saved";
+  if (error?.code === "23505") {
+    const { data: existing, error: lookupError } = await supabase
+      .from("card")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("dedupe_key", card.dedupeKey)
+      .maybeSingle();
+    return lookupError || !existing ? null : { status: "duplicate", cardId: existing.id };
+  }
+  if (error || !data) return null;
+  if (!card.snippet) return { status: "saved", cardId: data.id };
 
   const { error: contextError } = await supabase.from("card_context").insert({
     user_id: userId,
@@ -267,8 +268,8 @@ async function insertSuggestedCard(
     translation: emptyToNull(card.translation),
     note: emptyToNull(card.contextNote),
   });
-  if (contextError) return "error";
-  return "saved";
+  if (contextError) return null;
+  return { status: "saved", cardId: data.id };
 }
 
 function emptyToNull(value: string): string | null {

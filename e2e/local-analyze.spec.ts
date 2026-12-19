@@ -141,7 +141,7 @@ testWithDictionary("matches cards locally before calling AI", async ({ page, adm
   await shotPair(page, "ai-fallback");
 
   await page.getByRole("button", { name: "收藏：ぐだぐだしてる" }).click();
-  await expect(page.getByText("✓ 已收藏")).toBeVisible();
+  await expect(page.getByText("✓ 已加入")).toBeVisible();
   await dictionaryHits.getByRole("button", { name: "加入卡片：場合" }).click();
   await expect(dictionaryHits.getByText("✓ 已加入")).toBeVisible();
 

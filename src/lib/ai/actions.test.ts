@@ -89,7 +89,7 @@ it("saves a translate suggestion with the Chinese input and best Japanese line a
     eq: vi.fn().mockReturnThis(),
     maybeSingle: vi.fn().mockResolvedValue({ data: null }),
   });
-  expect(await save()).toMatchObject({ status: "saved" });
+  expect(await save()).toMatchObject({ status: "saved", cardId: "card-id" });
   expect(insertContext).toHaveBeenCalledWith(
     expect.objectContaining({
       source_id: "source-id",
@@ -169,4 +169,31 @@ it("rejects overlong translation input before calling the provider", async () =>
   });
   expect(resolveAiProvider).not.toHaveBeenCalled();
   expect(db.from).not.toHaveBeenCalled();
+});
+
+it("returns the existing card ID when saving hits the dedupe constraint", async () => {
+  source("analyze", {
+    result: {
+      summaryZh: "解析完成。",
+      words: [],
+      grammarPoints: [],
+      corrections: [],
+      register: { label: "不適用", noteZh: "" },
+    },
+    suggestedCards: [suggestion],
+  });
+  const query = (data: unknown) => ({
+    select: vi.fn().mockReturnThis(),
+    eq: vi.fn().mockReturnThis(),
+    maybeSingle: vi.fn().mockResolvedValue({ data }),
+  });
+  db.from.mockReturnValueOnce(query({ id: "deck-id" }));
+  db.from.mockReturnValueOnce({
+    insert: vi.fn().mockReturnThis(),
+    select: vi.fn().mockReturnThis(),
+    single: vi.fn().mockResolvedValue({ error: { code: "23505" } }),
+  });
+  db.from.mockReturnValueOnce(query({ id: "existing-card" }));
+  db.from.mockReturnValueOnce(query(null));
+  expect(await save()).toMatchObject({ status: "duplicate", cardId: "existing-card" });
 });

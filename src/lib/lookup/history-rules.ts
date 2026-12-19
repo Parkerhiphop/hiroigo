@@ -76,3 +76,18 @@ export function formatHistoryDay(iso: string, now: Date): string {
 export function formatHistoryTime(iso: string): string {
   return timeFormat.format(new Date(iso));
 }
+
+export function historyRowHref(
+  text: string,
+  cardIds: readonly string[],
+  kind: HistoryKind,
+) {
+  if (cardIds.length === 1) {
+    const from = kind === "all" ? "/history" : `/history?kind=${kind}`;
+    return `/cards/${cardIds[0]}?${new URLSearchParams({ from })}`;
+  }
+  if (cardIds.length > 1) {
+    return `/cards?${new URLSearchParams({ q: text, type: "vocab" })}`;
+  }
+  return `/?q=${encodeURIComponent(text)}`;
+}

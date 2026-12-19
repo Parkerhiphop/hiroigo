@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { dedupeKeyForCard } from "@/lib/cards/dedupe";
+import { INPUT_KEY, SOURCE_KEY } from "./history-rules";
 import { savedLookupMatcher } from "./saved";
 
 const cards = [
@@ -40,4 +41,25 @@ test("dedupe keys must belong to the right card type", () => {
     },
   ]);
   expect(match(lookup("生", "なま"))).toEqual([]);
+});
+
+test("history can match resolved whole inputs to sentence cards without affecting review", () => {
+  const text = "雨が降りそうだから傘を持っていこう。";
+  const library = [
+    ...cards,
+    {
+      id: "sentence",
+      type: "sentence",
+      dedupe_key: dedupeKeyForCard({ type: "sentence", text }),
+    },
+  ];
+  const historyMatch = savedLookupMatcher(library, true);
+  const reviewMatch = savedLookupMatcher(library);
+  for (const key of [INPUT_KEY, SOURCE_KEY]) {
+    const row = lookup(key === INPUT_KEY ? text : "source-id", key);
+    expect(historyMatch({ ...row, text })).toEqual(["sentence"]);
+    expect(historyMatch({ ...row, text: "まだ收藏していない。" })).toEqual([]);
+    expect([row].flatMap(reviewMatch)).toEqual([]);
+    expect(reviewMatch({ ...row, text })).toEqual([]);
+  }
 });
