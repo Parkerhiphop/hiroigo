@@ -36,7 +36,7 @@ describe("history calendar", () => {
 });
 
 test("only accepts a recognized first kind", () => {
-  for (const kind of ["input", "vocab", "grammar"] as const) {
+  for (const kind of ["input", "vocab", "grammar", "unsaved"] as const) {
     expect(parseHistoryKind(kind)).toBe(kind);
     expect(parseHistoryKind([kind, "unknown"])).toBe(kind);
   }

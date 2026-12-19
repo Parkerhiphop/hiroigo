@@ -1,7 +1,8 @@
 import "server-only";
 
 import { quotePostgrestValue } from "@/lib/cards/search";
-import type { JlptLevel } from "@/lib/cards/tags";
+import { LOOKED_LABEL, type ReviewFocus } from "@/lib/review/focus";
+import { savedLookupMatcher } from "@/lib/lookup/saved";
 import { isCardType } from "@/lib/cards/types";
 import { templateFor } from "@/lib/review/faces";
 import {
@@ -55,8 +56,7 @@ export async function loadReviewOverview(now = new Date()) {
   };
 }
 
-/** Focused review: only cards with this tag, or at this JLPT level. */
-export type ReviewFocus = { tag: string } | { level: JlptLevel };
+export type { ReviewFocus } from "@/lib/review/focus";
 
 export async function loadReview(
   now = new Date(),
@@ -69,11 +69,11 @@ export async function loadReview(
   let cardQuery = supabase
     .from("card")
     .select(
-      "id, type, lemma, reading, pattern, text, meaning_zh, notes, created_at, source_id, audio_clip_id",
+      "id, type, lemma, reading, pattern, text, meaning_zh, notes, created_at, source_id, audio_clip_id, dedupe_key",
     );
   if (focus && "tag" in focus) {
     cardQuery = cardQuery.filter("tags", "cs", `{${quotePostgrestValue(focus.tag)}}`);
-  } else if (focus) {
+  } else if (focus && "level" in focus) {
     cardQuery = cardQuery.eq("jlpt_level", focus.level);
   }
 
@@ -121,16 +121,40 @@ export async function loadReview(
     return { ...empty, error: "複習沒有載入成功。" };
   }
 
-  return buildReviewPayload({
+  const match = savedLookupMatcher(cards.data);
+  const lookedIds = new Set(lookups.data.flatMap(match));
+  const looked = focus !== null && "looked" in focus;
+  const lookedCards = cards.data.filter((card) => lookedIds.has(card.id));
+  const payload = buildReviewPayload({
     now,
     newPerDay: deck.data?.new_per_day ?? 10,
-    cards: cards.data,
+    cards: looked ? lookedCards : cards.data,
     contexts: contexts.data ?? [],
     states: states.data ?? [],
     lookups: lookups.data ?? [],
     logs: logs.data ?? [],
-    focusLabel: focus ? ("tag" in focus ? focus.tag : `N${focus.level}`) : null,
+    focusLabel: focus
+      ? "tag" in focus
+        ? focus.tag
+        : "level" in focus
+          ? `N${focus.level}`
+          : LOOKED_LABEL
+      : null,
   });
+  if (looked && payload.focus) payload.focus.looked = true;
+  if (!focus) {
+    const stateByCard = new Map(
+      states.data.map((state) => [`${state.card_id}:${state.template}`, state]),
+    );
+    payload.lookedSummary = {
+      cardCount: lookedCards.length,
+      dueCount: lookedCards.filter((card) => {
+        const state = stateByCard.get(`${card.id}:${templateFor(card.type)}`);
+        return state && isDueToday(state, now);
+      }).length,
+    };
+  }
+  return payload;
 }
 
 export async function loadReviewSummary(now = new Date()): Promise<ReviewSummary | null> {

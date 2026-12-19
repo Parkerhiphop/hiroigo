@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getUserId } from "@/lib/supabase/session";
 
 const requestSchema = z.object({
-  kind: z.enum(["all", "input", "vocab", "grammar"]),
+  kind: z.enum(["all", "input", "vocab", "grammar", "unsaved"]),
   cursor: z.object({
     lastLookedUpAt: z.iso.datetime({ offset: true }),
     id: z.guid(),

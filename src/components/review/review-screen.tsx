@@ -347,7 +347,7 @@ function FocusHome({
   onStart,
 }: {
   payload: ReviewPayload;
-  focus: { label: string; all: StudyCard[] };
+  focus: { label: string; all: StudyCard[]; looked?: boolean };
   onStart: (scope: "due" | "all") => void;
 }) {
   return (
@@ -365,15 +365,19 @@ function FocusHome({
       </header>
       {focus.all.length === 0 ? (
         <div className="rounded-2xl border border-dashed px-4 py-10 text-center">
-          <p className="font-medium">這個範圍還沒有卡片</p>
+          <p className="font-medium">
+            {focus.looked ? "還沒有查過又收藏的卡" : "這個範圍還沒有卡片"}
+          </p>
           <p className="mt-2 text-sm text-muted-foreground">
-            到「卡片」選取幾張，加上「{focus.label}」標籤。
+            {focus.looked
+              ? "到查詢紀錄，把查過的字收藏起來。"
+              : `到「卡片」選取幾張，加上「${focus.label}」標籤。`}
           </p>
           <Link
-            href="/cards"
+            href={focus.looked ? "/history?kind=unsaved" : "/cards"}
             className="mt-3 inline-flex h-10 items-center rounded-lg border px-3 text-sm"
           >
-            去卡片
+            {focus.looked ? "去查詢紀錄" : "去卡片"}
           </Link>
         </div>
       ) : (
@@ -429,48 +433,59 @@ function FocusOption({
   );
 }
 
-function FocusSection({ options }: { options: FocusOptions }) {
+function FocusSection({
+  options,
+  looked,
+}: {
+  options: FocusOptions;
+  looked: NonNullable<ReviewPayload["lookedSummary"]>;
+}) {
   const levels = options.levels.filter(({ cardCount }) => cardCount > 0);
   return (
     <section aria-labelledby="focus-review" className="flex flex-col gap-2">
       <h2 id="focus-review" className="text-sm font-medium text-muted-foreground">
         重點複習
       </h2>
-      {options.tags.length === 0 && levels.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          在「卡片」選取幾張卡並加上標籤，例如「面試」，就能在這裡只複習它們。
-        </p>
-      ) : (
-        <ul className="flex flex-col overflow-hidden rounded-xl border">
-          {options.tags.slice(0, 8).map(({ tag, cardCount, dueCount }) => (
-            <li key={tag} className="border-b last:border-b-0">
+      <ul className="flex flex-col overflow-hidden rounded-xl border">
+        <li className="border-b last:border-b-0">
+          <Link
+            href="/review?looked=1"
+            className="flex min-h-12 items-center justify-between gap-3 px-3 py-2 hover:bg-muted/50"
+          >
+            <span className="font-medium">查過的卡</span>
+            <span className="shrink-0 text-sm text-muted-foreground">
+              {looked.dueCount} 到期 / {looked.cardCount} 張 ›
+            </span>
+          </Link>
+        </li>
+        {options.tags.slice(0, 8).map(({ tag, cardCount, dueCount }) => (
+          <li key={tag} className="border-b last:border-b-0">
+            <Link
+              href={`/review?${new URLSearchParams({ tag })}`}
+              className="flex min-h-12 items-center justify-between gap-3 px-3 py-2 hover:bg-muted/50"
+            >
+              <span className="font-medium wrap-anywhere">{tag}</span>
+              <span className="shrink-0 text-sm text-muted-foreground">
+                {dueCount} 到期 / {cardCount} 張 ›
+              </span>
+            </Link>
+          </li>
+        ))}
+        {levels.length > 0 && (
+          <li className="flex flex-wrap items-center gap-2 px-3 py-2">
+            <span className="mr-1 text-sm font-medium">N 級</span>
+            {levels.map(({ level, cardCount }) => (
               <Link
-                href={`/review?${new URLSearchParams({ tag })}`}
-                className="flex min-h-12 items-center justify-between gap-3 px-3 py-2 hover:bg-muted/50"
+                key={level}
+                href={`/review?level=${level}`}
+                className="inline-flex min-h-9 items-center rounded-full border px-3 text-sm hover:bg-muted/50"
               >
-                <span className="font-medium wrap-anywhere">{tag}</span>
-                <span className="shrink-0 text-sm text-muted-foreground">
-                  {dueCount} 到期 / {cardCount} 張 ›
-                </span>
+                N{level} · {cardCount}
               </Link>
-            </li>
-          ))}
-          {levels.length > 0 && (
-            <li className="flex flex-wrap items-center gap-2 px-3 py-2">
-              <span className="mr-1 text-sm font-medium">N 級</span>
-              {levels.map(({ level, cardCount }) => (
-                <Link
-                  key={level}
-                  href={`/review?level=${level}`}
-                  className="inline-flex min-h-9 items-center rounded-full border px-3 text-sm hover:bg-muted/50"
-                >
-                  N{level} · {cardCount}
-                </Link>
-              ))}
-            </li>
-          )}
-        </ul>
-      )}
+            ))}
+          </li>
+        )}
+      </ul>
     </section>
   );
 }
@@ -547,7 +562,12 @@ function Home({
           onExtra={onExtra}
         />
       )}
-      {focusOptions ? <FocusSection options={focusOptions} /> : null}
+      {focusOptions || payload.lookedSummary ? (
+        <FocusSection
+          options={focusOptions ?? { tags: [], levels: [] }}
+          looked={payload.lookedSummary ?? { cardCount: 0, dueCount: 0 }}
+        />
+      ) : null}
       {triageCount > 0 ? (
         <div className="flex items-center justify-between gap-3 rounded-2xl border px-4 py-3">
           <div>

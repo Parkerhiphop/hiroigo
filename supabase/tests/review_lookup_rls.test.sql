@@ -3,7 +3,7 @@
 -- bump_word_lookup increments atomically for the signed-in user.
 begin;
 
-select plan(41);
+select plan(44);
 
 insert into auth.users (
   instance_id, id, aud, role, email,
@@ -385,6 +385,25 @@ select throws_ok(
   '23503',
   'insert or update on table "word_lookup" violates foreign key constraint "word_lookup_card_same_user"',
   'a lookup cannot point at another user''s card'
+);
+
+select ok(
+  has_column_privilege('authenticated', 'public.word_lookup', 'card_id', 'UPDATE'),
+  'authenticated can update the card link'
+);
+
+select throws_ok(
+  $$ update public.word_lookup set card_id = current_setting('test.bob_card')::uuid
+     where lemma_key = '生物' $$,
+  '23503',
+  'insert or update on table "word_lookup" violates foreign key constraint "word_lookup_card_same_user"',
+  'alice cannot update her lookup to point to bob''s card'
+);
+
+select is_empty(
+  $$ update public.word_lookup set card_id = null
+     where user_id = '44444444-4444-4444-4444-444444444444' returning id $$,
+  'alice cannot update bob''s lookup'
 );
 
 select lives_ok(

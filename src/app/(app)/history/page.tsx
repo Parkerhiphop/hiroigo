@@ -33,8 +33,15 @@ export default async function LookupHistoryPage({
           ← 輸入
         </Link>
         <h1 className="font-display text-3xl tracking-tight">查詢紀錄</h1>
+        <Link
+          href="/review?looked=1"
+          prefetch={false}
+          className="inline-block text-sm text-primary hover:underline"
+        >
+          複習查過的卡 ›
+        </Link>
       </header>
-      {initial && (hasRows || kind !== "all") && (
+      {initial && (
         <nav aria-label="種類篩選" className="flex flex-wrap gap-1.5">
           {(Object.keys(HISTORY_KINDS) as HistoryKind[]).map((option) => (
             <Link
@@ -59,7 +66,7 @@ export default async function LookupHistoryPage({
           <p>查詢紀錄沒有載入成功。</p>
           <RetryHistory />
         </div>
-      ) : hasRows ? (
+      ) : hasRows || kind === "unsaved" ? (
         <HistoryList
           key={kind}
           kind={kind}

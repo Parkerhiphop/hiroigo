@@ -12,6 +12,8 @@ import {
   type HistoryCursor,
   type HistoryKind,
 } from "@/lib/lookup/history-rules";
+import { savedLookupMatcher } from "@/lib/lookup/saved";
+import { selectAll } from "@/lib/supabase/select-all";
 import type { Database } from "@/lib/supabase/database.types";
 
 type AppClient = SupabaseClient<Database>;
@@ -78,7 +80,12 @@ type LookupRow = Pick<
   "id" | "kind" | "lemma_key" | "reading_key"
 >;
 
-export type HistoryLookup = RecentLookup & { count: number; lastLookedUpAt: string };
+export type HistoryLookup = RecentLookup & {
+  count: number;
+  lastLookedUpAt: string;
+  reading: string;
+  saved: boolean;
+};
 export type HistoryPage = { rows: HistoryLookup[]; nextCursor: HistoryCursor | null };
 
 const PAGE_SIZE = 50;
@@ -90,35 +97,47 @@ export async function readLookupHistory(
 ): Promise<HistoryPage | null> {
   let query = supabase
     .from("word_lookup")
-    .select("id, kind, lemma_key, reading_key, lookup_count, last_looked_up_at")
-    .order("last_looked_up_at", { ascending: false })
-    .order("id")
-    .limit(PAGE_SIZE + 1);
+    .select("id, kind, lemma_key, reading_key, lookup_count, last_looked_up_at, card_id");
 
   if (kind === "input") query = query.in("reading_key", [INPUT_KEY, SOURCE_KEY]);
   if (kind === "grammar") query = query.eq("kind", "grammar");
-  if (kind === "vocab") {
+  if (kind === "vocab" || kind === "unsaved") {
     query = query
       .eq("kind", "vocab")
       .not("reading_key", "in", `(${INPUT_KEY},${SOURCE_KEY})`);
   }
   if (cursor) query = query.or(buildHistoryCursorCondition(cursor));
 
-  const { data, error } = await query;
-  if (error || !data) return null;
+  const [cards, result] = await Promise.all([
+    readSavedMatcher(supabase),
+    kind === "unsaved"
+      ? selectAll(query, [
+          { column: "last_looked_up_at", ascending: false },
+          { column: "id" },
+        ])
+      : query
+          .order("last_looked_up_at", { ascending: false })
+          .order("id")
+          .limit(PAGE_SIZE + 1),
+  ]);
+  if (!cards || result.error || !result.data) return null;
 
+  const data =
+    kind === "unsaved" ? result.data.filter((row) => !cards(row).length) : result.data;
   const page = data.slice(0, PAGE_SIZE);
   const { lookups, error: sourceError } = await resolveLookups(supabase, page);
   if (sourceError) return null;
 
   const last = page.at(-1);
   return {
-    rows: lookups.map(({ id, text, label, lookup_count, last_looked_up_at }) => ({
-      id,
-      text,
-      label,
-      count: lookup_count,
-      lastLookedUpAt: last_looked_up_at,
+    rows: lookups.map((row) => ({
+      id: row.id,
+      text: row.text,
+      label: row.label,
+      reading: row.label === "單字" ? row.reading_key : "",
+      saved: cards(row).length > 0,
+      count: row.lookup_count,
+      lastLookedUpAt: row.last_looked_up_at,
     })),
     nextCursor:
       last && data.length > PAGE_SIZE
@@ -142,4 +161,12 @@ async function resolveLookups<Row extends LookupRow>(supabase: AppClient, data: 
     return text ? [{ ...row, text, label: classifyLookup(row) }] : [];
   });
   return { lookups, error };
+}
+
+export async function readSavedMatcher(supabase: AppClient) {
+  const cards = await selectAll(
+    supabase.from("card").select("id, type, lemma, dedupe_key"),
+    [{ column: "id" }],
+  );
+  return cards.error ? null : savedLookupMatcher(cards.data);
 }

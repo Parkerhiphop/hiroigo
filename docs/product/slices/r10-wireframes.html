@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>R10 線稿：查過的字收藏成卡、專門複習</title>
+    <meta
+      name="claude:search"
+      content="R10 低擬真可點線稿。查詢紀錄頁的未收藏篩選、單筆和一次全部收藏成卡，以及複習頁的「查過的卡」重點複習，390px 和桌機兩種寬度並排。"
+    />
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #fafafa;
+        --surface: #fff;
+        --muted: #f1f1f1;
+        --line: #b5b5b5;
+        --frame: #555;
+        --ink: #2b2b2b;
+        --sub: #8a8a8a;
+        --bad: #b00020;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        font:
+          15px/1.5 system-ui,
+          "Hiragino Sans",
+          "PingFang TC",
+          sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        overflow-x: clip;
+      }
+      p,
+      h1,
+      h2 {
+        margin: 0;
+      }
+      button {
+        font: inherit;
+        cursor: pointer;
+      }
+      button:focus-visible,
+      a:focus-visible {
+        outline: 2px solid var(--frame);
+        outline-offset: 2px;
+      }
+      .top {
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--line);
+        background: var(--surface);
+      }
+      .top h1 {
+        font-size: 18px;
+        margin-bottom: 4px;
+      }
+      .top p {
+        color: var(--frame);
+        font-size: 13px;
+      }
+      .states {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 12px 20px;
+      }
+      .states button {
+        min-height: 36px;
+        border: 1px solid var(--line);
+        background: var(--surface);
+        border-radius: 999px;
+        padding: 4px 12px;
+        font-size: 13px;
+      }
+      .states button[aria-pressed="true"] {
+        background: var(--ink);
+        color: #fff;
+        border-color: var(--ink);
+      }
+      .note {
+        margin: 0 20px 12px;
+        padding: 10px 12px;
+        border: 1px dashed var(--line);
+        border-radius: 8px;
+        font-size: 13px;
+        color: var(--frame);
+        background: var(--surface);
+      }
+      .frames {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 20px;
+        padding: 0 20px 40px;
+        align-items: flex-start;
+      }
+      .frame {
+        border: 2px solid var(--frame);
+        border-radius: 14px;
+        background: var(--surface);
+        overflow: hidden;
+      }
+      .frame .cap {
+        font-size: 12px;
+        color: var(--sub);
+        padding: 6px 12px;
+        border-bottom: 1px solid var(--line);
+        background: var(--muted);
+      }
+      .phone {
+        width: 390px;
+        max-width: 100%;
+      }
+      .desk {
+        width: 860px;
+        max-width: 100%;
+        display: grid;
+        grid-template-columns: 160px minmax(0, 1fr);
+      }
+      .desk .cap {
+        grid-column: 1 / -1;
+      }
+      .side {
+        border-right: 1px solid var(--line);
+        padding: 14px 10px;
+        font-size: 13px;
+        color: var(--sub);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .side b {
+        color: var(--ink);
+      }
+      .screen {
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        max-width: 600px;
+      }
+      .tabs {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        border-top: 1px solid var(--line);
+        font-size: 12px;
+        text-align: center;
+        color: var(--sub);
+      }
+      .tabs span {
+        padding: 10px 0;
+      }
+      .tabs b {
+        color: var(--ink);
+      }
+      .back {
+        font-size: 13px;
+        color: var(--sub);
+      }
+      h1.t {
+        font-size: 26px;
+      }
+      .link {
+        font-size: 14px;
+        text-decoration: underline;
+        color: var(--ink);
+        background: none;
+        border: 0;
+        padding: 0;
+        text-align: left;
+      }
+      .chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .chip {
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 3px 12px;
+        font-size: 13px;
+        background: var(--surface);
+      }
+      .chip.on {
+        background: var(--ink);
+        color: #fff;
+        border-color: var(--ink);
+      }
+      .grp {
+        font-size: 13px;
+        color: var(--sub);
+        margin-top: 4px;
+      }
+      .list {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      .row:last-child {
+        border-bottom: 0;
+      }
+      .row .main {
+        flex: 1;
+      }
+      .w {
+        font-weight: 600;
+      }
+      .r {
+        color: var(--sub);
+        font-size: 13px;
+        margin-left: 6px;
+        font-weight: 400;
+      }
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--sub);
+        margin-top: 2px;
+      }
+      .badge {
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        padding: 0 5px;
+      }
+      .saved {
+        color: var(--frame);
+      }
+      .time {
+        font-size: 12px;
+        color: var(--sub);
+      }
+      .plus {
+        width: 44px;
+        height: 44px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--surface);
+        font-size: 20px;
+      }
+      .done {
+        font-size: 13px;
+        white-space: nowrap;
+      }
+      .done a {
+        margin-left: 4px;
+        color: var(--ink);
+      }
+      .sub {
+        padding: 8px 12px 12px;
+        border-bottom: 1px solid var(--line);
+        background: var(--muted);
+        font-size: 13px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .cand {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        align-items: center;
+        padding: 8px 10px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--surface);
+      }
+      .err {
+        color: var(--bad);
+        font-size: 13px;
+      }
+      .btn {
+        min-height: 40px;
+        border: 1px solid var(--ink);
+        border-radius: 8px;
+        background: var(--ink);
+        color: #fff;
+        padding: 6px 14px;
+      }
+      .btn.o {
+        background: var(--surface);
+        color: var(--ink);
+        border-color: var(--line);
+      }
+      .bar {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+      }
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .field span {
+        font-size: 12px;
+        color: var(--sub);
+      }
+      .field div {
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 6px 8px;
+        background: var(--surface);
+        min-height: 34px;
+      }
+      .dialog {
+        border: 2px solid var(--frame);
+        border-radius: 12px;
+        padding: 14px;
+        background: var(--surface);
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.15);
+      }
+      .dim {
+        opacity: 0.35;
+        pointer-events: none;
+      }
+      .empty {
+        border: 1px dashed var(--line);
+        border-radius: 10px;
+        padding: 26px 14px;
+        text-align: center;
+        font-size: 14px;
+        color: var(--sub);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        align-items: center;
+      }
+      .opt {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      .opt:last-child {
+        border-bottom: 0;
+      }
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+      }
+      .hl {
+        outline: 2px dashed var(--frame);
+        outline-offset: -2px;
+      }
+      .result {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 14px;
+        background: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="top">
+      <h1>R10 線稿：查過的字收藏成卡、專門複習</h1>
+      <p>
+        低擬真，假資料。點上面的狀態切換，或直接點畫面上的「＋」、篩選、按鈕。左邊
+        390px，右邊桌機。
+      </p>
+    </div>
+    <div class="states" id="states"></div>
+    <div class="note" id="note"></div>
+    <div class="frames">
+      <div class="frame phone">
+        <div class="cap">390px</div>
+        <div class="screen" id="p"></div>
+        <div class="tabs" id="pt"></div>
+      </div>
+      <div class="frame desk">
+        <div class="cap">桌機</div>
+        <div class="side" id="ds"></div>
+        <div class="screen" id="d"></div>
+      </div>
+    </div>
+    <script>
+      {
+        const STATES = [
+          ["H", "H 全部紀錄（已收藏標記）"],
+          ["U", "U1 未收藏"],
+          ["U2", "U2 儲存中"],
+          ["U3", "U3 已收藏"],
+          ["U4", "U4 多個條目"],
+          ["U5", "U5 字典查不到"],
+          ["U6", "U6 已經有這張卡"],
+          ["U7", "U7 儲存失敗"],
+          ["U0", "U0 沒有未收藏"],
+          ["B1", "B1 確認框"],
+          ["B2", "B2 批次收藏中"],
+          ["B3", "B3 批次結果"],
+          ["R", "R1 複習首頁"],
+          ["RF", "R2 查過的卡"],
+          ["R0", "R3 查過的卡：空"],
+        ];
+        const NOTES = {
+          H: "已收藏的單字、文法在次數旁加淡色「✓ 已收藏」。標題下方「複習查過的卡 ›」到 /review?looked=1。篩選列最後多一個「未收藏」。",
+          U: "?kind=unsaved：只列沒收藏的單字，解析和文法都不在。上方「全部收藏（N）」，N 是已載入的未收藏列數。每列右邊「＋」。",
+          U2: "按「＋」：先查 JMdict，一個條目就交給 AI 補中文意思再存。按鈕顯示「儲存中…」並停用。",
+          U3: "存好後「✓ 已收藏 查看」，列留在原位，重新整理後才從未收藏拿掉。word_lookup.card_id 連到新卡。",
+          U4: "字典有好幾個條目：列下方展開候選，點「選這個」後照 U2 存。",
+          U5: "字典查不到（或 AI 沒設定）：列下方展開 R1.6 的手動建卡表單，寫法和讀音已帶入。",
+          U6: "去重命中：不建新卡，顯示「已經有這張卡 查看」，一樣把 card_id 連上。",
+          U7: "失敗：列下方紅字，「＋」可以再按。",
+          U0: "沒有未收藏的單字時的空狀態，篩選列照常顯示。",
+          B1: "按「全部收藏（N）」先確認，提醒每個字會呼叫一次 AI。取消就什麼都不做。",
+          B2: "一個一個存，不並行。按鈕換成「收藏中 2 / 4」和「停止」。多條目、查不到、出錯的字跳過，留著「＋」。",
+          B3: "跑完或按停止後顯示結果。被跳過的列可以單筆處理。",
+          R: "複習首頁「重點複習」第一列加「查過的卡」，顯示到期數 / 張數，0 張也顯示。",
+          RF: "/review?looked=1 沿用現有重點複習畫面，標題「重點複習：查過的卡」。",
+          R0: "沒有查過又收藏的卡：空狀態加「去查詢紀錄」，到 /history?kind=unsaved。",
+        };
+        const UNSAVED = [
+          { w: "忖度", r: "そんたく", n: 3, t: "14:20" },
+          { w: "生", r: "なま", n: 2, t: "13:05" },
+          { w: "ぬぺぽぴ", r: "", n: 1, t: "11:48" },
+          { w: "曖昧", r: "あいまい", n: 1, t: "09:12" },
+        ];
+        let state = "H";
+
+        const $ = (id) => document.getElementById(id);
+        const go = (s) => {
+          state = s;
+          render();
+        };
+        const badge = (k) => `<span class="badge">${k}</span>`;
+
+        function histHeader(kind) {
+          const chips = [
+            ["all", "全部"],
+            ["input", "解析"],
+            ["vocab", "單字"],
+            ["grammar", "文法"],
+            ["unsaved", "未收藏"],
+          ]
+            .map(
+              ([k, l]) =>
+                `<button class="chip ${k === kind ? "on" : ""}" data-go="${k === "unsaved" ? "U" : "H"}">${l}</button>`,
+            )
+            .join("");
+          return `<a class="back">← 輸入</a><h1 class="t">查詢紀錄</h1><button class="link" data-go="RF">複習查過的卡 ›</button><div class="chips">${chips}</div>`;
+        }
+
+        function allRows() {
+          const rows = [
+            ["諦める", "あきらめる", "單字", 4, "15:02", true],
+            ["私は昨日、映画を見ました。", "", "解析", 1, "14:40", false],
+            ["忖度", "そんたく", "單字", 3, "14:20", false],
+            ["〜にもかかわらず", "", "文法", 2, "12:30", true],
+            ["生", "なま", "單字", 2, "13:05", false],
+          ];
+          return `<p class="grp">今天</p><div class="list">${rows
+            .map(
+              ([w, r, k, n, t, s]) =>
+                `<div class="row"><div class="main"><div class="w">${w}${r ? `<span class="r">${r}</span>` : ""}</div><div class="meta">${badge(k)}${badge("查 " + n)}${s ? '<span class="saved">✓ 已收藏</span>' : ""}</div></div><span class="time">${t}</span></div>`,
+            )
+            .join("")}</div><button class="btn o">載入更多</button>`;
+        }
+
+        function rowRight(i, mode) {
+          if (mode === "saving")
+            return `<button class="plus" disabled aria-label="儲存中">…</button>`;
+          if (mode === "saved")
+            return `<span class="done">✓ 已收藏<a href="#">查看</a></span>`;
+          if (mode === "dup")
+            return `<span class="done">已經有這張卡<a href="#">查看</a></span>`;
+          return `<button class="plus" aria-label="收藏：${UNSAVED[i].w}" data-go="${["U2", "U4", "U5", "U7"][i]}">＋</button>`;
+        }
+
+        function unsavedList(modes, extras, dim) {
+          return `<p class="grp">今天</p><div class="list ${dim ? "dim" : ""}">${UNSAVED.map(
+            (u, i) => {
+              const row = `<div class="row"><div class="main"><div class="w">${u.w}${u.r ? `<span class="r">${u.r}</span>` : ""}</div><div class="meta">${badge("單字")}${badge("查 " + u.n)}<span>${u.t}</span></div></div>${rowRight(i, modes[i])}</div>`;
+              return row + (extras[i] || "");
+            },
+          ).join("")}</div>`;
+        }
+
+        const multi = `<div class="sub"><span>有 2 個意思，選一個：</span><div class="cand"><span><b>生</b> なま・raw; uncooked</span><button class="btn o" data-go="U3">選這個</button></div><div class="cand"><span><b>生</b> せい・life; living</span><button class="btn o" data-go="U3">選這個</button></div></div>`;
+        const manual = `<div class="sub"><b>手動建卡</b><div class="field"><span>寫法</span><div>ぬぺぽぴ</div></div><div class="field"><span>讀音</span><div>ぬぺぽぴ</div></div><div class="field"><span>中文意思</span><div></div></div><div class="field"><span>例句（可空白）</span><div></div></div><div class="bar"><button class="btn o">Google 翻譯</button><span><button class="btn o" data-go="U">取消</button> <button class="btn">新增卡片</button></span></div></div>`;
+        const errLine = `<div class="sub"><span class="err">沒有存成功，再按一次「＋」。</span></div>`;
+
+        function unsaved() {
+          const allBtn = (label, extra = "") =>
+            `<div class="bar"><button class="btn" data-go="B1">${label}</button>${extra}</div>`;
+          const base = histHeader("unsaved");
+          switch (state) {
+            case "U":
+              return base + allBtn("全部收藏（4）") + unsavedList([], []);
+            case "U2":
+              return base + allBtn("全部收藏（4）") + unsavedList(["saving"], []);
+            case "U3":
+              return base + allBtn("全部收藏（3）") + unsavedList(["saved", "saved"], []);
+            case "U4":
+              return base + allBtn("全部收藏（4）") + unsavedList([], [null, multi]);
+            case "U5":
+              return (
+                base + allBtn("全部收藏（4）") + unsavedList([], [null, null, manual])
+              );
+            case "U6":
+              return base + allBtn("全部收藏（3）") + unsavedList([, , , "dup"], []);
+            case "U7":
+              return (
+                base +
+                allBtn("全部收藏（4）") +
+                unsavedList([], [null, null, null, errLine])
+              );
+            case "U0":
+              return (
+                base +
+                `<div class="empty">查過的單字都收藏了<button class="btn o" data-go="RF">複習查過的卡</button></div>`
+              );
+            case "B1":
+              return (
+                base +
+                `<div class="dialog" role="dialog" aria-label="全部收藏"><p><b>收藏 4 個字？</b></p><p style="font-size:14px;color:var(--frame)">每個字會呼叫一次 AI 補中文意思，計入用量。</p><div class="bar"><span></span><span><button class="btn o" data-go="U">取消</button> <button class="btn" data-go="B2">收藏</button></span></div></div>` +
+                unsavedList([], [], true)
+              );
+            case "B2":
+              return (
+                base +
+                `<div class="bar"><button class="btn" disabled>收藏中 2 / 4</button><button class="btn o" data-go="B3">停止</button></div>` +
+                unsavedList(["saved", "", "", "saving"], [])
+              );
+            case "B3":
+              return (
+                base +
+                `<div class="result" role="status">已收藏 2 個。2 個要自己選：有多個意思或字典查不到。</div><div class="bar"><button class="btn" data-go="B1">全部收藏（2）</button></div>` +
+                unsavedList(["saved", "", "", "saved"], [])
+              );
+          }
+        }
+
+        function review() {
+          if (state === "R") {
+            return `<h1 class="t">今日複習</h1><p style="color:var(--sub);font-size:14px">12 張到期 · 5 張新卡</p><button class="btn">開始複習</button><p class="grp">重點複習</p><div class="list"><button class="opt hl" data-go="RF" style="width:100%;background:none;border-left:0;border-right:0;border-top:0"><b>查過的卡</b><span class="time">8 到期 / 46 張 ›</span></button><div class="opt"><span>面試</span><span class="time">3 到期 / 20 張 ›</span></div><div class="opt"><span>N 級 &nbsp;<span class="chip">N2 · 310</span> <span class="chip">N1 · 120</span></span></div></div>`;
+          }
+          const head = `<a class="back" data-go="R">← 今日複習</a><h1 class="t">重點複習：查過的卡</h1>`;
+          if (state === "R0") {
+            return (
+              head +
+              `<p style="color:var(--sub);font-size:14px">0 張 · 0 張到期 · 0 張新卡</p><div class="empty"><b style="color:var(--ink)">還沒有查過又收藏的卡</b>到查詢紀錄，把查過的字收藏起來。<button class="btn o" data-go="U">去查詢紀錄</button></div>`
+            );
+          }
+          return (
+            head +
+            `<p style="color:var(--sub);font-size:14px">46 張 · 8 張到期 · 3 張新卡</p><div class="card"><div><b>只複習到期的（11 張）</b><p style="font-size:13px;color:var(--sub)">到期卡加上新卡，新卡不受每日上限限制。</p></div><button class="btn">開始</button></div><div class="card"><div><b>全部練一輪（46 張）</b><p style="font-size:13px;color:var(--sub)">每張出現一次，最該複習的在前。評分照常算進複習排程。</p></div><button class="btn o">開始</button></div>`
+          );
+        }
+
+        function screen() {
+          if (state === "H") return histHeader("all") + allRows();
+          if (state.startsWith("U") || state.startsWith("B")) return unsaved();
+          return review();
+        }
+
+        function nav(active) {
+          return ["輸入", "卡片", "複習", "就活", "設定"].map((l) =>
+            l === active ? `<b>${l}</b>` : `<span>${l}</span>`,
+          );
+        }
+
+        function render() {
+          $("states").innerHTML = STATES.map(
+            ([k, l]) =>
+              `<button aria-pressed="${k === state}" data-go="${k}">${l}</button>`,
+          ).join("");
+          $("note").textContent = NOTES[state];
+          const html = screen();
+          $("p").innerHTML = html;
+          $("d").innerHTML = html;
+          const active = state.startsWith("R") ? "複習" : "輸入";
+          $("pt").innerHTML = nav(active)
+            .map((x) => `<span>${x}</span>`)
+            .join("");
+          $("ds").innerHTML = nav(active).join("");
+        }
+
+        document.addEventListener("click", (e) => {
+          const t = e.target.closest("[data-go]");
+          if (!t) return;
+          e.preventDefault();
+          go(t.dataset.go);
+        });
+        render();
+      }
+    </script>
+  </body>
+</html>

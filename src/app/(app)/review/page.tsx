@@ -4,15 +4,13 @@ import { Suspense } from "react";
 
 import { ReviewScreen, type FocusOptions } from "@/components/review/review-screen";
 import { loadLevelSummary, loadTagSummary } from "@/lib/cards/queries";
-import { isJlptLevel, normalizeTag, tagError } from "@/lib/cards/tags";
-import { loadReview, type ReviewFocus } from "@/lib/review/queries";
+import { first, parseFocus, type SearchParams } from "@/lib/review/focus";
+import { loadReview } from "@/lib/review/queries";
 import { loadTriageCards } from "@/lib/review/triage-queries";
 import { loadAutoplayAudio } from "@/lib/settings/queries";
 import { startOfNextAppDay } from "@/lib/time";
 
 export const metadata: Metadata = { title: "複習" };
-
-type SearchParams = Record<string, string | string[] | undefined>;
 
 export default function ReviewPage({
   searchParams,
@@ -24,17 +22,6 @@ export default function ReviewPage({
       <ReviewContent searchParams={searchParams} />
     </Suspense>
   );
-}
-
-function first(value: string | string[] | undefined) {
-  return Array.isArray(value) ? value[0] : value;
-}
-
-function parseFocus(params: SearchParams): ReviewFocus | null {
-  const tag = first(params.tag);
-  if (tag && !tagError(tag)) return { tag: normalizeTag(tag) };
-  const level = Number(first(params.level));
-  return isJlptLevel(level) ? { level } : null;
 }
 
 async function loadFocusOptions(): Promise<FocusOptions | undefined> {

@@ -7,6 +7,7 @@ export const HISTORY_KINDS = {
   input: "解析",
   vocab: "單字",
   grammar: "文法",
+  unsaved: "未收藏",
 } as const;
 
 export type HistoryKind = keyof typeof HISTORY_KINDS;
@@ -14,7 +15,9 @@ export type HistoryCursor = { lastLookedUpAt: string; id: string };
 
 export function parseHistoryKind(value: string | string[] | undefined): HistoryKind {
   const kind = Array.isArray(value) ? value[0] : value;
-  return kind === "input" || kind === "vocab" || kind === "grammar" ? kind : "all";
+  return kind === "input" || kind === "vocab" || kind === "grammar" || kind === "unsaved"
+    ? kind
+    : "all";
 }
 
 export function classifyLookup({

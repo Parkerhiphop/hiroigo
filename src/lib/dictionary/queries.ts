@@ -156,3 +156,27 @@ export async function searchDictionaryForms(
       : (base ?? query),
   };
 }
+
+/** History needs to distinguish one entry from several, even beyond typeahead's limit. */
+export async function searchHistoryDictionary(
+  supabase: AppClient,
+  query: string,
+  reading: string,
+) {
+  const exact = query.normalize("NFKC");
+  const hiragana = normalizeReading(exact);
+  const entries = await selectAll(
+    supabase
+      .from("dict_entry")
+      .select(DICTIONARY_COLUMNS)
+      .or(
+        `kanji.ov.${dictionaryArray([exact])},kana.ov.${dictionaryArray([...new Set([exact, hiragana])])}`,
+      ),
+    [{ column: "id" }],
+  );
+  if (entries.error) throw new Error("Dictionary lookup failed.");
+  const preferredReading = normalizeReading(reading);
+  return rankDictionaryMatches(entries.data, exact, preferredReading)
+    .map((entry) => dictionaryMatch(entry, exact, preferredReading))
+    .filter((entry) => entry !== null);
+}

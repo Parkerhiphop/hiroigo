@@ -75,6 +75,7 @@ export type ReviewPayload = {
   queue: StudyCard[];
   heldNew: StudyCard[];
   /** Set for focused review: the tag or level, and every card in it for "全部練一輪". */
-  focus?: { label: string; all: StudyCard[] } | null;
+  focus?: { label: string; all: StudyCard[]; looked?: boolean } | null;
+  lookedSummary?: { cardCount: number; dueCount: number };
   error: string | null;
 };
