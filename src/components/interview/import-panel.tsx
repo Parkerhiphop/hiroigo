@@ -105,7 +105,7 @@ export function ImportPanel() {
                     key={`${question.category}-${question.textJa}`}
                     className="text-sm leading-6"
                   >
-                    {question.category} · {question.textJa}
+                    {question.category} · <span lang="ja">{question.textJa}</span>
                   </li>
                 ))}
               </ul>

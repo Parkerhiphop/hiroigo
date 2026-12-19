@@ -350,6 +350,7 @@ export function ReadAloudPlayer() {
         <Textarea
           ref={textareaRef}
           id="read-aloud-text"
+          lang="ja"
           value={text}
           onChange={(event) => onText(event.target.value)}
           rows={8}

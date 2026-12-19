@@ -399,6 +399,7 @@ export function AnalyzePanel({
         </Label>
         <Textarea
           id="analyze-input"
+          lang={mode === "ja" || chinese ? "zh-Hant" : "ja"}
           form={formId}
           name="input"
           required
@@ -519,9 +520,11 @@ export function AnalyzePanel({
                       onClick={() => void choose(match)}
                     >
                       <span>
-                        <span className="font-medium">{match.headline}</span>
+                        <span lang="ja" className="font-medium">
+                          {match.headline}
+                        </span>
                         {match.reading ? (
-                          <span className="ml-2 text-sm text-muted-foreground">
+                          <span lang="ja" className="ml-2 text-sm text-muted-foreground">
                             {match.reading}
                           </span>
                         ) : null}
@@ -544,9 +547,13 @@ export function AnalyzePanel({
                 disabled={busy}
                 onClick={requestAi}
               >
-                {visibleMatches?.length
-                  ? `沒有想要的？用 AI 解析「${input.trim()}」`
-                  : "用 AI 解析（會呼叫 AI，計入用量）"}
+                {visibleMatches?.length ? (
+                  <>
+                    沒有想要的？用 AI 解析「<span lang="ja">{input.trim()}</span>」
+                  </>
+                ) : (
+                  "用 AI 解析（會呼叫 AI，計入用量）"
+                )}
               </button>
             ) : null}
           </div>
@@ -870,9 +877,15 @@ function LocalSentence({
                   className="flex items-start justify-between gap-3 rounded-2xl border px-4 py-3 hover:bg-muted"
                 >
                   <div>
-                    <p className="text-lg">{match.headline}</p>
+                    <p lang="ja" className="text-lg">
+                      {match.headline}
+                    </p>
                     <p className="text-sm text-muted-foreground">
-                      {match.reading ? `${match.reading} · ` : ""}
+                      {match.reading ? (
+                        <>
+                          <span lang="ja">{match.reading}</span> ·{" "}
+                        </>
+                      ) : null}
                       {match.meaningZh ?? ""}
                       {match.kind === "grammar" ? "（文法）" : ""}
                     </p>
@@ -929,8 +942,12 @@ function LocalSentence({
                 key={`${span.tokenIndex}-${span.surface}`}
                 className="rounded-2xl border px-4 py-3"
               >
-                <p className="text-lg break-words">{span.surface}</p>
-                <p className="text-sm text-muted-foreground">{span.partOfSpeech}</p>
+                <p lang="ja" className="text-lg break-words">
+                  {span.surface}
+                </p>
+                <p lang="ja" className="text-sm text-muted-foreground">
+                  {span.partOfSpeech}
+                </p>
               </li>
             ))}
           </ul>
@@ -1015,7 +1032,7 @@ function AnalyzeResult({
                 className="rounded-2xl border px-4 py-3"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <p className="text-lg">
+                  <p lang="ja" className="text-lg">
                     {word.surface}
                     <span className="ml-2 text-sm text-muted-foreground">
                       {word.reading}
@@ -1027,12 +1044,16 @@ function AnalyzeResult({
                   </span>
                 </div>
                 <p className="mt-1 text-sm leading-6">
-                  {word.partOfSpeech}・{word.meaningZh}
+                  <span lang="ja">{word.partOfSpeech}</span>・{word.meaningZh}
                 </p>
                 {word.baseForm !== word.surface || word.inflection ? (
                   <p className="mt-1 text-sm text-muted-foreground">
-                    基本形 {word.baseForm}
-                    {word.inflection ? `・${word.inflection}` : ""}
+                    基本形 <span lang="ja">{word.baseForm}</span>
+                    {word.inflection ? (
+                      <>
+                        ・<span lang="ja">{word.inflection}</span>
+                      </>
+                    ) : null}
                   </p>
                 ) : null}
               </li>
@@ -1051,12 +1072,14 @@ function AnalyzeResult({
                 className="rounded-2xl border px-4 py-3"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <p className="text-lg">{point.pattern}</p>
+                  <p lang="ja" className="text-lg">
+                    {point.pattern}
+                  </p>
                   {known ? <SourceBadge source="ai" /> : null}
                 </div>
                 {point.surface !== point.pattern ? (
                   <p className="mt-1 text-sm text-muted-foreground">
-                    文中是「{point.surface}」
+                    文中是「<span lang="ja">{point.surface}</span>」
                   </p>
                 ) : null}
                 <p className="mt-1 text-sm leading-6">{point.meaningZh}</p>
@@ -1082,11 +1105,11 @@ function AnalyzeResult({
               >
                 <p>
                   <span className="text-muted-foreground">原文 </span>
-                  {correction.original}
+                  <span lang="ja">{correction.original}</span>
                 </p>
                 <p>
                   <span className="text-muted-foreground">改成 </span>
-                  {correction.corrected}
+                  <span lang="ja">{correction.corrected}</span>
                 </p>
                 <p className="mt-1 text-muted-foreground">{correction.reasonZh}</p>
               </li>
@@ -1099,7 +1122,7 @@ function AnalyzeResult({
         <section className="rounded-2xl border px-4 py-3">
           <h2 className="text-sm font-medium text-primary">語體</h2>
           <p className="mt-1 text-sm leading-6">
-            {view.register.label}
+            <span lang="ja">{view.register.label}</span>
             {view.register.noteZh ? `・${view.register.noteZh}` : ""}
           </p>
         </section>

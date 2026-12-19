@@ -130,6 +130,7 @@ function CardFormFields({ onSaved }: { onSaved: () => void }) {
         <>
           <Field
             name="lemma"
+            lang="ja"
             label="字典形"
             value={fields.lemma}
             error={errors.lemma}
@@ -138,6 +139,7 @@ function CardFormFields({ onSaved }: { onSaved: () => void }) {
           />
           <Field
             name="reading"
+            lang="ja"
             label="讀音"
             value={fields.reading}
             error={errors.reading}
@@ -151,6 +153,7 @@ function CardFormFields({ onSaved }: { onSaved: () => void }) {
       {type === "grammar" ? (
         <Field
           name="pattern"
+          lang="ja"
           label="句型"
           value={fields.pattern}
           error={errors.pattern}
@@ -162,6 +165,7 @@ function CardFormFields({ onSaved }: { onSaved: () => void }) {
       {type === "sentence" ? (
         <TextField
           name="text"
+          lang="ja"
           label="句子"
           value={fields.text}
           error={errors.text}
@@ -210,6 +214,7 @@ function CardFormFields({ onSaved }: { onSaved: () => void }) {
         </div>
         <TextField
           name="snippet"
+          lang="ja"
           label="例句"
           value={fields.snippet}
           error={errors.snippet}
@@ -288,6 +293,7 @@ function isNextRedirect(error: unknown): boolean {
 
 function Field({
   name,
+  lang,
   label,
   value,
   error,
@@ -297,6 +303,7 @@ function Field({
   autoComplete,
 }: {
   name: string;
+  lang?: string;
   label: string;
   value: string;
   error?: string;
@@ -312,6 +319,7 @@ function Field({
       <Input
         id={id}
         name={name}
+        lang={lang}
         value={value}
         required={required}
         placeholder={placeholder}
@@ -331,6 +339,7 @@ function Field({
 
 function TextField({
   name,
+  lang,
   label,
   value,
   error,
@@ -338,6 +347,7 @@ function TextField({
   required,
 }: {
   name: string;
+  lang?: string;
   label: string;
   value: string;
   error?: string;
@@ -351,6 +361,7 @@ function TextField({
       <Textarea
         id={id}
         name={name}
+        lang={lang}
         value={value}
         required={required}
         aria-invalid={error ? true : undefined}

@@ -672,7 +672,7 @@ function CardStage({
         </div>
         {mode === "front" ? (
           <div className="flex flex-col items-center gap-4 py-8">
-            <p className="text-center text-4xl font-medium tracking-tight">
+            <p lang="ja" className="text-center text-4xl font-medium tracking-tight">
               {card.front}
             </p>
             <SpeakButton
@@ -687,9 +687,13 @@ function CardStage({
           <div className="mt-4 flex flex-col gap-3">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-3xl font-medium tracking-tight">{card.headline}</h2>
+                <h2 lang="ja" className="text-3xl font-medium tracking-tight">
+                  {card.headline}
+                </h2>
                 {card.reading ? (
-                  <p className="mt-1 text-sm text-muted-foreground">{card.reading}</p>
+                  <p lang="ja" className="mt-1 text-sm text-muted-foreground">
+                    {card.reading}
+                  </p>
                 ) : null}
               </div>
               <SpeakButton
@@ -706,7 +710,7 @@ function CardStage({
             {card.example ? (
               <div className="text-sm leading-6">
                 <p className="text-xs text-muted-foreground">例句</p>
-                <p>{card.example}</p>
+                <p lang="ja">{card.example}</p>
                 <span data-testid="example-speak" className="inline-flex">
                   <SpeakButton
                     text={card.example}

@@ -226,6 +226,7 @@ function HistoryRow({
         {expanded ? null : (
           <span
             data-reading-preview=""
+            lang="ja"
             className="line-clamp-2 w-full text-sm leading-6 text-muted-foreground"
           >
             {readingPreview(session.text)}
@@ -234,6 +235,7 @@ function HistoryRow({
         {expanded && !editing ? (
           <span
             data-reading-body=""
+            lang="ja"
             className="w-full text-base leading-7 break-words whitespace-pre-wrap"
           >
             {session.text}
@@ -249,6 +251,7 @@ function HistoryRow({
         >
           <Textarea
             aria-label="編輯話稿"
+            lang="ja"
             value={draft}
             rows={6}
             disabled={busy}

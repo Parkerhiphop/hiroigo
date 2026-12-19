@@ -282,8 +282,8 @@ export function TriageScreen({
                     <span className="mt-1 block text-sm text-muted-foreground">
                       {card.meaning ?? "（沒有意思）"}
                       {card.example && (
-                        <span lang="ja" className="block">
-                          例：{card.example}
+                        <span className="block">
+                          例：<span lang="ja">{card.example}</span>
                         </span>
                       )}
                     </span>

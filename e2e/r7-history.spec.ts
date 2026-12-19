@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 
-import { APP_TIME_ZONE } from "../src/lib/time";
+import { formatHistoryDay } from "../src/lib/lookup/history-rules";
 import { adminClient, userIdByEmail } from "./helpers/admin";
 import { shotPair } from "./helpers/shot-pair";
 import { signIn } from "./helpers/sign-in";
 
 const input = (page: Page) => page.getByLabel("日文", { exact: true });
 const rows = (page: Page) => page.getByRole("main").getByRole("listitem");
-const texts = (page: Page) => rows(page).locator('[lang="ja"]');
+const texts = (page: Page) => rows(page).locator('[lang="ja"].line-clamp-2');
 
 test("records lookups, filters by kind, and replays words and long input", async ({
   page,
@@ -64,6 +64,9 @@ test("records lookups, filters by kind, and replays words and long input", async
   await page.goto("/");
   const recent = page.getByRole("region", { name: "最近查詢" });
   await expect(recent.getByRole("listitem")).toHaveCount(5);
+  const recentText = recent.getByText(long, { exact: true });
+  await expect(recentText).toHaveAttribute("lang", "ja");
+  await expect(recentText).toHaveCSS("font-family", /Hiragino Sans/);
   await shotPair(page, "r7-home");
   await recent.getByRole("link", { name: "看全部" }).click();
   await expect(page).toHaveURL("/history");
@@ -83,6 +86,8 @@ test("records lookups, filters by kind, and replays words and long input", async
   await page.setViewportSize({ width: 390, height: 900 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   const longText = texts(page).first();
+  await expect(longText).toHaveAttribute("lang", "ja");
+  await expect(longText).toHaveCSS("font-family", /Hiragino Sans/);
   await expect(longText).toHaveCSS("-webkit-line-clamp", "2");
   await expect(longText).toHaveCSS("overflow-wrap", "anywhere");
   const { height, lineHeight } = await longText.evaluate((element) => ({
@@ -173,19 +178,10 @@ test("pages through tied timestamps, groups Tokyo days and hides foreign rows", 
     await more.click();
     await expect(texts(page)).toHaveText(names);
     await expect(page.getByRole("heading", { name: "昨天", exact: true })).toHaveCount(1);
-    const dateOptions = { timeZone: APP_TIME_ZONE } as const;
-    const date = new Intl.DateTimeFormat("en-US", {
-      ...dateOptions,
-      month: "numeric",
-      day: "numeric",
-    }).format(older);
-    const weekday = new Intl.DateTimeFormat("ja", {
-      ...dateOptions,
-      weekday: "short",
-    }).format(older);
     await expect(
       page.getByRole("heading", {
-        name: new RegExp(`${date}（${weekday}）$`),
+        name: formatHistoryDay(older.toISOString(), new Date()),
+        exact: true,
       }),
     ).toBeVisible();
     await expect(page.getByText("沒有更早的紀錄了")).toBeVisible();

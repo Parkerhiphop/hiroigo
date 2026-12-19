@@ -48,7 +48,7 @@ export function QuestionCard({
         aria-expanded={open}
         onClick={onToggle}
       >
-        {question.textJa}
+        <span lang="ja">{question.textJa}</span>
       </button>
       {open ? (
         <div className="flex flex-col gap-4 px-4 pb-4">
@@ -79,7 +79,7 @@ export function QuestionCard({
           <div role="tabpanel">
             {current ? (
               <section aria-label={lang === "ja" ? "現行日文話稿" : "現行英文話稿"}>
-                <p className="whitespace-pre-wrap text-base leading-8">
+                <p lang={lang} className="whitespace-pre-wrap text-base leading-8">
                   {current.script}
                 </p>
                 {current.keywords && current.keywords !== question.keywords ? (
@@ -113,7 +113,10 @@ export function QuestionCard({
                   {older.map((version) => (
                     <li key={version.id} className="rounded-xl border px-3 py-3">
                       <VersionMeta version={version} />
-                      <p className="mt-2 whitespace-pre-wrap text-sm leading-7">
+                      <p
+                        lang={version.lang}
+                        className="mt-2 whitespace-pre-wrap text-sm leading-7"
+                      >
                         {version.script}
                       </p>
                       <RestoreForm id={version.id} />
@@ -213,6 +216,7 @@ function AnswerForm({
       <Textarea
         id={`answer-${questionId}-${lang}`}
         name="script"
+        lang={lang}
         rows={6}
         required
         maxLength={8000}
@@ -280,6 +284,7 @@ function QuestionEditor({ question }: { question: InterviewQuestionView }) {
       <Textarea
         id={`ja-${question.id}`}
         name="textJa"
+        lang="ja"
         required
         rows={2}
         maxLength={2000}

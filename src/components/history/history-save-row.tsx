@@ -77,7 +77,8 @@ export function HistorySaveDetails({
                 {entry.writing}
               </span>{" "}
               <span className="text-muted-foreground">
-                {entry.reading}・{entry.gloss}
+                <span lang="ja">{entry.reading}</span>・
+                <span lang="en">{entry.gloss}</span>
               </span>
             </p>
             <Button

@@ -268,7 +268,10 @@ export function HistoryList({
                           {text}
                         </span>
                         {reading && (
-                          <span className="min-w-0 text-xs text-muted-foreground wrap-anywhere">
+                          <span
+                            lang="ja"
+                            className="min-w-0 text-xs text-muted-foreground wrap-anywhere"
+                          >
                             {reading}
                           </span>
                         )}

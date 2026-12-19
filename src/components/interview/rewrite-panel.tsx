@@ -184,7 +184,9 @@ function RewriteEditor({
       {state.faithfulJa ? (
         <div className="flex flex-col gap-1">
           <p className="text-sm font-medium">直譯</p>
-          <p className="whitespace-pre-wrap text-sm leading-7">{state.faithfulJa}</p>
+          <p lang="ja" className="whitespace-pre-wrap text-sm leading-7">
+            {state.faithfulJa}
+          </p>
         </div>
       ) : null}
       <div className="grid gap-3 md:grid-cols-2">
@@ -199,6 +201,7 @@ function RewriteEditor({
           <Textarea
             id={`script-${state.sourceId}`}
             name="script"
+            lang="ja"
             rows={6}
             value={script}
             maxLength={8000}

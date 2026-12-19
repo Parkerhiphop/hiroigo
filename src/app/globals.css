@@ -129,6 +129,11 @@
   html {
     @apply font-sans;
   }
+  :lang(ja) {
+    font-family:
+      "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Noto Sans CJK JP",
+      "Yu Gothic", Meiryo, sans-serif;
+  }
   :where(
     button:not(:disabled),
     [role="button"]:not([aria-disabled="true"]),
@@ -143,5 +148,13 @@
   button:disabled,
   [aria-disabled="true"] {
     cursor: not-allowed;
+  }
+}
+
+@layer utilities {
+  .font-display:lang(ja) {
+    font-family:
+      var(--font-newsreader), Georgia, "Hiragino Mincho ProN", "Yu Mincho",
+      "Noto Serif JP", "Noto Serif CJK JP", serif;
   }
 }

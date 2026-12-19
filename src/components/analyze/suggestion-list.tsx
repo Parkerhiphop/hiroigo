@@ -70,9 +70,13 @@ function SuggestionRow({
             <span>{suggestion.typeLabel}</span>
             {marked && !saved ? <SourceBadge source="ai" /> : null}
           </p>
-          <p className="mt-1 text-lg leading-snug break-words">{suggestion.headline}</p>
+          <p lang="ja" className="mt-1 text-lg leading-snug break-words">
+            {suggestion.headline}
+          </p>
           {suggestion.reading ? (
-            <p className="text-sm text-muted-foreground">{suggestion.reading}</p>
+            <p lang="ja" className="text-sm text-muted-foreground">
+              {suggestion.reading}
+            </p>
           ) : null}
           <p className="mt-1 text-sm leading-6">{suggestion.meaningZh}</p>
           {suggestion.notes ? (
