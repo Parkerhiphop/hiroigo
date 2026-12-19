@@ -84,7 +84,12 @@ it("saves a translate suggestion with the Chinese input and best Japanese line a
   const insertContext = vi.fn().mockResolvedValue({ error: null });
   db.from.mockReturnValueOnce({ insert: insertContext });
 
-  expect(await save()).toEqual({ status: "saved" });
+  db.from.mockReturnValueOnce({
+    select: vi.fn().mockReturnThis(),
+    eq: vi.fn().mockReturnThis(),
+    maybeSingle: vi.fn().mockResolvedValue({ data: null }),
+  });
+  expect(await save()).toMatchObject({ status: "saved" });
   expect(insertContext).toHaveBeenCalledWith(
     expect.objectContaining({
       source_id: "source-id",

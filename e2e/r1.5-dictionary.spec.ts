@@ -197,3 +197,198 @@ test("home counts the same new cards as review and shows the empty state", async
   await page.goto("/");
   await expect(home).toContainText("今天沒有要複習的卡片");
 });
+
+test("P2 caches card lookup, merges dictionary forms, refreshes versions and clears on sign-out", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const email = `p2-lookup-${Date.now()}@example.com`;
+  const admin = adminClient();
+  await signIn(page, email);
+  const userId = await userIdByEmail(email);
+  const { data: deck } = await admin
+    .from("deck")
+    .select("id")
+    .eq("user_id", userId)
+    .single();
+  const { data: card, error } = await admin
+    .from("card")
+    .insert({
+      user_id: userId,
+      deck_id: deck!.id,
+      type: "vocab",
+      dedupe_key: "p2-test",
+      lemma: "霞鯨縫",
+      reading: "かすみくじらぬい",
+      meaning_zh: "測試",
+    })
+    .select("id")
+    .single();
+  expect(error).toBeNull();
+  const { data: entries } = await admin
+    .from("dict_entry")
+    .upsert(
+      [
+        ...fixture.slice(0, 2),
+        {
+          jmdict_seq: 999_000_100,
+          kanji: ["走る"],
+          kana: ["はしる"],
+          common: true,
+          senses: [{ pos: ["v5r"], gloss: ["run"] }],
+        },
+      ],
+      { onConflict: "jmdict_seq", ignoreDuplicates: true },
+    )
+    .select("id");
+  const calls: string[] = [];
+  let pauseNextAction = false;
+  const blocked = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  await page.route("**/*", async (route) => {
+    const action = route.request().headers()["next-action"];
+    if (action) {
+      calls.push(action);
+      if (pauseNextAction) {
+        pauseNextAction = false;
+        blocked.resolve();
+        await release.promise;
+      }
+    }
+    await route.continue();
+  });
+  const stored = () =>
+    page.evaluate(async (id) => {
+      if (!(await indexedDB.databases()).some((db) => db.name === "hiroigo-card-lookup"))
+        return null;
+      return new Promise<{ cards: { id: string; lemma: string }[] } | null>((resolve) => {
+        const request = indexedDB.open("hiroigo-card-lookup");
+        request.onsuccess = () => {
+          const db = request.result;
+          const get = db.transaction("indexes").objectStore("indexes").get(id);
+          get.onsuccess = () => {
+            db.close();
+            resolve(get.result ?? null);
+          };
+        };
+      });
+    }, userId);
+  const input = page.getByRole("textbox", { name: "日文" });
+  const paste = async (text: string) => {
+    await input.fill("");
+    await input.evaluate((element, value) => {
+      element.dispatchEvent(new Event("paste", { bubbles: true }));
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
+        element,
+        value,
+      );
+      element.dispatchEvent(
+        new InputEvent("input", {
+          bubbles: true,
+          inputType: "insertFromPaste",
+          data: value,
+        }),
+      );
+    }, text);
+  };
+  try {
+    await page.goto("/");
+    await expect
+      .poll(async () => (await stored())?.cards.some((row) => row.id === card!.id))
+      .toBe(true);
+    // A cold index must still support the existing server lookup.
+    await page.evaluate(async () => {
+      await new Promise<void>((resolve) => {
+        const request = indexedDB.open("hiroigo-card-lookup");
+        request.onsuccess = () => {
+          const db = request.result;
+          const tx = db.transaction("indexes", "readwrite");
+          tx.objectStore("indexes").clear();
+          tx.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+        };
+      });
+    });
+    pauseNextAction = true;
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await blocked.promise;
+    await paste("霞鯨縫");
+    release.resolve();
+    await expect(page.getByRole("option", { name: /霞鯨縫/ })).toBeVisible();
+    await expect
+      .poll(async () => (await stored())?.cards.some((row) => row.id === card!.id))
+      .toBe(true);
+    await page.waitForLoadState("networkidle");
+
+    calls.length = 0;
+    await paste("霞鯨縫");
+    await expect(page.getByRole("option", { name: /霞鯨縫/ })).toBeVisible();
+    expect(calls).toHaveLength(0);
+    await shotPair(page, "p2-own-card");
+    await paste("忖度");
+    await expect(
+      page.getByRole("button", { name: "加入卡片：忖度" }).first(),
+    ).toBeVisible();
+    expect(calls).toHaveLength(1);
+    calls.length = 0;
+    await paste("走った");
+    await expect(page.getByText(/已轉成辭書形/)).toBeVisible();
+    expect(calls).toHaveLength(1);
+    await paste("忖度");
+    await page.getByRole("button", { name: "加入卡片：忖度" }).first().click();
+    await expect(page.getByText("✓ 已加入")).toBeVisible();
+    calls.length = 0;
+    await paste("忖度");
+    await expect(page.getByRole("option", { name: /忖度/ })).toBeVisible();
+    expect(calls).toHaveLength(0);
+    await paste("霞鯨縫");
+    await page.getByRole("option", { name: /霞鯨縫/ }).click();
+    await expect(page).toHaveURL(/\/cards\//);
+    await page.getByRole("link", { name: "← 首頁", exact: true }).click();
+    await paste("霞鯨縫");
+    await expect(page.getByRole("option", { name: /霞鯨縫.*查 1/ })).toBeVisible();
+    // Wait until the updated snapshot has been stored, then the next open should only check the version.
+    await expect
+      .poll(async () => (await stored())?.cards.some((row) => row.lemma === "忖度"))
+      .toBe(true);
+    await page.goto("/");
+    await page.waitForLoadState("networkidle");
+    calls.length = 0;
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    expect(calls).toHaveLength(1);
+    await admin.from("card").update({ lemma: "霞鯨縫改" }).eq("id", card!.id);
+    await page.reload();
+    await expect
+      .poll(async () => (await stored())?.cards.some((row) => row.lemma === "霞鯨縫改"))
+      .toBe(true);
+    await admin.from("card").delete().eq("id", card!.id);
+    await page.reload();
+    await expect
+      .poll(async () => (await stored())?.cards.some((row) => row.id === card!.id))
+      .toBe(false);
+    await page.goto("/settings");
+    await page.getByRole("button", { name: "登出" }).click();
+    await expect(page).toHaveURL(/\/sign-in/);
+    expect(await stored()).toBeNull();
+    await signIn(page, `p2-other-${Date.now()}@example.com`);
+    await page.goto("/");
+    await paste("忖度");
+    await expect(
+      page.getByRole("button", { name: "加入卡片：忖度" }).first(),
+    ).toBeVisible();
+    await expect(page.getByRole("option")).toHaveCount(0);
+  } finally {
+    release.resolve();
+    if (entries?.length)
+      await admin
+        .from("dict_entry")
+        .delete()
+        .in(
+          "id",
+          entries.map((entry) => entry.id),
+        );
+  }
+});

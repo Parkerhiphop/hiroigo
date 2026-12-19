@@ -15,6 +15,9 @@ import {
 import { lookupUnmatchedSpans, matchLocalSentence } from "@/lib/analyze/actions";
 import {
   openLookupCard,
+  lookupVersions,
+  downloadLookupIndex,
+  lookupDictionary,
   searchLookup,
   type LookupMatch,
   type LookupResult,
@@ -52,6 +55,9 @@ vi.mock("@/lib/cards/tag-actions", () => ({
 vi.mock("@/lib/lookup/actions", () => ({
   searchLookup: vi.fn(),
   openLookupCard: vi.fn(),
+  lookupVersions: vi.fn(),
+  downloadLookupIndex: vi.fn(),
+  lookupDictionary: vi.fn(),
 }));
 
 const savedMatch: LookupMatch = {
@@ -406,4 +412,86 @@ test("an explicit analyze choice suppresses switching until the input is cleared
   fireEvent.change(input, { target: { value: "你今天很累嗎" } });
   await act(async () => fireEvent.submit(form));
   expect(translateToJapanese).toHaveBeenCalledTimes(1);
+});
+
+test("matches locally at once, debounces dictionary typing, and pastes without delay", async () => {
+  const versions = {
+    cards: { count: 1, latest: null },
+    lookups: { count: 0, latest: null },
+  };
+  vi.mocked(lookupVersions).mockResolvedValue(versions);
+  vi.mocked(downloadLookupIndex).mockResolvedValue({
+    versions,
+    lookups: [],
+    cards: [
+      {
+        id: "saved-card",
+        type: "vocab",
+        lemma: "諦める",
+        reading: "あきらめる",
+        pattern: null,
+        text: null,
+        meaning_zh: "放棄",
+      },
+    ],
+  });
+  vi.mocked(lookupDictionary).mockResolvedValue({
+    matches: [],
+    dictionary: [],
+    dictionaryQuery: "走る",
+  });
+  render(<AnalyzePanel userId="user" />);
+  await act(async () => {});
+  const input = screen.getByRole("textbox", { name: "日文" });
+  fireEvent.change(input, { target: { value: "あきら" } });
+  expect(screen.getByRole("option", { name: /諦める/ })).toBeTruthy();
+  expect(searchLookup).not.toHaveBeenCalled();
+  fireEvent.change(input, { target: { value: "走った" } });
+  await act(async () => vi.advanceTimersByTimeAsync(149));
+  expect(lookupDictionary).not.toHaveBeenCalled();
+  await act(async () => vi.advanceTimersByTimeAsync(1));
+  expect(lookupDictionary).toHaveBeenCalledWith("走った", "走る");
+  fireEvent.paste(input);
+  fireEvent.change(input, { target: { value: "食べた" } });
+  await act(async () => {});
+  expect(lookupDictionary).toHaveBeenLastCalledWith("食べた", "食べる");
+});
+
+test("discarding an older dictionary response preserves the newer local match", async () => {
+  const versions = {
+    cards: { count: 1, latest: null },
+    lookups: { count: 0, latest: null },
+  };
+  vi.mocked(lookupVersions).mockResolvedValue(versions);
+  vi.mocked(downloadLookupIndex).mockResolvedValue({
+    versions,
+    lookups: [],
+    cards: [
+      {
+        id: "eat",
+        type: "vocab",
+        lemma: "食べる",
+        reading: "たべる",
+        pattern: null,
+        text: null,
+        meaning_zh: "吃",
+      },
+    ],
+  });
+  const older = Promise.withResolvers<Awaited<ReturnType<typeof lookupDictionary>>>();
+  vi.mocked(lookupDictionary).mockReturnValue(older.promise);
+  render(<AnalyzePanel userId="user" />);
+  await act(async () => {});
+  const input = screen.getByRole("textbox", { name: "日文" });
+  fireEvent.change(input, { target: { value: "走った" } });
+  await finishDebounce();
+  expect(lookupDictionary).toHaveBeenCalledOnce();
+  fireEvent.change(input, { target: { value: "食べた" } });
+  await act(async () => {});
+  expect(screen.getByRole("option", { name: /食べる/ })).toBeTruthy();
+  await act(async () =>
+    older.resolve({ matches: [], dictionary: [], dictionaryQuery: "走る" }),
+  );
+  expect(screen.getByRole("option", { name: /食べる/ })).toBeTruthy();
+  expect(lookupDictionary).toHaveBeenCalledOnce();
 });

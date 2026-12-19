@@ -58,7 +58,9 @@ export type AnalyzeActionState =
   null | { status: "error"; message: string } | { status: "ok"; view: AnalyzeView };
 
 export type SaveActionState =
-  null | { status: "error"; message: string } | { status: "saved" };
+  | null
+  | { status: "error"; message: string }
+  | { status: "saved"; patch?: import("@/lib/lookup/index-payload").LookupPatch };
 
 export function toAnalyzeView(
   sourceId: string,

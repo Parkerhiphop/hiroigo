@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useContext, useState } from "react";
 
 import { ManualCardFields } from "@/components/analyze/manual-card-fields";
 import { TagSheet } from "@/components/cards/tag-sheet";
 import { Button } from "@/components/ui/button";
+import { LookupPatchContext } from "@/lib/lookup/use-lookup-index";
 import { cardHrefFromHome } from "@/lib/cards/back-link";
 import { applyCardTags } from "@/lib/cards/tag-actions";
 import { saveDictionaryCard } from "@/lib/dictionary/actions";
@@ -86,12 +87,22 @@ export function DictionaryRow({
   query: string;
   preferredReading?: string;
 }) {
+  const patch = useContext(LookupPatchContext);
   const [state, save, pending] = useActionState(
-    saveDictionaryCard.bind(
-      null,
-      entry.id,
-      preferredReading ? { writing: query, reading: preferredReading } : query,
-    ),
+    async (
+      previous: import("@/lib/dictionary/actions").DictionaryCardState,
+      form: FormData,
+    ) => {
+      const result = await saveDictionaryCard(
+        entry.id,
+        preferredReading ? { writing: query, reading: preferredReading } : query,
+        previous,
+        form,
+      );
+      if (result?.status === "added" || result?.status === "duplicate")
+        patch(result.patch);
+      return result;
+    },
     null,
   );
   const [editing, setEditing] = useState(false);

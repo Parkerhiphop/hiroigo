@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useContext, useState } from "react";
 
 import { SourceBadge } from "@/components/source-badge";
 import { RateControl, SpeakButton } from "@/components/tts/speak-button";
 import { Button } from "@/components/ui/button";
+import { LookupPatchContext } from "@/lib/lookup/use-lookup-index";
 import { saveSuggestedCards } from "@/lib/ai/actions";
 import type { SuggestionView } from "@/lib/ai/view";
 
@@ -51,7 +52,15 @@ function SuggestionRow({
   rate: number;
   marked?: boolean;
 }) {
-  const [state, saveAction, pending] = useActionState(saveSuggestedCards, null);
+  const patch = useContext(LookupPatchContext);
+  const [state, saveAction, pending] = useActionState(
+    async (previous: import("@/lib/ai/view").SaveActionState, form: FormData) => {
+      const result = await saveSuggestedCards(previous, form);
+      if (result?.status === "saved") patch(result.patch);
+      return result;
+    },
+    null,
+  );
   const saved = suggestion.saved || state?.status === "saved";
   return (
     <li className="rounded-2xl border px-4 py-3">

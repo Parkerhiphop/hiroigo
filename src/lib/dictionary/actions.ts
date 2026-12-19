@@ -14,6 +14,8 @@ import {
 } from "@/lib/cards/schema";
 import { dictionarySensesSchema, enrichDictionaryCard } from "@/lib/dictionary/enrich";
 import { DICTIONARY_COLUMNS, dictionaryHeadword } from "@/lib/dictionary/queries";
+import { readCardPatch } from "@/lib/lookup/index-queries";
+import type { LookupPatch } from "@/lib/lookup/index-payload";
 import { createClient } from "@/lib/supabase/server";
 import { getUserId } from "@/lib/supabase/session";
 
@@ -22,7 +24,7 @@ export type DictionaryCardState =
   | { status: "manual" }
   | { status: "invalid"; fieldErrors: Record<string, string> }
   | { status: "error"; message: string }
-  | { status: "added" | "duplicate"; cardId: string };
+  | { status: "added" | "duplicate"; cardId: string; patch?: LookupPatch };
 
 export async function saveDictionaryCard(
   entryId: string,
@@ -83,7 +85,12 @@ export async function saveDictionaryCard(
         .maybeSingle(),
     ]);
     const existing = byKey.data ?? byEntry.data;
-    if (existing) return { status: "duplicate", cardId: existing.id };
+    if (existing)
+      return {
+        status: "duplicate",
+        cardId: existing.id,
+        patch: await readCardPatch(supabase, existing.id, userId),
+      };
     if (byKey.error || byEntry.error)
       return { status: "error", message: "沒有查到是否已收藏。" };
 
@@ -106,7 +113,7 @@ export async function saveDictionaryCard(
       ? { status: "invalid", fieldErrors: fieldErrors(parsed.error) }
       : { status: "manual" };
   }
-  return saveVocabCard(supabase, entry.id, parsed.data);
+  return saveVocabCard(supabase, userId, entry.id, parsed.data);
 }
 
 /** R1.6: a card typed by hand when neither the user's cards nor JMdict match. */
@@ -124,7 +131,7 @@ export async function saveManualCard(
   const parsed = cardFormFromFormData(fields);
   if (!parsed.success)
     return { status: "invalid", fieldErrors: fieldErrors(parsed.error) };
-  return saveVocabCard(supabase, null, parsed.data);
+  return saveVocabCard(supabase, userId, null, parsed.data);
 }
 
 const MANUAL_FIELDS = [
@@ -137,6 +144,7 @@ const MANUAL_FIELDS = [
 
 async function saveVocabCard(
   supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
   entryId: string | null,
   card: CardForm,
 ): Promise<DictionaryCardState> {
@@ -157,8 +165,17 @@ async function saveVocabCard(
     })
     .single();
   if (saveError || !saved) return { status: "error", message: "卡片沒有存成功。" };
-  if (saved.duplicate) return { status: "duplicate", cardId: saved.card_id };
+  if (saved.duplicate)
+    return {
+      status: "duplicate",
+      cardId: saved.card_id,
+      patch: await readCardPatch(supabase, saved.card_id, userId),
+    };
   revalidatePath("/");
   revalidatePath("/cards", "layout");
-  return { status: "added", cardId: saved.card_id };
+  return {
+    status: "added",
+    cardId: saved.card_id,
+    patch: await readCardPatch(supabase, saved.card_id, userId),
+  };
 }

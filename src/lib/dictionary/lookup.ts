@@ -18,6 +18,7 @@ export type DictionaryMatch = {
   pos: string[];
   gloss: string;
   common: boolean;
+  query?: string;
 };
 
 export function dictionaryBaseForm(query: string, tokens: readonly Morpheme[]) {
@@ -74,4 +75,25 @@ export function sameDictionaryEntry(entries: readonly DictionarySpellings[]) {
     readingsByWriting
       .get(writing)
       ?.some((readings) => readings.has(first) && readings.has(second)) ?? false;
+}
+
+/** Preserve original-form priority, then rank the remaining base-form entries. */
+export function mergeDictionaryEntries<T extends DictionaryForms & { id: string }>(
+  original: readonly T[],
+  base: readonly T[],
+  query: string,
+  baseQuery: string,
+): T[] {
+  const entries = [
+    ...rankDictionaryMatches(original, query),
+    ...rankDictionaryMatches(base, baseQuery),
+  ];
+  const seen = new Set<string>();
+  return entries
+    .filter((entry) => {
+      if (seen.has(entry.id)) return false;
+      seen.add(entry.id);
+      return true;
+    })
+    .slice(0, 5);
 }

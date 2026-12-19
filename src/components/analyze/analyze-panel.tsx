@@ -43,6 +43,7 @@ import { cardHrefFromHome } from "@/lib/cards/back-link";
 import { canonicalizeGrammarPattern, normalizeLemma } from "@/lib/cards/dedupe";
 import {
   openLookupCard,
+  lookupDictionary,
   searchLookup,
   type LookupMatch,
   type LookupResult,
@@ -51,6 +52,8 @@ import { dictionaryBaseForm } from "@/lib/dictionary/lookup";
 import { isImeKey } from "@/lib/lookup/keys-guard";
 import { isLookupQuery } from "@/lib/lookup/rank";
 import { IPADIC_NOTICE_URL } from "@/lib/tokenize/dictionary";
+import { LookupPatchContext, useLookupIndex } from "@/lib/lookup/use-lookup-index";
+import type { Tokenizer } from "@/lib/tokenize/types";
 import { loadTokenizer } from "@/lib/tokenize/load";
 
 function subscribeToConnection(callback: () => void) {
@@ -63,17 +66,32 @@ function subscribeToConnection(callback: () => void) {
 }
 
 export function AnalyzePanel({
+  userId = null,
   initialInput = "",
   initialMode = "analyze",
   recentLookups,
   children,
 }: {
+  userId?: string | null;
   initialInput?: string;
   initialMode?: InputMode;
   recentLookups?: Promise<RecentLookup[]>;
   children?: ReactNode;
 }) {
   const router = useRouter();
+  const index = useLookupIndex(userId);
+  const tokenizer = useRef<Promise<Tokenizer> | null>(null);
+  const pasted = useRef(false);
+  const pastedInput = useRef<string | null>(null);
+  const preloadTokenizer = () => {
+    tokenizer.current ??= loadTokenizer(window.location.search).catch((error) => {
+      tokenizer.current = null;
+      throw error;
+    });
+    void tokenizer.current.catch(() => {});
+    return tokenizer.current;
+  };
+
   const online = useSyncExternalStore(
     subscribeToConnection,
     () => navigator.onLine,
@@ -135,52 +153,86 @@ export function AnalyzePanel({
     setHideAi(false);
   }, [pending]);
 
+  const preload = useEffectEvent(preloadTokenizer);
+  useEffect(() => {
+    if (typeof window.requestIdleCallback === "function") {
+      const handle = window.requestIdleCallback(() => void preload(), { timeout: 2000 });
+      return () => window.cancelIdleCallback(handle);
+    }
+    const handle = window.setTimeout(() => void preload(), 2000);
+    return () => window.clearTimeout(handle);
+  }, []);
+
+  const getLocalMatch = useEffectEvent(() => index.getMatch());
+  const getBase = useEffectEvent(async (query: string) => {
+    if (!/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(query)) return null;
+    return preloadTokenizer()
+      .then((t) => t.tokenize(query))
+      .then((tokens) => dictionaryBaseForm(query, tokens))
+      .catch(() => null);
+  });
+
   useEffect(() => {
     if (!showLookup) return;
     let ignore = false;
-    const handle = window.setTimeout(() => {
-      async function lookup() {
-        const query = input.trim();
-        let dictionaryQuery = query;
-        try {
-          let result = await searchLookup(query);
+    let handle: number | undefined;
+    const query = input.trim();
+    const immediate = pastedInput.current === input;
+    pastedInput.current = null;
+    const match = getLocalMatch();
+    const publish = (result: LookupResult, dictionaryQuery = query) => {
+      if (ignore) return;
+      setLookupResult({ query: input, result, dictionaryQuery });
+      setActiveIndex(0);
+    };
+    const fail = () => {
+      if (ignore) return;
+      publish({ matches: [], dictionary: [] });
+      setLookupError("卡片沒有載入成功。");
+    };
+    const schedule = (lookup: () => Promise<void>) => {
+      if (ignore) return;
+      if (immediate) void lookup().catch(fail);
+      else handle = window.setTimeout(() => void lookup().catch(fail), 150);
+    };
+    const localMatches = match?.(query);
+    if (localMatches?.length) {
+      publish({ matches: localMatches, dictionary: [] });
+    } else if (match) {
+      // Start the debounce at the input event, even if the tokenizer is cold.
+      const basePromise = getBase(query);
+      const localBase = basePromise.then((base) => {
+        const matches = base ? match(base) : [];
+        if (matches.length) publish({ matches, dictionary: [] }, base!);
+        return { base, matches };
+      });
+      schedule(async () => {
+        const { base, matches } = await localBase;
+        if (ignore || matches.length) return;
+        const result = await lookupDictionary(query, base);
+        publish(result, result.dictionaryQuery);
+      });
+    } else {
+      schedule(async () => {
+        let result = await searchLookup(query);
+        if (ignore) return;
+        if (!result.matches.length && !result.dictionary.length) {
+          const base = await getBase(query);
           if (ignore) return;
-          if (
-            !result.matches.length &&
-            !result.dictionary.length &&
-            /[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(query)
-          ) {
-            const base = await loadTokenizer(window.location.search)
-              .then((tokenizer) => tokenizer.tokenize(query))
-              .then((tokens) => dictionaryBaseForm(query, tokens))
-              .catch(() => null);
-            if (ignore) return;
-            if (base) {
-              result = await searchLookup(base);
-              dictionaryQuery = base;
-            }
-          }
-          if (ignore) return;
-          setLookupResult({ query: input, result, dictionaryQuery });
-          setActiveIndex(0);
-        } catch {
-          if (!ignore) {
-            setLookupResult({
-              query: input,
-              result: { matches: [], dictionary: [] },
-              dictionaryQuery,
-            });
-            setLookupError("卡片沒有載入成功。");
+          if (base) {
+            result = await searchLookup(base);
+            publish(result, base);
+            return;
           }
         }
-      }
-      void lookup();
-    }, 200);
+        publish(result);
+      });
+    }
     return () => {
       ignore = true;
       window.clearTimeout(handle);
     };
-  }, [input, showLookup, lookupAttempt]);
+  }, [input, showLookup, lookupAttempt, index.refreshVersion]);
 
   function setSubmitMode(mode: "" | "full" | "misses") {
     if (modeInput.current) modeInput.current.value = mode;
@@ -287,6 +339,7 @@ export function AnalyzePanel({
         setLookupError(result.message);
         return;
       }
+      index.patch(result.patch);
       router.push(cardHrefFromHome(match.cardId));
     } catch {
       setLookupError("卡片沒有載入成功。");
@@ -295,7 +348,7 @@ export function AnalyzePanel({
     }
   }
 
-  return (
+  const content = (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-8">
       <header>
         <h1 className="font-display text-4xl tracking-tight">今天想查什麼？</h1>
@@ -365,7 +418,20 @@ export function AnalyzePanel({
               ? `lookup-option-${activeIndex}`
               : undefined
           }
+          onFocus={() => void preloadTokenizer()}
+          onPaste={() => {
+            pasted.current = true;
+            window.setTimeout(() => {
+              pasted.current = false;
+            }, 0);
+          }}
           onChange={(event) => {
+            pastedInput.current =
+              pasted.current ||
+              (event.nativeEvent as InputEvent).inputType === "insertFromPaste"
+                ? event.target.value
+                : null;
+            pasted.current = false;
             resetInput(event.target.value);
             setLookupResult(null);
           }}
@@ -417,7 +483,7 @@ export function AnalyzePanel({
                   <DictionaryRow
                     key={entry.id}
                     entry={entry}
-                    query={visibleLookup.dictionaryQuery}
+                    query={entry.query ?? visibleLookup.dictionaryQuery}
                   />
                 ))}
               </>
@@ -667,6 +733,11 @@ export function AnalyzePanel({
         </a>
       </footer>
     </div>
+  );
+  return (
+    <LookupPatchContext.Provider value={index.patch}>
+      {content}
+    </LookupPatchContext.Provider>
   );
 }
 

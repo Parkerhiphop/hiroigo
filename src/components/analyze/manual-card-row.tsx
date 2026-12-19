@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { useActionState, useContext, useEffect, useId, useRef, useState } from "react";
 
 import { ManualCardFields } from "@/components/analyze/manual-card-fields";
 import { Button } from "@/components/ui/button";
+import { LookupPatchContext } from "@/lib/lookup/use-lookup-index";
 import { cardHrefFromHome } from "@/lib/cards/back-link";
 import { guessReading, isKanaOnly } from "@/lib/cards/reading-guess";
 import { saveManualCard } from "@/lib/dictionary/actions";
@@ -21,7 +22,19 @@ export function ManualCardRow({
   onRequestAi: () => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [state, save, pending] = useActionState(saveManualCard, null);
+  const patch = useContext(LookupPatchContext);
+  const [state, save, pending] = useActionState(
+    async (
+      previous: import("@/lib/dictionary/actions").DictionaryCardState,
+      form: FormData,
+    ) => {
+      const result = await saveManualCard(previous, form);
+      if (result?.status === "added" || result?.status === "duplicate")
+        patch(result.patch);
+      return result;
+    },
+    null,
+  );
   const aiUsageHintId = useId();
   const writing = word.trim();
   const [reading, setReading] = useState(() => guessReading(writing, null));

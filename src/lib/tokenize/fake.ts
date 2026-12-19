@@ -84,13 +84,13 @@ export const fakeTokenizer: Tokenizer = {
 };
 
 export function tokenizeWithLexicon(text: string): Morpheme[] {
-  if (text === "食べた")
+  if (text === "食べた" || text === "走った")
     return [
       {
-        surface: "食べ",
-        lemma: "食べる",
+        surface: text.slice(0, 2),
+        lemma: text === "食べた" ? "食べる" : "走る",
         partOfSpeech: "動詞,自立",
-        reading: "タベ",
+        reading: text === "食べた" ? "タベ" : "ハシッ",
         start: 0,
         end: 2,
       },

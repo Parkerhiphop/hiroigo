@@ -26,6 +26,8 @@ import { recordLookupInput } from "@/lib/lookup/history";
 import { bumpLookupKeys } from "@/lib/lookup/bump";
 import type { Json } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
+import { canonicalizeGrammarPattern, normalizeLemma } from "@/lib/cards/dedupe";
+import { readCardPatch } from "@/lib/lookup/index-queries";
 import { getUserId } from "@/lib/supabase/session";
 
 const MAX_INPUT = 8000;
@@ -165,7 +167,25 @@ export async function saveSuggestedCards(
   if (outcome === "error") return { status: "error", message: "卡片沒有存成功。" };
   revalidatePath("/");
   revalidatePath("/cards", "layout");
-  return { status: "saved" };
+  const { data: saved } = await supabase
+    .from("card")
+    .select("id")
+    .eq("dedupe_key", card.dedupeKey)
+    .maybeSingle();
+  return {
+    status: "saved",
+    patch: saved
+      ? await readCardPatch(
+          supabase,
+          saved.id,
+          userId,
+          card.type === "grammar"
+            ? canonicalizeGrammarPattern(card.pattern)
+            : normalizeLemma(card.lemma),
+          card.type,
+        )
+      : undefined,
+  };
 }
 
 async function lookupSavedKeys(

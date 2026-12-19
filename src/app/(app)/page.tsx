@@ -8,6 +8,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { parseInputMode } from "@/lib/analyze/input-mode";
 import { readRecentLookups } from "@/lib/lookup/history";
 import { loadReviewOverview } from "@/lib/review/queries";
+import { getUserId } from "@/lib/supabase/session";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "輸入" };
@@ -39,10 +40,13 @@ async function InputContent({
   const { mode, q } = await searchParams;
   const initialMode = parseInputMode(mode);
   const initialInput = (Array.isArray(q) ? q[0] : q)?.slice(0, 8000) ?? "";
-  const recentLookups = readRecentLookups(await createClient());
+  const supabase = await createClient();
+  const recentLookups = readRecentLookups(supabase);
+  const userId = await getUserId(supabase);
   return (
     <AnalyzePanel
-      key={JSON.stringify([initialMode, initialInput])}
+      key={JSON.stringify([userId, initialMode, initialInput])}
+      userId={userId}
       initialMode={initialMode}
       initialInput={initialInput}
       recentLookups={recentLookups}

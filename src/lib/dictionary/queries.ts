@@ -2,7 +2,11 @@ import "server-only";
 
 import { normalizeReading } from "@/lib/cards/dedupe";
 import { dictionarySensesSchema } from "@/lib/dictionary/enrich";
-import { rankDictionaryMatches, type DictionaryMatch } from "@/lib/dictionary/lookup";
+import {
+  mergeDictionaryEntries,
+  rankDictionaryMatches,
+  type DictionaryMatch,
+} from "@/lib/dictionary/lookup";
 import type { Database } from "@/lib/supabase/database.types";
 import { selectAll } from "@/lib/supabase/select-all";
 import type { createClient } from "@/lib/supabase/server";
@@ -47,7 +51,7 @@ export function dictionaryArray(terms: readonly string[]): string {
   return `{${terms.map((term) => JSON.stringify(term)).join(",")}}`;
 }
 
-export async function searchDictionary(supabase: AppClient, query: string) {
+async function dictionaryEntries(supabase: AppClient, query: string) {
   const exact = query.normalize("NFKC");
   const matching = (field: "kanji" | "kana", term: string) =>
     supabase
@@ -69,7 +73,12 @@ export async function searchDictionary(supabase: AppClient, query: string) {
   const entries = new Map(
     responses.flatMap(({ data }) => data ?? []).map((row) => [row.id, row]),
   );
-  return rankDictionaryMatches([...entries.values()], exact)
+  return [...entries.values()];
+}
+
+export async function searchDictionary(supabase: AppClient, query: string) {
+  const exact = query.normalize("NFKC");
+  return rankDictionaryMatches(await dictionaryEntries(supabase, exact), exact)
     .slice(0, 5)
     .map((entry) => dictionaryMatch(entry, exact))
     .filter((entry) => entry !== null);
@@ -115,4 +124,35 @@ export async function searchSentenceDictionary(
     }
     return null;
   });
+}
+
+export async function searchDictionaryForms(
+  supabase: AppClient,
+  query: string,
+  base: string | null,
+) {
+  const original = query.normalize("NFKC");
+  const baseQuery = base?.normalize("NFKC") ?? original;
+  const [originalRows, baseRows] = await Promise.all([
+    dictionaryEntries(supabase, original),
+    baseQuery !== original ? dictionaryEntries(supabase, baseQuery) : Promise.resolve([]),
+  ]);
+  const originalIds = new Set(originalRows.map((row) => row.id));
+  const dictionary = mergeDictionaryEntries(
+    originalRows,
+    baseRows,
+    original,
+    baseQuery,
+  ).flatMap((row) => {
+    const matchedQuery = originalIds.has(row.id) ? original : baseQuery;
+    const match = dictionaryMatch(row, matchedQuery);
+    return match ? [{ ...match, query: matchedQuery }] : [];
+  });
+  return {
+    matches: [],
+    dictionary,
+    dictionaryQuery: dictionary.some((row) => row.query === original)
+      ? query
+      : (base ?? query),
+  };
 }

@@ -7,31 +7,24 @@ import {
   normalizeLemma,
   normalizeReading,
 } from "@/lib/cards/dedupe";
-import { searchDictionary } from "@/lib/dictionary/queries";
+import { searchDictionary, searchDictionaryForms } from "@/lib/dictionary/queries";
 import type { DictionaryMatch } from "@/lib/dictionary/lookup";
-import { isCardType, type CardType } from "@/lib/cards/types";
-import { bumpLookupKeys } from "@/lib/lookup/bump";
+import { isCardType } from "@/lib/cards/types";
+import { bumpLookupRow } from "@/lib/lookup/bump";
 import {
-  cardMatchesLookup,
-  isLookupQuery,
-  compareLookupRank,
-  buildLookupWeightIndex,
-  type LookupCard,
-  type LookupWeightRow,
-} from "@/lib/lookup/rank";
+  buildCardLookup,
+  CARD_LOOKUP_COLUMNS,
+  LOOKUP_WEIGHT_COLUMNS,
+  type LookupMatch,
+  type LookupPatch,
+} from "@/lib/lookup/index";
+import { readLookupIndex, readLookupVersions } from "@/lib/lookup/index-queries";
+import { isLookupQuery } from "@/lib/lookup/rank";
 import { selectAll } from "@/lib/supabase/select-all";
 import { createClient } from "@/lib/supabase/server";
 import { getUserId } from "@/lib/supabase/session";
 
-export type LookupMatch = {
-  cardId: string;
-  type: CardType;
-  headline: string;
-  reading: string | null;
-  meaning: string | null;
-  lookupCount: number;
-};
-
+export type { LookupMatch } from "@/lib/lookup/index";
 export type LookupResult = { matches: LookupMatch[]; dictionary: DictionaryMatch[] };
 
 export async function searchLookup(query: string): Promise<LookupResult> {
@@ -41,55 +34,49 @@ export async function searchLookup(query: string): Promise<LookupResult> {
   const userId = await getUserId(supabase);
   if (!userId) return { matches: [], dictionary: [] };
 
-  const { data: cards, error } = await selectAll(
-    supabase.from("card").select("id, type, lemma, reading, pattern, text, meaning_zh"),
-    [{ column: "id" }],
+  const [cards, lookups] = await Promise.all([
+    selectAll(supabase.from("card").select(CARD_LOOKUP_COLUMNS), [{ column: "id" }]),
+    selectAll(supabase.from("word_lookup").select(LOOKUP_WEIGHT_COLUMNS), [
+      { column: "id" },
+    ]),
+  ]);
+  if (cards.error) throw new Error("Card lookup failed.");
+  const matches = buildCardLookup({ cards: cards.data, lookups: lookups.data ?? [] })(
+    trimmed,
   );
-  if (error) throw new Error("Card lookup failed.");
-  const matching = cards.flatMap((card): LookupCard[] => {
-    if (!isCardType(card.type)) return [];
-    const candidate = {
-      id: card.id,
-      type: card.type,
-      lemma: card.lemma,
-      reading: card.reading,
-      pattern: card.pattern,
-      text: card.text,
-      meaningZh: card.meaning_zh,
-      lookupCount: 0,
-      lastLookedUpAt: null,
-    };
-    return cardMatchesLookup(candidate, trimmed) ? [candidate] : [];
-  });
-  if (matching.length === 0) {
-    return { matches: [], dictionary: await searchDictionary(supabase, trimmed) };
-  }
+  return {
+    matches,
+    dictionary: matches.length ? [] : await searchDictionary(supabase, trimmed),
+  };
+}
 
-  const { data: lookups } = await selectAll(
-    supabase
-      .from("word_lookup")
-      .select("card_id, kind, lemma_key, reading_key, lookup_count, last_looked_up_at"),
-    [{ column: "id" }],
-  );
-  const weightFor = buildLookupWeightIndex(weightRows(lookups ?? []));
-  const matches = matching
-    .map((card) => ({ ...card, ...weightFor(card) }))
-    .sort(compareLookupRank)
-    .slice(0, 8)
-    .map((card) => ({
-      cardId: card.id,
-      type: card.type,
-      headline: card.lemma || card.pattern || card.text || "",
-      reading: card.reading,
-      meaning: card.meaningZh,
-      lookupCount: card.lookupCount,
-    }));
-  return { matches, dictionary: [] };
+export async function lookupVersions(userId: string) {
+  const supabase = await createClient();
+  if ((await getUserId(supabase)) !== userId || !userId) throw new Error("Unauthorized.");
+  return readLookupVersions(supabase, userId);
+}
+
+export async function downloadLookupIndex(userId: string) {
+  const supabase = await createClient();
+  if ((await getUserId(supabase)) !== userId || !userId) throw new Error("Unauthorized.");
+  return readLookupIndex(supabase, userId);
+}
+
+export async function lookupDictionary(query: string, base: string | null) {
+  const supabase = await createClient();
+  if (
+    !(await getUserId(supabase)) ||
+    !isLookupQuery(query) ||
+    (base !== null && !isLookupQuery(base))
+  ) {
+    return { matches: [], dictionary: [], dictionaryQuery: query };
+  }
+  return searchDictionaryForms(supabase, query, base);
 }
 
 export async function openLookupCard(
   cardId: string,
-): Promise<{ ok: true } | { ok: false; message: string }> {
+): Promise<{ ok: true; patch?: LookupPatch } | { ok: false; message: string }> {
   const supabase = await createClient();
   const userId = await getUserId(supabase);
   if (!userId) return { ok: false, message: "請先登入。" };
@@ -109,29 +96,32 @@ export async function openLookupCard(
   const readingKey = grammar ? "" : normalizeReading(card.reading ?? "");
   const kind = grammar ? "grammar" : "vocab";
   if (lemmaKey) {
-    await bumpLookupKeys(supabase, [{ kind, lemmaKey, readingKey, cardId: card.id }]);
+    const row = await bumpLookupRow(supabase, {
+      kind,
+      lemmaKey,
+      readingKey,
+      cardId: card.id,
+    });
+    if (row) revalidatePath("/history");
     revalidatePath("/");
     revalidatePath(`/cards/${card.id}`);
+    if (row)
+      return {
+        ok: true,
+        patch: {
+          userId,
+          lookups: [
+            {
+              card_id: row.card_id,
+              kind: row.kind,
+              lemma_key: row.lemma_key,
+              reading_key: row.reading_key,
+              lookup_count: row.lookup_count,
+              last_looked_up_at: row.last_looked_up_at,
+            },
+          ],
+        },
+      };
   }
   return { ok: true };
-}
-
-function weightRows(
-  rows: readonly {
-    card_id: string | null;
-    kind: string;
-    lemma_key: string;
-    reading_key: string;
-    lookup_count: number;
-    last_looked_up_at: string;
-  }[],
-): LookupWeightRow[] {
-  return rows.map((row) => ({
-    cardId: row.card_id,
-    kind: row.kind === "grammar" ? "grammar" : "vocab",
-    lemmaKey: row.lemma_key,
-    readingKey: row.reading_key,
-    lookupCount: row.lookup_count,
-    lastLookedUpAt: row.last_looked_up_at,
-  }));
 }
