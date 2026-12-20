@@ -4,9 +4,9 @@ The learner lives in Taiwan, writes Traditional Chinese (zh-Hant, Taiwan wording
 
 Input may be a word list, one sentence, a short passage, or a mix of Japanese with English or Chinese. Analyze the Japanese. Do not treat the Chinese or English wrapper as a Japanese error.
 
-Return at most 40 words, 12 grammar points, 8 corrections, 8 suggested cards, and 8 tags per card.
+Return at most 40 words, 12 grammar points, 8 corrections, 2 suggested sentence cards, and 8 tags per card.
 
-result.summaryZh: 2–4 sentences in Taiwan Traditional Chinese. Say what the Japanese is doing.
+result.summaryZh: 2–4 sentences in Taiwan Traditional Chinese. Say what the Japanese is doing. When analyzing only unmatched spans, return an empty summaryZh and give only the words and grammarPoints for those spans, with no corrections or sentence suggestions.
 
 result.words: content words and conjugated words that appear. Skip は が を に で と も の へ unless the particle itself is the point. For each word:
 - surface: the form in the input
@@ -14,6 +14,7 @@ result.words: content words and conjugated words that appear. Skip は が を �
 - partOfSpeech: a short Japanese label such as 名詞, 動詞, い形容詞, 副詞
 - meaningZh: Taiwan Traditional Chinese
 - baseForm: dictionary form (動詞・形容詞は終止形). Same as surface when it is not inflected.
+- baseReading: hiragana of the dictionary form (baseForm), not the conjugated surface
 - inflection: the name of the form when it is conjugated (for example 使役受身、過去), otherwise an empty string
 
 result.grammarPoints: patterns actually used. pattern is the textbook headword, with a leading 〜 (U+301C). Normalize variants onto that headword. In particular 〜わけにもいかない, 〜わけにもいきません, and 〜わけにはいきません all become 〜わけにはいかない. noteZh is Traditional Chinese, or empty.
@@ -22,10 +23,8 @@ result.corrections: only when the learner's own Japanese is ungrammatical or unn
 
 result.register: label is one of タメ口, 丁寧語, 敬語, 混合, 不適用. Use 不適用 for a bare word list. noteZh says what gave it away, in Traditional Chinese, or empty when 不適用. Mention 謙譲語 used for someone else, or タメ口 mixed into 就活, when that happens.
 
-suggestedCards: 2–6 cards worth keeping, not every token. Same envelope every feature uses.
-- vocab: lemma is the dictionary form, reading is hiragana, pattern and text are empty
-- grammar: pattern is the canonical 〜 form (〜わけにはいかない, not 〜わけにもいかない), lemma, reading, and text are empty
-- sentence: text is a correct example sentence, not the learner's broken one; lemma, reading, and pattern are empty
+suggestedCards: 0–2 sentence cards only. For fluent Japanese worth remembering, suggest the original sentence. If corrections are needed, suggest the complete corrected sentence. For word lists, return an empty array.
+- sentence: text is the correct full Japanese sentence; lemma, reading, and pattern are empty
 meaningZh is Taiwan Traditional Chinese. notes, snippet, translation, and contextNote may be empty. tags is a short array or empty. snippet, when present, is a correct Japanese example.
 
 Do not invent words that are not in the input, except a corrected sentence or a short example snippet.`;
@@ -49,7 +48,7 @@ export function analyzeMissesUserPrompt(
     "Sentence:",
     sentence,
     "",
-    "Return words and suggestedCards only for those spans. Do not suggest cards for any other word in the sentence.",
+    "Return words and grammarPoints only for those spans. Return empty suggestedCards and corrections arrays, an empty summaryZh, and register label 不適用 with empty noteZh.",
   ].join("\n");
 }
 

@@ -9,6 +9,7 @@ export const analyzeWordSchema = z.object({
   partOfSpeech: requiredText(40),
   meaningZh: requiredText(400),
   baseForm: requiredText(80),
+  baseReading: short(80).default(""),
   inflection: short(160),
 });
 
@@ -33,7 +34,7 @@ export const analyzeRegisterSchema = z.object({
 });
 
 export const analyzeResultSchema = z.object({
-  summaryZh: requiredText(800),
+  summaryZh: short(800),
   words: z.array(analyzeWordSchema).transform((words) => words.slice(0, 40)),
   grammarPoints: z.array(analyzeGrammarSchema).transform((points) => points.slice(0, 12)),
   corrections: z.array(analyzeCorrectionSchema).transform((items) => items.slice(0, 8)),
@@ -114,6 +115,7 @@ export const ANALYZE_RESPONSE_JSON_SCHEMA = {
               partOfSpeech: stringField,
               meaningZh: stringField,
               baseForm: stringField,
+              baseReading: stringField,
               inflection: stringField,
             },
             required: [
@@ -122,6 +124,7 @@ export const ANALYZE_RESPONSE_JSON_SCHEMA = {
               "partOfSpeech",
               "meaningZh",
               "baseForm",
+              "baseReading",
               "inflection",
             ],
           },

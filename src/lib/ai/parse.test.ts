@@ -16,8 +16,13 @@ describe("parseAnalyzeResponse", () => {
   });
 
   test("reports a path when a required card field is missing", () => {
-    const body = fakeAnalyzeOutput("今日");
-    body.suggestedCards[0] = { ...body.suggestedCards[0]!, reading: "" };
+    const body = fakeAnalyzeOutput("今日は晴れです。");
+    body.suggestedCards[0] = {
+      ...body.suggestedCards[0]!,
+      type: "vocab",
+      lemma: "今日",
+      reading: "",
+    };
     const parsed = parseAnalyzeResponse(JSON.stringify(body));
     expect(parsed.ok).toBe(false);
     if (!parsed.ok) {

@@ -13,6 +13,7 @@ import {
 } from "./parse";
 import {
   ANALYZE_SYSTEM_PROMPT,
+  ANALYZE_MISSES_MARK,
   analyzeUserPrompt,
   TRANSLATE_SYSTEM_PROMPT,
   translateUserPrompt,
@@ -47,7 +48,13 @@ export function orchestrateAnalyze(
     system: ANALYZE_SYSTEM_PROMPT,
     user: input.userPrompt ?? analyzeUserPrompt(input.text),
     jsonSchema: ANALYZE_RESPONSE_JSON_SCHEMA,
-    parse: parseAnalyzeResponse,
+    parse: (raw) => {
+      const parsed = parseAnalyzeResponse(raw);
+      if (parsed.ok && input.userPrompt?.startsWith(ANALYZE_MISSES_MARK))
+        parsed.data.suggestedCards = [];
+      return parsed;
+    },
+    repairInput: input.userPrompt,
     toView: toAnalyzeView,
     storeError: "解析結果沒有存下來。請再試一次。",
   });
@@ -77,6 +84,7 @@ async function orchestrate<Output, View>(
       savedCards: ReadonlyMap<string, string>,
     ) => View;
     storeError: string;
+    repairInput?: string;
   },
 ): Promise<AiResult<View>> {
   let user = config.user;
@@ -103,7 +111,11 @@ async function orchestrate<Output, View>(
     }
 
     if (attempt === 0)
-      user = repairUserPrompt(input.text, completion.text, parsed.issues);
+      user = repairUserPrompt(
+        config.repairInput ?? input.text,
+        completion.text,
+        parsed.issues,
+      );
   }
 
   return { ok: false, message: VALIDATION_MESSAGE };

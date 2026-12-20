@@ -1,15 +1,15 @@
-import {
-  canonicalizeGrammarPattern,
-  normalizeLemma,
-  normalizeReading,
-} from "@/lib/cards/dedupe";
+import { normalizeLemma, normalizeReading } from "@/lib/cards/dedupe";
 import { lookupKeyId } from "@/lib/lookup/keys";
 import type { CardType } from "@/lib/cards/types";
 
 import type { AnalyzeResponse, SuggestedCard, TranslateResponse } from "./schema";
-import { markSaved, prepareSuggestion } from "./suggestion";
+import { analysisCards } from "./analysis-cards";
+import { markSaved, prepareSuggestion, type PreparedSuggestion } from "./suggestion";
 
 export type WordView = {
+  index: number;
+  cardId: string | null;
+  baseReading: string;
   surface: string;
   reading: string;
   partOfSpeech: string;
@@ -20,6 +20,8 @@ export type WordView = {
 };
 
 export type GrammarView = {
+  index: number;
+  cardId: string | null;
   surface: string;
   pattern: string;
   meaningZh: string;
@@ -46,6 +48,7 @@ export type SuggestionView = {
 
 export type AnalyzeView = {
   sourceId: string;
+  partial?: boolean;
   summaryZh: string;
   words: WordView[];
   grammarPoints: GrammarView[];
@@ -72,20 +75,32 @@ export function toAnalyzeView(
   savedCards: ReadonlyMap<string, string>,
 ): AnalyzeView {
   const register = response.result.register;
+  const cards = markSaved(analysisCards(response, ""), savedCards);
   return {
     sourceId,
     summaryZh: response.result.summaryZh,
-    words: response.result.words.map((word) => ({ ...word, lookupCount: 0 })),
-    grammarPoints: response.result.grammarPoints.map((point) => ({
-      ...point,
-      pattern: canonicalizeGrammarPattern(point.pattern),
-    })),
+    words: cards
+      .filter((card) => card.type === "vocab")
+      .map(({ index, cardId, reading }) => ({
+        ...response.result.words[index],
+        index,
+        cardId: reading ? cardId : null,
+        lookupCount: 0,
+      })),
+    grammarPoints: cards
+      .filter((card) => card.type === "grammar")
+      .map(({ index, cardId, pattern }) => ({
+        ...response.result.grammarPoints[index],
+        index,
+        cardId,
+        pattern,
+      })),
     corrections: response.result.corrections,
     register:
       register.label === "不適用" && !register.noteZh
         ? null
         : { label: register.label, noteZh: register.noteZh },
-    suggestions: toSuggestionViews(response.suggestedCards, savedCards),
+    suggestions: cards.filter((card) => card.type === "sentence").map(toSuggestionView),
   };
 }
 
@@ -117,29 +132,21 @@ function toSuggestionViews(
   return markSaved(
     cards.map((card, index) => prepareSuggestion(card, index)),
     savedCards,
-  ).map(
-    ({
-      index,
-      type,
-      typeLabel,
-      headline,
-      reading,
-      meaningZh,
-      notes,
-      spoken,
-      cardId,
-    }) => ({
-      index,
-      type,
-      typeLabel,
-      headline,
-      reading,
-      meaningZh,
-      notes,
-      spoken,
-      cardId,
-    }),
-  );
+  ).map(toSuggestionView);
+}
+
+function toSuggestionView({
+  index,
+  type,
+  typeLabel,
+  headline,
+  reading,
+  meaningZh,
+  notes,
+  spoken,
+  cardId,
+}: PreparedSuggestion & { cardId: string | null }): SuggestionView {
+  return { index, type, typeLabel, headline, reading, meaningZh, notes, spoken, cardId };
 }
 
 export function withLookupCounts(
@@ -155,7 +162,7 @@ export function withLookupCounts(
           lookupKeyId({
             kind: "vocab",
             lemmaKey: normalizeLemma(word.baseForm),
-            readingKey: normalizeReading(word.reading),
+            readingKey: normalizeReading(word.baseReading || word.reading),
           }),
         ) ?? 0,
     })),

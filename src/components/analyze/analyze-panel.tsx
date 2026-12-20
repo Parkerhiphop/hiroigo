@@ -18,7 +18,8 @@ import {
 
 import { DictionaryRow } from "@/components/analyze/dictionary-row";
 import { ManualCardRow } from "@/components/analyze/manual-card-row";
-import { SuggestionList } from "@/components/analyze/suggestion-list";
+import { AnalysisCardRow } from "@/components/analyze/analysis-card-row";
+import { RateControl } from "@/components/tts/speak-button";
 import { TranslateLoading, TranslateResult } from "@/components/analyze/translate-result";
 import { LookupBadge } from "@/components/lookup-badge";
 import { SourceBadge } from "@/components/source-badge";
@@ -693,7 +694,7 @@ export function AnalyzePanel({
         <AnalyzeResult
           key={view.sourceId}
           view={view}
-          known={local ? knownFrom(local) : undefined}
+          known={local && view.partial ? knownFrom(local) : undefined}
         />
       ) : null}
       {mode === "ja" && translating ? <TranslateLoading /> : null}
@@ -765,9 +766,14 @@ function RecentLookups({
         <h2 id="recent-lookups" className="font-medium">
           最近查詢
         </h2>
-        <Link href="/history" className="text-sm underline underline-offset-4">
-          看全部
-        </Link>
+        <div className="flex flex-wrap justify-end gap-x-3 gap-y-1">
+          <Link href="/review?looked=1" className="text-sm underline underline-offset-4">
+            複習查過的卡
+          </Link>
+          <Link href="/history" className="text-sm underline underline-offset-4">
+            看全部
+          </Link>
+        </div>
       </div>
       <ul className="divide-y rounded-xl border">
         {recent.map(({ id, text, label }) => (
@@ -1000,98 +1006,116 @@ function AnalyzeResult({
   known?: { lemmas: ReadonlySet<string>; patterns: ReadonlySet<string> };
 }) {
   const words = view.words.filter(
-    (word) => !known?.lemmas.has(normalizeLemma(word.baseForm)),
+    (word) =>
+      !(view.partial && word.cardId) && !known?.lemmas.has(normalizeLemma(word.baseForm)),
   );
   const grammarPoints = view.grammarPoints.filter(
-    (point) => !known?.patterns.has(canonicalizeGrammarPattern(point.pattern)),
+    (point) =>
+      !(view.partial && point.cardId) &&
+      !known?.patterns.has(canonicalizeGrammarPattern(point.pattern)),
   );
-  const suggestions = view.suggestions.filter((suggestion) => {
-    if (!known) return true;
-    if (suggestion.type === "grammar") {
-      return !known.patterns.has(canonicalizeGrammarPattern(suggestion.headline));
-    }
-    if (suggestion.type === "vocab") {
-      return !known.lemmas.has(normalizeLemma(suggestion.headline));
-    }
-    return true;
-  });
+  const [rate, setRate] = useState(1);
+  const sentences = view.suggestions
+    .filter((suggestion) => suggestion.type === "sentence")
+    .slice(0, 2);
   return (
-    <div className="flex flex-col gap-8">
-      <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-medium text-primary">總結</h2>
-        <p className="text-sm leading-6">{view.summaryZh}</p>
-      </section>
-
-      {words.length > 0 ? (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium text-primary">用字</h2>
-          <ul className="flex flex-col gap-3">
-            {words.map((word) => (
-              <li
-                key={`${word.surface}-${word.reading}`}
-                className="rounded-2xl border px-4 py-3"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <p lang="ja" className="text-lg">
-                    {word.surface}
-                    <span className="ml-2 text-sm text-muted-foreground">
-                      {word.reading}
-                    </span>
-                  </p>
-                  <span className="flex items-center gap-2">
-                    {known ? <SourceBadge source="ai" /> : null}
-                    <LookupBadge count={word.lookupCount} />
-                  </span>
-                </div>
-                <p className="mt-1 text-sm leading-6">
-                  <span lang="ja">{word.partOfSpeech}</span>・{word.meaningZh}
-                </p>
-                {word.baseForm !== word.surface || word.inflection ? (
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    基本形 <span lang="ja">{word.baseForm}</span>
-                    {word.inflection ? (
-                      <>
-                        ・<span lang="ja">{word.inflection}</span>
-                      </>
-                    ) : null}
-                  </p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
+    <div className="flex min-w-0 flex-col gap-8">
+      <RateControl value={rate} onChange={setRate} />
+      {view.summaryZh ? (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-sm font-medium text-primary">總結</h2>
+          <p className="text-sm leading-6 wrap-anywhere">{view.summaryZh}</p>
         </section>
       ) : null}
 
-      {grammarPoints.length > 0 ? (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium text-primary">文法</h2>
-          <ul className="flex flex-col gap-3">
-            {grammarPoints.map((point) => (
-              <li
-                key={`${point.surface}-${point.pattern}`}
-                className="rounded-2xl border px-4 py-3"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <p lang="ja" className="text-lg">
-                    {point.pattern}
-                  </p>
-                  {known ? <SourceBadge source="ai" /> : null}
-                </div>
-                {point.surface !== point.pattern ? (
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    文中是「<span lang="ja">{point.surface}</span>」
-                  </p>
-                ) : null}
-                <p className="mt-1 text-sm leading-6">{point.meaningZh}</p>
-                {point.noteZh ? (
-                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                    {point.noteZh}
-                  </p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        </section>
+      {words.length > 0 || grammarPoints.length > 0 ? (
+        <div className="grid min-w-0 gap-4 @container">
+          <div
+            className={`grid min-w-0 gap-4 ${words.length > 0 && grammarPoints.length > 0 ? "@min-[500px]:grid-cols-2" : ""}`}
+          >
+            {words.length > 0 ? (
+              <section className="flex min-w-0 flex-col gap-3">
+                <h2 className="text-sm font-medium text-primary">用字</h2>
+                <ul className="flex flex-col gap-3">
+                  {words.map((word) => (
+                    <AnalysisCardRow
+                      key={word.index}
+                      sourceId={view.sourceId}
+                      kind="vocab"
+                      index={word.index}
+                      cardId={word.cardId}
+                      title={word.baseForm}
+                      spoken={word.reading}
+                      rate={rate}
+                      marked={view.partial}
+                    >
+                      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                        <p lang="ja" className="min-w-0 text-lg">
+                          {word.surface}
+                          <span className="ml-2 text-sm text-muted-foreground">
+                            {word.reading}
+                          </span>
+                        </p>
+                        <LookupBadge count={word.lookupCount} />
+                      </div>
+                      <p className="mt-1 text-sm leading-6">
+                        <span lang="ja">{word.partOfSpeech}</span>・{word.meaningZh}
+                      </p>
+                      {word.baseForm !== word.surface || word.inflection ? (
+                        <p className="mt-1 text-sm text-muted-foreground">
+                          基本形{" "}
+                          <span lang="ja">
+                            {word.baseForm}
+                            {word.baseReading ? `（${word.baseReading}）` : ""}
+                          </span>
+                          {word.inflection ? (
+                            <>
+                              ・<span lang="ja">{word.inflection}</span>
+                            </>
+                          ) : null}
+                        </p>
+                      ) : null}
+                    </AnalysisCardRow>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+
+            {grammarPoints.length > 0 ? (
+              <section className="flex min-w-0 flex-col gap-3">
+                <h2 className="text-sm font-medium text-primary">文法</h2>
+                <ul className="flex flex-col gap-3">
+                  {grammarPoints.map((point) => (
+                    <AnalysisCardRow
+                      key={point.index}
+                      sourceId={view.sourceId}
+                      kind="grammar"
+                      index={point.index}
+                      cardId={point.cardId}
+                      title={point.pattern}
+                      spoken={point.surface}
+                      rate={rate}
+                      marked={view.partial}
+                    >
+                      <p lang="ja" className="text-lg">
+                        {point.pattern}
+                      </p>
+                      <p className="mt-1 text-sm text-muted-foreground">
+                        文中是「<span lang="ja">{point.surface}</span>」
+                      </p>
+                      <p className="mt-1 text-sm leading-6">{point.meaningZh}</p>
+                      {point.noteZh ? (
+                        <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                          {point.noteZh}
+                        </p>
+                      ) : null}
+                    </AnalysisCardRow>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+          </div>
+        </div>
       ) : null}
 
       {view.corrections.length > 0 ? (
@@ -1118,6 +1142,36 @@ function AnalyzeResult({
         </section>
       ) : null}
 
+      {sentences.length > 0 ? (
+        <section className="flex flex-col gap-3">
+          <h2 className="text-sm font-medium text-primary">句子</h2>
+          <ul className="flex flex-col gap-3">
+            {sentences.map((sentence) => (
+              <AnalysisCardRow
+                key={sentence.index}
+                sourceId={view.sourceId}
+                kind="sentence"
+                index={sentence.index}
+                cardId={sentence.cardId}
+                title={sentence.headline}
+                spoken={sentence.headline}
+                rate={rate}
+              >
+                <p lang="ja" className="text-lg leading-snug">
+                  {sentence.headline}
+                </p>
+                <p className="mt-1 text-sm leading-6">{sentence.meaningZh}</p>
+                {sentence.notes ? (
+                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                    {sentence.notes}
+                  </p>
+                ) : null}
+              </AnalysisCardRow>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
       {view.register ? (
         <section className="rounded-2xl border px-4 py-3">
           <h2 className="text-sm font-medium text-primary">語體</h2>
@@ -1126,10 +1180,6 @@ function AnalyzeResult({
             {view.register.noteZh ? `・${view.register.noteZh}` : ""}
           </p>
         </section>
-      ) : null}
-
-      {suggestions.length > 0 ? (
-        <SuggestionList view={{ ...view, suggestions }} marked={Boolean(known)} />
       ) : null}
     </div>
   );

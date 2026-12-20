@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { AnalyzePanel } from "@/components/analyze/analyze-panel";
 import { analyzeInput, saveSuggestedCards, translateToJapanese } from "@/lib/ai/actions";
-import type { TranslateActionState } from "@/lib/ai/view";
+import type { SaveActionState, TranslateActionState } from "@/lib/ai/view";
 import {
   saveDictionaryCard,
   saveManualCard,
@@ -24,8 +24,8 @@ import {
 } from "@/lib/lookup/actions";
 
 vi.mock("@/components/tts/speak-button", () => ({
-  RateControl: () => null,
-  SpeakButton: () => null,
+  RateControl: () => <div role="group" aria-label="語速" />,
+  SpeakButton: ({ text }: { text: string }) => <button aria-label={`朗讀：${text}`} />,
 }));
 vi.mock("@/lib/tokenize/load", async () => {
   const { fakeTokenizer } = await import("@/lib/tokenize/fake");
@@ -206,8 +206,8 @@ test("discards a late response for an older query", async () => {
 });
 
 test.each([
-  ["saved", "✓ 已加入", "查看卡片"],
-  ["duplicate", "已經有這張卡", "查看"],
+  ["saved", "✓ 已收藏", "查看卡片"],
+  ["duplicate", "✓ 已收藏", "查看"],
 ] as const)(
   "links a %s suggestion after retrying a failed save",
   async (status, label, link) => {
@@ -216,8 +216,42 @@ test.each([
       view: {
         sourceId: "test-source",
         summaryZh: "解析完成",
-        words: [],
-        grammarPoints: [],
+        words: [
+          {
+            index: 0,
+            cardId: "word-card",
+            surface: "試験",
+            reading: "しけん",
+            baseForm: "試験",
+            baseReading: "しけん",
+            partOfSpeech: "名詞",
+            meaningZh: "考試",
+            inflection: "",
+            lookupCount: 1,
+          },
+          {
+            index: 1,
+            cardId: null,
+            surface: "振り替えて",
+            reading: "ふりかえて",
+            baseForm: "振り替える",
+            baseReading: "ふりかえる",
+            partOfSpeech: "動詞",
+            meaningZh: "改換",
+            inflection: "て形",
+            lookupCount: 0,
+          },
+        ],
+        grammarPoints: [
+          {
+            index: 0,
+            cardId: null,
+            surface: "わけにもいかない",
+            pattern: "〜わけにはいかない",
+            meaningZh: "不能",
+            noteZh: "補充",
+          },
+        ],
         corrections: [],
         register: null,
         suggestions: ["試験", "昨日、映画を見ました。"].map((headline, index) => ({
@@ -233,8 +267,9 @@ test.each([
         })),
       },
     });
+    const firstSave = Promise.withResolvers<SaveActionState>();
     vi.mocked(saveSuggestedCards)
-      .mockResolvedValueOnce({ status: "error", message: "卡片沒有存成功。" })
+      .mockReturnValueOnce(firstSave.promise)
       .mockResolvedValue({ status, cardId: "sentence-card" });
     const { container } = render(<AnalyzePanel />);
     fireEvent.change(screen.getByRole("textbox", { name: "日文" }), {
@@ -243,9 +278,24 @@ test.each([
     vi.mocked(searchLookup).mockResolvedValue({ matches: [], dictionary: [] });
     await finishDebounce();
     await act(async () => fireEvent.submit(container.querySelector("form")!));
-    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "建議卡片" })).toBeNull();
+    expect(screen.getAllByRole("group", { name: "語速" })).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "朗讀：しけん" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "朗讀：ふりかえて" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "收藏：振り替える" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "朗讀：わけにもいかない" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "朗讀：昨日、映画を見ました。" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "收藏：〜わけにはいかない" })).toBeTruthy();
+    expect(screen.getByText("✓ 已收藏")).toBeTruthy();
     const sentence = screen.getByRole("button", { name: "收藏：昨日、映画を見ました。" });
     await act(async () => fireEvent.submit(sentence.closest("form")!));
+    expect(sentence.textContent).toBe("儲存中…");
+    expect(sentence).toHaveProperty("disabled", true);
+    await act(async () =>
+      firstSave.resolve({ status: "error", message: "卡片沒有存成功。" }),
+    );
     expect(screen.getByRole("alert").textContent).toContain("卡片沒有存成功。");
     const retry = screen.getByRole("button", { name: "收藏：昨日、映画を見ました。" });
     expect((retry as HTMLButtonElement).disabled).toBe(false);
@@ -254,11 +304,14 @@ test.each([
     expect(vi.mocked(saveSuggestedCards).mock.calls[0]?.[1].getAll("index")).toEqual([
       "1",
     ]);
-    expect(screen.getByText(label)).toBeTruthy();
-    expect(screen.getByRole("link", { name: link }).getAttribute("href")).toBe(
-      "/cards/sentence-card?from=%2F",
-    );
-    expect(screen.getByRole("button", { name: "收藏：試験" })).toBeTruthy();
+    expect(screen.getAllByText(label)).toHaveLength(2);
+    expect(
+      screen
+        .getAllByRole("link", { name: link })
+        .map((item) => item.getAttribute("href")),
+    ).toContain("/cards/sentence-card?from=%2F");
+    expect(screen.queryByRole("button", { name: "收藏：試験" })).toBeNull();
+    expect(vi.mocked(saveSuggestedCards).mock.calls[0]?.[1].get("kind")).toBe("sentence");
   },
 );
 
@@ -512,4 +565,21 @@ test("discarding an older dictionary response preserves the newer local match", 
   );
   expect(screen.getByRole("option", { name: /食べる/ })).toBeTruthy();
   expect(lookupDictionary).toHaveBeenCalledOnce();
+});
+
+test("links recent lookups to the looked-card review queue", async () => {
+  const recentLookups = Promise.resolve([{ id: "recent", text: "試験", label: "單字" }]);
+  await act(async () => {
+    render(<AnalyzePanel recentLookups={recentLookups} />);
+  });
+  const review = screen.getByRole("link", { name: "複習查過的卡" });
+  expect(review.getAttribute("href")).toBe("/review?looked=1");
+  expect(review.nextElementSibling?.textContent).toBe("看全部");
+});
+
+test("hides recent lookup links for an empty history", async () => {
+  await act(async () => {
+    render(<AnalyzePanel recentLookups={Promise.resolve([])} />);
+  });
+  expect(screen.queryByRole("link", { name: "複習查過的卡" })).toBeNull();
 });

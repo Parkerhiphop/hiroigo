@@ -131,10 +131,10 @@ test("suggested cards link to the saved card immediately and after reanalysis", 
   const suggestion = () =>
     page
       .getByRole("listitem")
-      .filter({ has: page.getByRole("button", { name: "朗讀：〜わけにはいかない" }) });
+      .filter({ has: page.getByRole("button", { name: "朗讀：わけにもいかない" }) });
   await analyze();
   await suggestion().getByRole("button", { name: "收藏：〜わけにはいかない" }).click();
-  await expect(suggestion()).toContainText("✓ 已加入");
+  await expect(suggestion()).toContainText("✓ 已收藏");
   const link = suggestion().getByRole("link", { name: "查看卡片" });
   await expect(link).toHaveAttribute("href", /\/cards\/[a-f\d-]+\?from=%2F$/);
   const href = await link.getAttribute("href");
@@ -143,7 +143,7 @@ test("suggested cards link to the saved card immediately and after reanalysis", 
   await expect(page).toHaveURL(href!);
   await expect(page.getByRole("link", { name: "← 首頁" })).toBeVisible();
   await analyze();
-  await expect(suggestion()).toContainText("已經有這張卡");
+  await expect(suggestion()).toContainText("✓ 已收藏");
   await expect(
     suggestion().getByRole("link", { name: "查看", exact: true }),
   ).toHaveAttribute("href", href!);

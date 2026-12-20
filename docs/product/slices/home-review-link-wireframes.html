@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>首頁「複習查過的卡」線稿</title>
+    <meta
+      name="claude:search"
+      content="首頁「最近查詢」標題列的低擬真線稿，比較改動前後：在「看全部」旁邊加一個「複習查過的卡」連結。390px 與桌機寬並排。"
+    />
+    <style>
+      :root {
+        color-scheme: light;
+        --line: #b5b5b5;
+        --ink: #2b2b2b;
+        --sub: #8a8a8a;
+        --new: #fff4c2;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        font:
+          15px/1.5 system-ui,
+          "PingFang TC",
+          sans-serif;
+        background: #fafafa;
+        color: var(--ink);
+      }
+      header {
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--line);
+        background: #fff;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 18px;
+      }
+      header p,
+      .cap {
+        margin: 0;
+        color: #555;
+        font-size: 14px;
+      }
+      main {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 24px;
+        padding: 20px;
+      }
+      .col {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .frame {
+        border: 2px solid #555;
+        border-radius: 12px;
+        background: #fff;
+        padding: 16px;
+      }
+      .phone {
+        width: 390px;
+        max-width: 100%;
+      }
+      .desk {
+        width: 720px;
+        max-width: 100%;
+      }
+      .row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .row h2 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 600;
+      }
+      .links {
+        display: flex;
+        gap: 14px;
+        font-size: 14px;
+      }
+      .links a {
+        color: var(--ink);
+        text-underline-offset: 4px;
+      }
+      .links a.new {
+        background: var(--new);
+        outline: 1px dashed #c9a600;
+        padding: 0 2px;
+      }
+      .list {
+        list-style: none;
+        margin: 8px 0 0;
+        padding: 0;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+      .list li {
+        padding: 10px 12px;
+        border-top: 1px solid var(--line);
+        display: flex;
+        justify-content: space-between;
+      }
+      .list li:first-child {
+        border-top: 0;
+      }
+      .list li span:last-child {
+        color: var(--sub);
+        font-size: 13px;
+      }
+      .box {
+        padding: 12px 16px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: #fff;
+        font-size: 14px;
+      }
+      .box ul {
+        margin: 6px 0 0;
+        padding-left: 18px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>首頁「最近查詢」：加「複習查過的卡」</h1>
+      <p>
+        黃底虛線框＝新增的連結。點了到 /review?looked=1（R10
+        已有的「查過的卡」重點複習）。
+      </p>
+    </header>
+    <main id="frames"></main>
+    <main>
+      <div class="box">
+        <strong>狀態</strong>
+        <ul>
+          <li>沒有最近查詢 → 整個區塊不顯示（和現在一樣），連結也不顯示。</li>
+          <li>
+            有最近查詢 → 兩個連結都顯示。查過的卡是 0 張時，用 R10 複習頁現有的空狀態。
+          </li>
+        </ul>
+      </div>
+    </main>
+    <script>
+      {
+        const items = [
+          ["振り替える", "單字"],
+          ["お手数ですが", "句子"],
+          ["〜に限らず", "文法"],
+        ];
+        const list = `<ul class="list">${items.map(([t, k]) => `<li><span lang="ja">${t}</span><span>${k}</span></li>`).join("")}</ul>`;
+        const head = (withNew) =>
+          `<div class="row"><h2>最近查詢</h2><div class="links">${
+            withNew ? '<a href="#" class="new">複習查過的卡</a>' : ""
+          }<a href="#">看全部</a></div></div>`;
+        const frame = (cls, cap, withNew) =>
+          `<div class="col"><p class="cap">${cap}</p><div class="frame ${cls}">${head(withNew)}${list}</div></div>`;
+        document.getElementById("frames").innerHTML = [
+          frame("phone", "現在・390px", false),
+          frame("phone", "改動後・390px", true),
+          frame("desk", "改動後・桌機", true),
+        ].join("");
+      }
+    </script>
+  </body>
+</html>

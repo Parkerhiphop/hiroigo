@@ -1,3 +1,4 @@
+import { normalizeReading } from "@/lib/cards/dedupe";
 import { FAKE_TRANSCRIPT, fakeInterviewRewrite } from "@/lib/interview/fake-rewrite";
 import { isLookupQuery } from "@/lib/lookup/rank";
 
@@ -145,7 +146,43 @@ export function fakeAnalyzeOutput(input: string): AnalyzeResponse {
   ) {
     return fakeWordLookup(trimmed);
   }
+  const wordList =
+    !/[。！？!?]/u.test(trimmed) && (isLookupQuery(trimmed) || /\s/u.test(trimmed));
+  const correction = trimmed.includes("見ましたでした")
+    ? {
+        original: "見ましたでした",
+        corrected: "見ました",
+        reasonZh: "過去丁寧形「ました」後面不再加「でした」。",
+      }
+    : trimmed.includes("見るました")
+      ? {
+          original: "見るました",
+          corrected: "見ました",
+          reasonZh: "用連用形接「ました」。",
+        }
+      : null;
   const summary = `解析完成：${trimmed.slice(0, 80)}`;
+  const listWords = trimmed.split(/\s+/u);
+  if (wordList && listWords.length > 1 && listWords.every((word) => word.length <= 80)) {
+    return {
+      result: {
+        summaryZh: summary,
+        words: listWords.slice(0, 40).map((word) => ({
+          surface: word,
+          reading: readingFor(word),
+          partOfSpeech: "名詞",
+          meaningZh: meaningFor(word),
+          baseForm: word,
+          baseReading: readingFor(word),
+          inflection: "",
+        })),
+        grammarPoints: [],
+        corrections: [],
+        register: { label: "不適用", noteZh: "" },
+      },
+      suggestedCards: [],
+    };
+  }
   return {
     result: {
       summaryZh: summary || "解析完成。",
@@ -156,6 +193,7 @@ export function fakeAnalyzeOutput(input: string): AnalyzeResponse {
           partOfSpeech: "名詞",
           meaningZh: "生物",
           baseForm: "生物",
+          baseReading: "せいぶつ",
           inflection: "",
         },
         {
@@ -164,67 +202,63 @@ export function fakeAnalyzeOutput(input: string): AnalyzeResponse {
           partOfSpeech: "助詞",
           meaningZh: "提示主題",
           baseForm: "は",
+          baseReading: "は",
           inflection: "",
         },
+        ...(trimmed.includes("振り替えて")
+          ? [
+              {
+                surface: "振り替えて",
+                reading: "ふりかえて",
+                partOfSpeech: "動詞",
+                meaningZh: "改換、調換",
+                baseForm: "振り替える",
+                baseReading: "ふりかえる",
+                inflection: "て形",
+              },
+            ]
+          : []),
       ],
-      grammarPoints: [
-        {
-          surface: "わけにもいかない",
-          pattern: "〜わけにはいかない",
-          meaningZh: "礙於情理，不能做某事",
-          noteZh: "口語常把「は」說成「も」。",
-        },
-      ],
-      corrections: [
-        {
-          original: "見ましたでした",
-          corrected: "見ました",
-          reasonZh: "過去丁寧形「ました」後面不再加「でした」。",
-        },
-      ],
-      register: { label: "丁寧語", noteZh: "使用了「です・ます」。" },
+      grammarPoints: wordList
+        ? []
+        : [
+            {
+              surface: trimmed.includes("わけにはいかない")
+                ? "わけにはいかない"
+                : "わけにもいかない",
+              pattern: "〜わけにはいかない",
+              meaningZh: "礙於情理，不能做某事",
+              noteZh:
+                "口語常把「は」說成「も」。這個句型表達受情理、社會責任或道德上的理由所限制，即使有能力做某事，仍然不能那樣做。",
+            },
+          ],
+      corrections: correction ? [correction] : [],
+      register: wordList
+        ? { label: "不適用", noteZh: "" }
+        : { label: "丁寧語", noteZh: "使用了「です・ます」。" },
     },
-    suggestedCards: [
-      {
-        type: "vocab",
-        lemma: "生物",
-        reading: "せいぶつ",
-        pattern: "",
-        text: "",
-        meaningZh: "生物",
-        notes: "",
-        tags: ["名詞"],
-        snippet: "生物学は面白い。",
-        translation: "生物學很有趣。",
-        contextNote: "",
-      },
-      {
-        type: "grammar",
-        lemma: "",
-        reading: "",
-        pattern: "〜わけにはいかない",
-        text: "",
-        meaningZh: "礙於情理，不能做某事",
-        notes: "否定對方期待時常用。",
-        tags: ["N2"],
-        snippet: "今さら断るわけにはいかない。",
-        translation: "事到如今沒辦法拒絕。",
-        contextNote: "",
-      },
-      {
-        type: "sentence",
-        lemma: "",
-        reading: "",
-        pattern: "",
-        text: "昨日、映画を見ました。",
-        meaningZh: "昨天看了電影。",
-        notes: "",
-        tags: [],
-        snippet: "",
-        translation: "",
-        contextNote: "",
-      },
-    ],
+    suggestedCards:
+      wordList || trimmed.length > 4000
+        ? []
+        : [
+            {
+              type: "sentence",
+              lemma: "",
+              reading: "",
+              pattern: "",
+              text: correction
+                ? trimmed.replace(correction.original, correction.corrected)
+                : trimmed,
+              meaningZh: trimmed.includes("振り替えて")
+                ? "請人把班機改到明天了，但我不能去。"
+                : "昨天看了電影。",
+              notes: "",
+              tags: [],
+              snippet: "",
+              translation: "",
+              contextNote: "",
+            },
+          ],
   };
 }
 
@@ -245,43 +279,39 @@ export function fakeUnmatchedAnalyze(prompt: string): AnalyzeResponse {
         partOfSpeech: span.includes("ぐだぐだ") ? "副詞" : "名詞",
         meaningZh: meaningFor(span),
         baseForm: span,
+        baseReading: readingFor(span),
         inflection: "",
       })),
       grammarPoints: [],
       corrections: [],
       register: { label: "不適用", noteZh: "" },
     },
-    suggestedCards: items.map((span) => ({
-      type: "vocab",
-      lemma: span,
-      reading: readingFor(span),
-      pattern: "",
-      text: "",
-      meaningZh: meaningFor(span),
-      notes: "",
-      tags: [],
-      snippet: "",
-      translation: "",
-      contextNote: "",
-    })),
+    suggestedCards: [],
   };
 }
 
 function readingFor(span: string): string {
-  if (/^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u.test(span)) return span;
+  if (/^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u.test(span))
+    return normalizeReading(span);
   if (span === "場合") return "ばあい";
+  if (span === "欠航") return "けっこう";
+  if (span === "振替" || span === "振り替え") return "ふりかえ";
+  if (span === "搭乗券") return "とうじょうけん";
   return "よみ";
 }
 
 function meaningFor(span: string): string {
   if (span.includes("ぐだぐだ")) return "拖拖拉拉、不乾脆";
   if (span === "場合") return "場合、情況";
+  if (span === "欠航") return "停飛、取消航班";
+  if (span === "振替" || span === "振り替え") return "改換、調換";
+  if (span === "搭乗券") return "登機證";
   return `「${span}」`;
 }
 
 function fakeWordLookup(word: string): AnalyzeResponse {
   const reading = /^[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u.test(word)
-    ? word
+    ? normalizeReading(word)
     : "よみ";
   return {
     result: {
@@ -293,6 +323,7 @@ function fakeWordLookup(word: string): AnalyzeResponse {
           partOfSpeech: "副詞",
           meaningZh: "拖拖拉拉、不乾脆",
           baseForm: word,
+          baseReading: reading,
           inflection: "",
         },
         {
@@ -301,6 +332,7 @@ function fakeWordLookup(word: string): AnalyzeResponse {
           partOfSpeech: "助詞",
           meaningZh: "提示主題",
           baseForm: "は",
+          baseReading: "は",
           inflection: "",
         },
       ],
@@ -308,20 +340,6 @@ function fakeWordLookup(word: string): AnalyzeResponse {
       corrections: [],
       register: { label: "不適用", noteZh: "" },
     },
-    suggestedCards: [
-      {
-        type: "vocab",
-        lemma: word,
-        reading,
-        pattern: "",
-        text: "",
-        meaningZh: "拖拖拉拉、不乾脆",
-        notes: "",
-        tags: [],
-        snippet: "",
-        translation: "",
-        contextNote: "",
-      },
-    ],
+    suggestedCards: [],
   };
 }

@@ -4,7 +4,7 @@ import { bumpLookupKeys } from "@/lib/lookup/bump";
 import { recordLookupInput } from "@/lib/lookup/history";
 
 import { saveSuggestedCards, translateToJapanese } from "./actions";
-import { FakeAiProvider } from "./fake";
+import { fakeAnalyzeOutput, FakeAiProvider } from "./fake";
 import { fakeTranslation } from "./fixtures";
 import { resolveAiProvider } from "./resolve-provider";
 import { logAnalyzeUsage } from "./usage";
@@ -46,10 +46,13 @@ function source(kind: string, output: unknown) {
   db.from.mockReturnValueOnce(query);
 }
 
-function save() {
+function save(kind?: string, index = "0") {
   const form = new FormData();
   form.set("sourceId", "source-id");
-  form.set("index", "0");
+  form.set("index", index);
+  if (kind) form.set("kind", kind);
+  form.set("lemma", "untrusted lemma");
+  form.set("reading", "untrusted reading");
   return saveSuggestedCards(null, form);
 }
 
@@ -173,14 +176,7 @@ it("rejects overlong translation input before calling the provider", async () =>
 
 it("returns the existing card ID when saving hits the dedupe constraint", async () => {
   source("analyze", {
-    result: {
-      summaryZh: "解析完成。",
-      words: [],
-      grammarPoints: [],
-      corrections: [],
-      register: { label: "不適用", noteZh: "" },
-    },
-    suggestedCards: [suggestion],
+    ...fakeAnalyzeOutput("生物"),
   });
   const query = (data: unknown) => ({
     select: vi.fn().mockReturnThis(),
@@ -195,5 +191,77 @@ it("returns the existing card ID when saving hits the dedupe constraint", async 
   });
   db.from.mockReturnValueOnce(query({ id: "existing-card" }));
   db.from.mockReturnValueOnce(query(null));
-  expect(await save()).toMatchObject({ status: "duplicate", cardId: "existing-card" });
+  expect(await save("vocab")).toMatchObject({
+    status: "duplicate",
+    cardId: "existing-card",
+  });
+});
+
+it("rebuilds a vocabulary card from the stored word and original input", async () => {
+  const output = fakeAnalyzeOutput("振り替えて。");
+  output.result.words = [
+    {
+      surface: "振り替えて",
+      reading: "ふりかえて",
+      baseForm: "振り替える",
+      baseReading: "ふりかえる",
+      meaningZh: "改換",
+      partOfSpeech: "動詞",
+      inflection: "て形",
+    },
+  ];
+  source("analyze", output);
+  const query = (data: unknown) => ({
+    select: vi.fn().mockReturnThis(),
+    eq: vi.fn().mockReturnThis(),
+    maybeSingle: vi.fn().mockResolvedValue({ data }),
+  });
+  db.from.mockReturnValueOnce(query({ id: "deck-id" }));
+  const insert = vi.fn().mockReturnThis();
+  db.from.mockReturnValueOnce({
+    insert,
+    select: vi.fn().mockReturnThis(),
+    single: vi.fn().mockResolvedValue({ data: { id: "card-id" } }),
+  });
+  const context = vi.fn().mockResolvedValue({ error: null });
+  db.from.mockReturnValueOnce({ insert: context });
+  db.from.mockReturnValueOnce(query(null));
+  expect(await save("vocab")).toMatchObject({ status: "saved", cardId: "card-id" });
+  expect(insert).toHaveBeenCalledWith(
+    expect.objectContaining({
+      lemma: "振り替える",
+      reading: "ふりかえる",
+      notes: "動詞",
+      meaning_zh: "改換",
+    }),
+  );
+  expect(context).toHaveBeenCalledWith(
+    expect.objectContaining({ snippet: input, translation: null }),
+  );
+});
+
+it("rejects a missing analysis index and an inflected old word without its base reading", async () => {
+  const output = fakeAnalyzeOutput("振り替えて。");
+  source("analyze", output);
+  expect(await save("grammar", "99")).toEqual({
+    status: "error",
+    message: "找不到這張建議卡片。",
+  });
+  output.result.words = [
+    {
+      surface: "振り替えて",
+      reading: "ふりかえて",
+      baseForm: "振り替える",
+      baseReading: "",
+      meaningZh: "改換",
+      partOfSpeech: "動詞",
+      inflection: "て形",
+    },
+  ];
+  source("analyze", output);
+  expect(await save("vocab")).toEqual({
+    status: "error",
+    message: "這次解析太舊，請重新解析。",
+  });
+  expect(db.from).toHaveBeenCalledTimes(2);
 });

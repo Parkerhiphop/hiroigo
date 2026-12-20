@@ -113,3 +113,21 @@ describe("lookup ranking", () => {
     ).toEqual([{ lemmaKey: "ぐだぐだ", readingKey: "ぐだぐだ" }]);
   });
 });
+
+test("uses the dictionary form reading when an AI analysis includes it", () => {
+  expect(
+    lookupKeysAfterAnalyze({
+      ok: true,
+      text: "明日の便に振り替えて。",
+      words: [
+        {
+          surface: "振り替えて",
+          reading: "ふりかえて",
+          baseForm: "振り替える",
+          baseReading: "ふりかえる",
+          partOfSpeech: "動詞",
+        },
+      ],
+    }),
+  ).toEqual([{ lemmaKey: "振り替える", readingKey: "ふりかえる" }]);
+});

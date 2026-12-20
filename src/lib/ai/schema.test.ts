@@ -24,11 +24,11 @@ describe("analyzeResponseSchema", () => {
   test("accepts the shared envelope from the fake provider", () => {
     const parsed = analyzeResponseSchema.parse(fakeAnalyzeOutput("生物"));
     expect(parsed.result.summaryZh).toContain("解析完成");
-    expect(parsed.suggestedCards).toHaveLength(3);
+    expect(parsed.suggestedCards).toHaveLength(0);
   });
 
   test("keeps the first items when a response exceeds the array caps", () => {
-    const payload = fakeAnalyzeOutput("生物");
+    const payload = fakeAnalyzeOutput("昨日、映画を見ましたでした。");
     const { result, suggestedCards } = payload;
     result.words = Array.from({ length: 41 }, (_, index) => ({
       ...result.words[0],
@@ -84,7 +84,27 @@ describe("analyzeResponseSchema", () => {
   });
 });
 
+test("defaults missing dictionary-form reading in old analysis data", () => {
+  const output = fakeAnalyzeOutput("生物");
+  const { baseReading, ...legacy } = {
+    ...output.result.words[0],
+    baseReading: "せいぶつ",
+  };
+  expect(baseReading).toBe("せいぶつ");
+  expect(
+    analyzeResponseSchema.parse({
+      ...output,
+      result: { ...output.result, words: [legacy] },
+    }).result.words[0].baseReading,
+  ).toBe("");
+});
+
 describe("ANALYZE_RESPONSE_JSON_SCHEMA", () => {
+  test("requires baseReading in Gemini word items", () => {
+    const word = ANALYZE_RESPONSE_JSON_SCHEMA.properties.result.properties.words.items;
+    expect(word.properties).toHaveProperty("baseReading", { type: "string" });
+    expect(word.required).toContain("baseReading");
+  });
   test("omits array and numeric bounds", () => {
     expect(JSON.stringify(ANALYZE_RESPONSE_JSON_SCHEMA)).not.toMatch(
       /"(?:maxItems|minItems|minimum|maximum)"/,

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
+import { analysisCards } from "@/lib/ai/analysis-cards";
 import { logAnalyzeUsage } from "@/lib/ai/usage";
 import { orchestrateAnalyze, orchestrateTranslate } from "@/lib/ai/orchestrate";
 import { analyzeMissesUserPrompt } from "@/lib/ai/prompt";
@@ -10,7 +11,6 @@ import {
   analyzeResponseSchema,
   translateResponseSchema,
   type AnalyzeResponse,
-  type SuggestedCard,
   type TranslateResponse,
 } from "@/lib/ai/schema";
 import { prepareSuggestion, type PreparedSuggestion } from "@/lib/ai/suggestion";
@@ -62,24 +62,26 @@ export async function analyzeInput(
     text,
     userPrompt: mode === "misses" ? analyzeMissesUserPrompt(text, misses) : undefined,
     actor: userId,
-    lookupSavedCards: (response) => lookupSavedCards(supabase, response.suggestedCards),
+    lookupSavedCards: (response) =>
+      lookupSavedCards(supabase, analysisCards(response, text)),
     log: (usage) =>
       logAnalyzeUsage(supabase, userId, usage, resolved.provider, "analyze"),
     store: (output) => storeSource(supabase, userId, text, "analyze", output),
   });
   if (!result.ok) return { status: "error", message: result.message };
-  if (looksLikeChinese(text)) return { status: "ok", view: result.view };
+  const view = { ...result.view, partial: mode === "misses" };
+  if (looksLikeChinese(text)) return { status: "ok", view };
   const keys = withoutSkippedKeys(
     lookupKeysAfterAnalyze({
       ok: true,
       text,
-      words: result.view.words,
+      words: view.words,
     }),
     skip,
   );
   const counts = await bumpLookupKeys(supabase, keys);
   await recordLookupInput(supabase, userId, text);
-  return { status: "ok", view: withLookupCounts(result.view, counts) };
+  return { status: "ok", view: withLookupCounts(view, counts) };
 }
 
 export async function translateToJapanese(
@@ -103,7 +105,8 @@ export async function translateToJapanese(
     provider: resolved.provider,
     text,
     actor: userId,
-    lookupSavedCards: (response) => lookupSavedCards(supabase, response.suggestedCards),
+    lookupSavedCards: (response) =>
+      lookupSavedCards(supabase, response.suggestedCards.map(prepareSuggestion)),
     log: (usage) =>
       logAnalyzeUsage(supabase, userId, usage, resolved.provider, "translate"),
     store: (output) => storeSource(supabase, userId, text, "translate", output),
@@ -134,25 +137,33 @@ export async function saveSuggestedCards(
     .maybeSingle();
   if (sourceError || !source) return { status: "error", message: "找不到這次解析。" };
 
-  let suggestion: SuggestedCard | undefined;
+  let card: PreparedSuggestion | undefined;
   if (source.kind === "analyze") {
     const parsed = analyzeResponseSchema.safeParse(source.ai_output);
     if (!parsed.success) return { status: "error", message: "這次解析的格式無法再讀。" };
-    suggestion = parsed.data.suggestedCards[index];
+    card = analysisCards(parsed.data, source.raw_input).find(
+      (item) => item.index === index && item.type === formData.get("kind"),
+    );
+    if (card?.type === "vocab" && !card.reading) {
+      return { status: "error", message: "這次解析太舊，請重新解析。" };
+    }
   } else if (source.kind === "translate") {
     const parsed = translateResponseSchema.safeParse(source.ai_output);
     if (!parsed.success) return { status: "error", message: "這次解析的格式無法再讀。" };
-    const card = parsed.data.suggestedCards[index];
+    const suggestion = parsed.data.suggestedCards[index];
     const best =
-      parsed.data.interpretations.find(({ best }) => best.ja === card?.translation)
+      parsed.data.interpretations.find(({ best }) => best.ja === suggestion?.translation)
         ?.best ?? parsed.data.interpretations[0].best;
-    if (card) suggestion = { ...card, snippet: source.raw_input, translation: best.ja };
+    if (suggestion)
+      card = prepareSuggestion(
+        { ...suggestion, snippet: source.raw_input, translation: best.ja },
+        index,
+      );
   } else {
     return { status: "error", message: "這次解析的格式無法再讀。" };
   }
 
-  if (!suggestion) return { status: "error", message: "找不到這張建議卡片。" };
-  const card = prepareSuggestion(suggestion, index);
+  if (!card) return { status: "error", message: "找不到這張建議卡片。" };
 
   const { data: deck, error: deckError } = await supabase
     .from("deck")
@@ -183,10 +194,14 @@ export async function saveSuggestedCards(
 
 async function lookupSavedCards(
   supabase: AppClient,
-  cards: SuggestedCard[],
+  cards: PreparedSuggestion[],
 ): Promise<ReadonlyMap<string, string>> {
   const keys = [
-    ...new Set(cards.map((card, index) => prepareSuggestion(card, index).dedupeKey)),
+    ...new Set(
+      cards
+        .filter((card) => card.type !== "vocab" || card.reading)
+        .map((card) => card.dedupeKey),
+    ),
   ];
   if (keys.length === 0) return new Map();
   const { data, error } = await supabase

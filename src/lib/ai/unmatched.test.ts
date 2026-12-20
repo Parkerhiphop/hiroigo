@@ -17,10 +17,7 @@ describe("unmatched AI fixture", () => {
       "ぐだぐだしてる",
       "場合",
     ]);
-    expect(output.suggestedCards.map((card) => card.lemma)).toEqual([
-      "ぐだぐだしてる",
-      "場合",
-    ]);
+    expect(output.suggestedCards).toEqual([]);
     const keys = lookupKeysAfterAnalyze({
       ok: true,
       text: "試験を諦めるわけにはいかない。ぐだぐだしてる場合じゃない。",

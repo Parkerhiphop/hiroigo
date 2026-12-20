@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>R9 線稿：AI 解析的用字、文法直接收藏</title>
+    <meta
+      name="claude:search"
+      content="R9 低擬真可點線稿，對照 390px 和桌機上的 AI 解析結果，模擬用字、文法與句子的收藏和發音。"
+    />
+    <style>
+      :root {
+        --bg: #fafafa;
+        --surface: #fff;
+        --muted: #f3f3f3;
+        --line: #b5b5b5;
+        --frame: #555;
+        --ink: #2b2b2b;
+        --sub: #8a8a8a;
+        --bad: #b00020;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          15px/1.5 system-ui,
+          "Hiragino Sans",
+          "PingFang TC",
+          sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+      }
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h3 {
+        font-size: 15px;
+        margin-bottom: 6px;
+      }
+      button {
+        font: inherit;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--frame);
+        outline-offset: 2px;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .top {
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--line);
+        background: var(--surface);
+      }
+      .top h1 {
+        margin: 0 0 4px;
+        font-size: 18px;
+      }
+      .top p,
+      .hint,
+      .option {
+        color: var(--frame);
+        font-size: 13px;
+      }
+      .bar,
+      .choices,
+      .rate,
+      .word-head {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .bar {
+        gap: 10px 18px;
+        margin-top: 10px;
+      }
+      .option {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        cursor: pointer;
+      }
+      .chip,
+      .btn {
+        border: 1px solid var(--line);
+        background: var(--surface);
+        color: var(--ink);
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .chip {
+        border-radius: 999px;
+        padding: 4px 10px;
+      }
+      .chip[aria-pressed="true"] {
+        background: var(--ink);
+        color: var(--surface);
+        border-color: var(--ink);
+      }
+      .stage {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 32px;
+        padding: 24px 20px;
+        align-items: flex-start;
+      }
+      .preview {
+        min-width: 0;
+        max-width: 100%;
+      }
+      .label {
+        margin-bottom: 6px;
+        color: var(--sub);
+        font-size: 12px;
+      }
+      .device {
+        display: flex;
+        flex-direction: column;
+        max-width: 100%;
+        overflow: hidden;
+        border: 2px solid var(--frame);
+        border-radius: 18px;
+        background: var(--surface);
+      }
+      .phone {
+        width: 390px;
+        min-height: 800px;
+      }
+      .desk {
+        width: 900px;
+        min-height: 700px;
+        flex-direction: row;
+        border-radius: 8px;
+      }
+      .side {
+        flex: 0 0 clamp(76px, 17vw, 180px);
+        border-right: 1px solid var(--line);
+        padding: 16px 10px;
+        background: var(--muted);
+      }
+      .side div {
+        padding: 6px 10px;
+        border-radius: 8px;
+        font-size: 14px;
+      }
+      .side .on {
+        background: var(--surface);
+        font-weight: 600;
+      }
+      .main {
+        flex: 1;
+        min-width: 0;
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        overflow-wrap: anywhere;
+      }
+      .desk .main {
+        max-width: 576px;
+        margin: 0 auto;
+        padding-top: 40px;
+        container-type: inline-size;
+      }
+      .tabs {
+        display: flex;
+        margin-top: auto;
+        border-top: 1px solid var(--line);
+      }
+      .tabs div {
+        flex: 1;
+        padding: 10px 0;
+        color: var(--frame);
+        font-size: 12px;
+        text-align: center;
+      }
+      .tabs .on {
+        color: var(--ink);
+        font-weight: 600;
+      }
+      .input,
+      .box,
+      .list {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+      .input,
+      .box,
+      .row {
+        padding: 10px 12px;
+      }
+      .input {
+        border-style: dashed;
+        background: var(--muted);
+        white-space: pre-wrap;
+      }
+      .rate {
+        font-size: 13px;
+      }
+      .rate > span {
+        margin-right: 4px;
+      }
+      .details {
+        display: grid;
+        gap: 12px;
+      }
+      @container (min-width: 500px) {
+        .details.both {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      .row + .row {
+        border-top: 1px solid var(--line);
+      }
+      .row-line {
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+      }
+      .row-copy {
+        flex: 1;
+        min-width: 0;
+      }
+      .word-head {
+        align-items: baseline;
+      }
+      .badge {
+        padding: 0 7px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--surface);
+        color: var(--frame);
+        font-size: 11px;
+        white-space: nowrap;
+      }
+      .btn {
+        flex: 0 0 auto;
+        min-width: 44px;
+        min-height: 44px;
+        border-radius: 8px;
+        padding: 0 6px;
+        white-space: nowrap;
+      }
+      .btn.icon {
+        width: 44px;
+        padding: 0;
+        font-size: 17px;
+      }
+      .save-state {
+        display: grid;
+        min-height: 44px;
+        place-items: center;
+        white-space: nowrap;
+      }
+      .save-state:empty {
+        position: absolute;
+        min-height: 0;
+      }
+      .feedback {
+        font-size: 13px;
+      }
+      .feedback:not(:empty) {
+        margin-top: 4px;
+      }
+      .error {
+        color: var(--bad);
+      }
+      .diagrams {
+        display: grid;
+        gap: 20px;
+        padding: 0 20px 24px;
+      }
+      .diagrams pre {
+        margin: 0;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--muted);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font-size: 13px;
+      }
+      [hidden] {
+        display: none;
+      }
+      @media (max-width: 430px) {
+        .stage {
+          padding-inline: 0;
+        }
+        .label {
+          padding-inline: 12px;
+        }
+        .main {
+          padding-inline: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <h1>R9 線稿：AI 解析的用字、文法直接收藏</h1>
+      <p>點狀態同步切換兩個畫面，按「＋」試收藏，按「🔊」模擬播放。</p>
+      <div class="bar">
+        <div class="choices" id="chips" role="group" aria-label="線稿狀態"></div>
+        <label class="option"
+          ><input type="checkbox" id="fail-next" />下一次存卡失敗</label
+        >
+        <label class="option"
+          ><input type="checkbox" id="in-library" />「生物」已在卡片庫</label
+        >
+      </div>
+    </header>
+
+    <main>
+      <div class="stage" id="stage">
+        <div class="preview">
+          <div class="label">390px</div>
+          <div class="device phone" id="phone"></div>
+        </div>
+        <div class="preview">
+          <div class="label">桌機 900px</div>
+          <div class="device desk" id="desk"></div>
+        </div>
+      </div>
+
+      <div class="diagrams">
+        <section>
+          <h3>每列的收藏與播放狀態</h3>
+          <pre>
+未收藏（＋） → 儲存中… → 成功 → ✓ 已收藏
+                       ↳ 失敗 → 未收藏（＋）＋「卡片沒有存成功。」
+解析時已在卡片庫 → ✓ 已收藏
+🔊 → ■ 播放中… → 🔊（各收藏狀態都可播放）</pre>
+        </section>
+        <section>
+          <h3>解析結果畫面的狀態</h3>
+          <pre>
+送出 → 解析中… → 結果
+                 輸入原文 → 語速 → 總結 → 用字 → 文法 → 訂正 → 句子 → 語體
+                 總結或語體留空時隱藏該區，有內容的用字、文法、訂正和句子才顯示。
+                 句子可收錄原句或訂正後的句子，單字清單隱藏句子區。
+                 解析日文移除「建議卡片」，S4「日文怎麼說」維持原樣。
+只解析沒對到的部分 → 過濾已在卡片庫的詞和句型 → 未收藏的列顯示「AI」 → 收藏後移除「AI」
+解析失敗 → 維持既有錯誤畫面</pre>
+        </section>
+      </div>
+    </main>
+
+    <script>
+      const NAV = ["輸入", "複習", "跟讀", "卡片", "就活"];
+      const RATES = ["0.75", "1.0", "1.25"];
+      const FLIGHT = "明日の便に振り替えてもらいましたが、行くわけにはいかない。";
+      const TRANSFER = {
+        surface: "振り替えて",
+        reading: "ふりかえて",
+        part: "動詞",
+        meaning: "改換、調換",
+        base: "振り替える",
+        baseReading: "ふりかえる",
+        inflection: "て形",
+      };
+      const STATES = {
+        A: {
+          label: "一句日文",
+          input: FLIGHT,
+          summary: "請人把班機改到明天了，但因為情勢或情理上的理由，還是不能去。",
+          words: [
+            { surface: "便", reading: "びん", part: "名詞", meaning: "班機、航班" },
+            TRANSFER,
+            {
+              surface: "生物",
+              reading: "せいぶつ",
+              part: "名詞",
+              meaning: "生物",
+              count: 3,
+            },
+          ],
+          grammar: [
+            {
+              pattern: "〜てもらう",
+              surface: "振り替えてもらいました",
+              meaning: "請別人為自己做某事",
+            },
+            {
+              pattern: "〜わけにはいかない",
+              surface: "行くわけにはいかない",
+              meaning: "（因情理）不能…",
+              note: "比「<span lang='ja'>できない</span>」更強調社會、道德上的理由。",
+            },
+          ],
+          sentences: [
+            { sentence: FLIGHT, meaning: "請人把班機改到明天了，但我不能去。" },
+          ],
+          register: "混合・前半<span lang='ja'>です・ます</span>，後半常體。",
+        },
+        C: {
+          label: "有訂正",
+          input: "昨日は映画を見るました。",
+          summary: "想用禮貌的語氣說昨天看了電影，動詞的過去式需要訂正。",
+          words: [
+            { surface: "昨日", reading: "きのう", part: "名詞", meaning: "昨天" },
+            { surface: "映画", reading: "えいが", part: "名詞", meaning: "電影" },
+            { surface: "見る", reading: "みる", part: "動詞", meaning: "看、觀看" },
+          ],
+          corrections: [
+            {
+              before: "見るました",
+              after: "見ました",
+              reason:
+                "用「<span lang='ja'>見る</span>」的連用形「<span lang='ja'>見</span>」接「<span lang='ja'>ました</span>」，表示過去發生的事。",
+            },
+          ],
+          sentences: [{ sentence: "昨日は映画を見ました。", meaning: "昨天看了電影。" }],
+          register: "<span lang='ja'>丁寧語</span>",
+        },
+        D: {
+          label: "單字清單",
+          input: "欠航　振替　搭乗券",
+          words: [
+            {
+              surface: "欠航",
+              reading: "けっこう",
+              part: "名詞",
+              meaning: "停飛、取消航班",
+            },
+            { surface: "振替", reading: "ふりかえ", part: "名詞", meaning: "改換、調換" },
+            {
+              surface: "搭乗券",
+              reading: "とうじょうけん",
+              part: "名詞",
+              meaning: "登機證",
+            },
+          ],
+        },
+        E: {
+          label: "只解析沒對到的部分",
+          input: FLIGHT,
+          words: [TRANSFER],
+          partial: true,
+        },
+      };
+
+      const stage = document.getElementById("stage");
+      const phone = document.getElementById("phone");
+      const desk = document.getElementById("desk");
+      const chips = document.getElementById("chips");
+      const failNext = document.getElementById("fail-next");
+      const inLibrary = document.getElementById("in-library");
+      const saved = new Set();
+      const pending = new Set();
+      const failed = new Set();
+      let state = "A";
+      let rate = "1.0";
+      let playing = null;
+      let playbackTimer;
+
+      function isSaved(key) {
+        return saved.has(key) || (key === "word:生物:せいぶつ" && inLibrary.checked);
+      }
+
+      function wordRow(word) {
+        const { surface, reading, part, meaning, base, baseReading, inflection, count } =
+          word;
+        return cardRow({
+          key: `word:${base || surface}:${baseReading || reading}`,
+          title: base || surface,
+          audio: reading,
+          copy: `
+            <div class="word-head">
+              <strong lang="ja">${surface}</strong>
+              <span class="hint" lang="ja">${reading}</span>
+              ${count > 0 ? `<span class="badge">查 ${count}</span>` : ""}
+              ${STATES[state].partial ? '<span class="badge" data-ai>AI</span>' : ""}
+            </div>
+            <p class="hint">${part}・${meaning}</p>
+            ${base ? `<p class="hint">基本形 <span lang="ja">${base}（${baseReading}）</span>・<span lang="ja">${inflection}</span></p>` : ""}`,
+        });
+      }
+
+      function grammarRow({ pattern, surface, meaning, note }) {
+        return cardRow({
+          key: `grammar:${pattern}`,
+          title: pattern,
+          audio: surface,
+          copy: `
+            <strong lang="ja">${pattern}</strong>
+            <p class="hint">文中是「<span lang="ja">${surface}</span>」</p>
+            <p>${meaning}</p>
+            ${note ? `<p class="hint">${note}</p>` : ""}`,
+        });
+      }
+
+      function sentenceRow({ sentence, meaning }) {
+        return cardRow({
+          key: `sentence:${sentence}`,
+          title: sentence,
+          audio: "整句",
+          copy: `<strong lang="ja">${sentence}</strong><p class="hint">${meaning}</p>`,
+        });
+      }
+
+      function cardRow({ key, title, audio, copy }) {
+        return `
+          <div class="row" data-card="${key}" data-audio="${audio}">
+            <div class="row-line">
+              <div class="row-copy">${copy}</div>
+              <button type="button" class="btn icon" data-play aria-label="播放">🔊</button>
+              <button type="button" class="btn icon" data-save="${title}" aria-label="收藏：${title}">＋</button>
+              <span class="hint save-state" data-saved role="status"></span>
+            </div>
+            <p class="hint feedback" data-playback role="status"></p>
+            <p class="feedback error" data-error role="alert"></p>
+          </div>`;
+      }
+
+      function correctionRow({ before, after, reason }) {
+        return `
+          <div class="row">
+            <p>原文 <span lang="ja">${before}</span></p>
+            <p>改成 <strong lang="ja">${after}</strong></p>
+            <p class="hint">${reason}</p>
+          </div>`;
+      }
+
+      function listSection(title, rows, renderRow) {
+        if (!rows?.length) return "";
+        return `<section><h3>${title}</h3><div class="list">${rows.map(renderRow).join("")}</div></section>`;
+      }
+
+      function boxSection(title, copy) {
+        return copy
+          ? `<section><h3>${title}</h3><p class="box">${copy}</p></section>`
+          : "";
+      }
+
+      function renderResult({
+        input,
+        summary,
+        words,
+        grammar,
+        corrections,
+        sentences,
+        register,
+        partial,
+      }) {
+        return `
+          <div class="main">
+            <p class="input" lang="ja">${input}</p>
+            <div class="rate" role="group" aria-label="語速">
+              <span>語速</span>
+              ${RATES.map((value) => `<button type="button" class="chip" data-rate="${value}" aria-pressed="${rate === value}">${value}</button>`).join("")}
+            </div>
+            ${partial ? '<p class="hint">只解析沒對到的部分</p>' : ""}
+            ${boxSection("總結", summary)}
+            ${
+              words?.length || grammar?.length
+                ? `
+              <div class="details${words?.length && grammar?.length ? " both" : ""}">
+                ${listSection("用字", words, wordRow)}
+                ${listSection("文法", grammar, grammarRow)}
+              </div>`
+                : ""
+            }
+            ${listSection("訂正", corrections, correctionRow)}
+            ${listSection("句子", sentences, sentenceRow)}
+            ${boxSection("語體", register)}
+          </div>`;
+      }
+
+      function updateSaveRows() {
+        for (const row of stage.querySelectorAll("[data-card]")) {
+          const key = row.dataset.card;
+          const done = isSaved(key);
+          const saving = pending.has(key);
+          const button = row.querySelector("[data-save]");
+          const status = row.querySelector("[data-saved]");
+          const ai = row.querySelector("[data-ai]");
+          const error = row.querySelector("[data-error]");
+          button.hidden = done;
+          button.disabled = saving;
+          button.classList.toggle("icon", !saving);
+          button.textContent = saving ? "儲存中…" : "＋";
+          button.setAttribute(
+            "aria-label",
+            saving ? "儲存中…" : `收藏：${button.dataset.save}`,
+          );
+          if (status.textContent !== (done ? "✓ 已收藏" : "")) {
+            status.textContent = done ? "✓ 已收藏" : "";
+          }
+          if (ai) ai.hidden = done;
+          const message = failed.has(key) && !done ? "卡片沒有存成功。" : "";
+          if (error.textContent !== message) error.textContent = message;
+        }
+      }
+
+      function updatePlaybackRows() {
+        for (const row of stage.querySelectorAll("[data-card]")) {
+          const active = row.dataset.card === playing;
+          const button = row.querySelector("[data-play]");
+          const feedback = row.querySelector("[data-playback]");
+          button.textContent = active ? "■" : "🔊";
+          button.setAttribute("aria-label", active ? "停止播放" : "播放");
+          if (!active) {
+            feedback.textContent = "";
+          } else {
+            const detail = document.createElement("span");
+            detail.textContent = row.dataset.audio;
+            if (detail.textContent !== "整句") detail.lang = "ja";
+            feedback.replaceChildren("播放中…（", detail, "）");
+          }
+        }
+      }
+
+      function renderFrames() {
+        const result = renderResult(STATES[state]);
+        const nav = NAV.map(
+          (label, index) =>
+            `<div${index === 0 ? ' class="on" aria-current="page"' : ""}>${label}</div>`,
+        ).join("");
+        phone.innerHTML = `${result}<nav class="tabs" aria-label="主選單">${nav}</nav>`;
+        desk.innerHTML = `<nav class="side" aria-label="主選單"><div><b lang="ja">拾い語</b></div>${nav}</nav>${result}`;
+        for (const button of chips.querySelectorAll("button")) {
+          button.setAttribute("aria-pressed", String(button.dataset.state === state));
+        }
+        updateSaveRows();
+        updatePlaybackRows();
+      }
+
+      function saveCard(key) {
+        if (isSaved(key) || pending.has(key)) return;
+        const shouldFail = failNext.checked;
+        failNext.checked = false;
+        failed.delete(key);
+        pending.add(key);
+        updateSaveRows();
+        setTimeout(() => {
+          pending.delete(key);
+          (shouldFail ? failed : saved).add(key);
+          updateSaveRows();
+        }, 700);
+      }
+
+      function togglePlayback(key) {
+        clearTimeout(playbackTimer);
+        playing = playing === key ? null : key;
+        updatePlaybackRows();
+        if (playing) {
+          playbackTimer = setTimeout(() => {
+            playing = null;
+            updatePlaybackRows();
+          }, 1500);
+        }
+      }
+
+      chips.innerHTML = Object.entries(STATES)
+        .map(
+          ([key, { label }]) =>
+            `<button type="button" class="chip" data-state="${key}">${key} ${label}</button>`,
+        )
+        .join("");
+      chips.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-state]");
+        if (!button) return;
+        state = button.dataset.state;
+        renderFrames();
+      });
+
+      inLibrary.addEventListener("change", updateSaveRows);
+      stage.addEventListener("click", (event) => {
+        const button = event.target.closest("button");
+        if (!button || button.disabled) return;
+        if (button.hasAttribute("data-rate")) {
+          rate = button.dataset.rate;
+          for (const control of stage.querySelectorAll("[data-rate]")) {
+            control.setAttribute("aria-pressed", String(control.dataset.rate === rate));
+          }
+          return;
+        }
+        const key = button.closest("[data-card]").dataset.card;
+        if (button.hasAttribute("data-save")) saveCard(key);
+        if (button.hasAttribute("data-play")) togglePlayback(key);
+      });
+
+      renderFrames();
+    </script>
+  </body>
+</html>

@@ -126,7 +126,7 @@ testWithDictionary("matches cards locally before calling AI", async ({ page, adm
 
   await analyzeMisses.click();
   await expect(page.getByText("只補上還沒對到的 1 處。")).toBeVisible();
-  await expect(page.getByText("拖拖拉拉、不乾脆", { exact: true })).toBeVisible();
+  await expect(page.getByText(/拖拖拉拉、不乾脆/)).toBeVisible();
   await expect(
     page.getByRole("listitem").filter({ hasText: "試験" }).getByText("卡片"),
   ).toBeVisible();
@@ -140,8 +140,18 @@ testWithDictionary("matches cards locally before calling AI", async ({ page, adm
   ).toEqual(["Analyze only these unmatched spans:\n- ぐだぐだしてる"]);
   await shotPair(page, "ai-fallback");
 
-  await page.getByRole("button", { name: "收藏：ぐだぐだしてる" }).click();
-  await expect(page.getByText("✓ 已加入")).toBeVisible();
+  const aiRow = page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("button", { name: "收藏：ぐだぐだしてる" }) });
+  await expect(aiRow.getByText("AI", { exact: true })).toBeVisible();
+  await aiRow.getByRole("button", { name: "收藏：ぐだぐだしてる" }).click();
+  await expect(page.getByText("✓ 已收藏")).toBeVisible();
+  await expect(
+    page
+      .getByRole("listitem")
+      .filter({ hasText: "✓ 已收藏" })
+      .getByText("AI", { exact: true }),
+  ).toHaveCount(0);
   await dictionaryHits.getByRole("button", { name: "加入卡片：場合" }).click();
   await expect(dictionaryHits.getByText("✓ 已加入")).toBeVisible();
 

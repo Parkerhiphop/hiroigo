@@ -7,6 +7,7 @@ export type AnalyzedWord = {
   reading: string;
   partOfSpeech: string;
   baseForm: string;
+  baseReading?: string;
 };
 
 export type LookupKind = "vocab" | "grammar";
@@ -63,7 +64,7 @@ export function contentLookupKeys(words: readonly AnalyzedWord[]): LookupKey[] {
   const keys: LookupKey[] = [];
   for (const word of words) {
     if (isFunctionWord(word.partOfSpeech)) continue;
-    const key = wordKey(word.baseForm, word.reading);
+    const key = wordKey(word.baseForm, word.baseReading || word.reading);
     if (!key) continue;
     const id = `${key.lemmaKey}\u001f${key.readingKey}`;
     if (seen.has(id)) continue;
@@ -83,9 +84,14 @@ function explicitLookupKey(
     const lemma = normalizeLemma(word.baseForm);
     const surface = normalizeLemma(word.surface);
     const reading = normalizeReading(word.reading);
-    return lemma === lemmaQuery || surface === lemmaQuery || reading === readingQuery;
+    return (
+      lemma === lemmaQuery ||
+      surface === lemmaQuery ||
+      reading === readingQuery ||
+      normalizeReading(word.baseReading ?? "") === readingQuery
+    );
   });
-  if (match) return wordKey(match.baseForm, match.reading);
+  if (match) return wordKey(match.baseForm, match.baseReading || match.reading);
   return wordKey(query, "");
 }
 
