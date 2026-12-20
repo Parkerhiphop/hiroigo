@@ -120,3 +120,28 @@ describe("ANALYZE_RESPONSE_JSON_SCHEMA", () => {
     expect(encoded).not.toContain('"anyOf"');
   });
 });
+
+test("defaults missing translation in legacy output and requires it in Gemini", () => {
+  const output = fakeAnalyzeOutput("明日の便に振り替えて。");
+  expect(
+    analyzeResponseSchema.parse({
+      ...output,
+      result: { ...output.result, translationZh: undefined },
+    }).result,
+  ).toHaveProperty("translationZh", "");
+  expect(ANALYZE_RESPONSE_JSON_SCHEMA.properties.result.properties).toHaveProperty(
+    "translationZh",
+    { type: "string" },
+  );
+  expect(ANALYZE_RESPONSE_JSON_SCHEMA.properties.result.required).toContain(
+    "translationZh",
+  );
+});
+
+test("fake AI translates sentences but not word lists", () => {
+  expect(fakeAnalyzeOutput("明日の便に振り替えて。").result.translationZh).toBeTruthy();
+  expect(
+    fakeAnalyzeOutput("明日、便、試験、台風、飛行機、欠航、場合、振り替える").result
+      .translationZh,
+  ).toBe("");
+});

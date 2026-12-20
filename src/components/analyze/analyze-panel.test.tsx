@@ -17,6 +17,7 @@ import {
   saveManualCard,
   type DictionaryCardState,
 } from "@/lib/dictionary/actions";
+import { translateSentence } from "@/lib/translate/actions";
 import { formatAppDateTime } from "@/lib/time";
 import { lookupUnmatchedSpans, matchLocalSentence } from "@/lib/analyze/actions";
 import {
@@ -50,7 +51,10 @@ vi.mock("@/lib/dictionary/actions", () => ({
   saveDictionaryCard: vi.fn(),
   saveManualCard: vi.fn(),
 }));
-vi.mock("@/lib/translate/actions", () => ({ translateCardFields: vi.fn() }));
+vi.mock("@/lib/translate/actions", () => ({
+  translateCardFields: vi.fn(),
+  translateSentence: vi.fn(),
+}));
 vi.mock("@/lib/analyze/actions", () => ({
   lookupUnmatchedSpans: vi.fn(),
   matchLocalSentence: vi.fn(),
@@ -78,6 +82,10 @@ const savedMatch: LookupMatch = {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(translateSentence).mockResolvedValue({
+    status: "ok",
+    translationZh: "Google 譯文",
+  });
   vi.useFakeTimers();
   vi.spyOn(HTMLFormElement.prototype, "requestSubmit").mockImplementation(() => {});
 });
@@ -223,6 +231,7 @@ test.each([
       view: {
         sourceId: "test-source",
         summaryZh: "解析完成",
+        translationZh: "",
         words: [
           {
             index: 0,
@@ -595,6 +604,7 @@ const replayText = "明日の便に振り替えて。";
 const storedView: AnalyzeView = {
   sourceId: "old-source",
   summaryZh: "上次的內容",
+  translationZh: "",
   words: [],
   grammarPoints: [],
   corrections: [],
@@ -673,4 +683,134 @@ test("replays lookup queries from recent history and clears the stored result on
   await finishDebounce();
   expect(screen.queryByText("上次的內容")).toBeNull();
   expect(readStoredAnalysis).toHaveBeenCalledTimes(1);
+});
+
+async function submitSentence(text = replayText) {
+  vi.mocked(matchLocalSentence).mockResolvedValue({
+    ok: true,
+    analysis: { text, matches: [], unmatched: [], skip: [] },
+  });
+  fireEvent.change(screen.getByRole("textbox", { name: "日文" }), {
+    target: { value: text },
+  });
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "送出" })));
+}
+
+test("auto translates once, retries a failure, and resets on a new input", async () => {
+  const request = Promise.withResolvers<Awaited<ReturnType<typeof translateSentence>>>();
+  vi.mocked(translateSentence).mockReturnValueOnce(request.promise);
+  render(<AnalyzePanel />);
+  await submitSentence();
+  expect(screen.getByRole("tab", { name: "Google", selected: true })).toBeTruthy();
+  expect(screen.getByRole("tabpanel").textContent).toContain("翻譯中…");
+  await act(async () => request.resolve({ status: "error", message: "翻譯失敗。" }));
+  expect(screen.getByText("翻譯失敗。")).toBeTruthy();
+  expect(screen.getByText(/本機斷詞完成/)).toBeTruthy();
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: "重試" })));
+  expect(screen.getByRole("tabpanel").textContent).toContain("Google 譯文");
+  await act(async () =>
+    fireEvent.click(screen.getByRole("button", { name: "重新斷詞" })),
+  );
+  expect(translateSentence).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByRole("tab", { name: "AI" }));
+  expect(screen.getByRole("button", { name: "用 AI 翻譯" })).toBeTruthy();
+  expect(analyzeInput).not.toHaveBeenCalled();
+  await submitSentence("明日は晴れるかな。");
+  expect(screen.getByRole("tab", { name: "Google", selected: true })).toBeTruthy();
+  expect(translateSentence).toHaveBeenCalledTimes(3);
+});
+
+test("long input waits for the translate button", async () => {
+  render(<AnalyzePanel />);
+  await submitSentence("明日の便に振り替えて。".repeat(50));
+  expect(translateSentence).not.toHaveBeenCalled();
+  await act(async () =>
+    fireEvent.click(screen.getByRole("button", { name: "翻譯這段" })),
+  );
+  expect(screen.getByRole("tabpanel").textContent).toContain("Google 譯文");
+  expect(translateSentence).toHaveBeenCalledTimes(1);
+});
+
+test.each(["AI tab", "full analysis"])(
+  "shares the AI request from %s without switching tabs",
+  async (entry) => {
+    const request = Promise.withResolvers<Awaited<ReturnType<typeof analyzeInput>>>();
+    vi.mocked(analyzeInput).mockReturnValue(request.promise);
+    render(<AnalyzePanel />);
+    await submitSentence();
+    if (entry === "AI tab") fireEvent.click(screen.getByRole("tab", { name: "AI" }));
+    const button = screen.getByRole("button", {
+      name: entry === "AI tab" ? "用 AI 翻譯" : "整句交給 AI",
+    });
+    await act(async () => fireEvent.click(button));
+    expect(analyzeInput).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(analyzeInput).mock.calls[0][1].get("mode")).toBe("full");
+    if (entry === "AI tab")
+      expect(screen.getByRole("tabpanel").textContent).toContain("AI 解析中…");
+    await act(async () =>
+      request.resolve({
+        status: "ok",
+        view: { ...storedView, translationZh: "AI 譯文" },
+      }),
+    );
+    expect(screen.getByRole("tab", { selected: true }).textContent).toBe(
+      entry === "AI tab" ? "AI" : "Google",
+    );
+    fireEvent.click(screen.getByRole("tab", { name: "AI" }));
+    expect(screen.getByRole("tabpanel").textContent).toContain("AI 譯文");
+    expect(screen.getByText("上次的內容")).toBeTruthy();
+    expect(analyzeInput).toHaveBeenCalledTimes(1);
+    expect(translateSentence).toHaveBeenCalledTimes(1);
+  },
+);
+
+test.each(["", "重播的譯文"])(
+  "replay shows the stored translation or the AI button (%s)",
+  async (translationZh) => {
+    vi.mocked(readStoredAnalysis).mockResolvedValue({
+      view: { ...storedView, translationZh },
+      createdAt: storedTime,
+    });
+    await renderReplay();
+    fireEvent.click(screen.getByRole("tab", { name: "AI" }));
+    if (translationZh)
+      expect(screen.getByRole("tabpanel").textContent).toContain(translationZh);
+    else expect(screen.getByRole("button", { name: "用 AI 翻譯" })).toBeTruthy();
+    expect(analyzeInput).not.toHaveBeenCalled();
+    expect(translateSentence).toHaveBeenCalledTimes(1);
+  },
+);
+
+test("returns to the AI translation button after an analysis error", async () => {
+  vi.mocked(analyzeInput).mockResolvedValue({
+    status: "error",
+    message: "AI 暫時沒有回應，請再試一次。",
+  });
+  render(<AnalyzePanel />);
+  await submitSentence();
+  fireEvent.click(screen.getByRole("tab", { name: "AI" }));
+  await act(async () =>
+    fireEvent.click(screen.getByRole("button", { name: "用 AI 翻譯" })),
+  );
+  expect(screen.getByText("AI 暫時沒有回應，請再試一次。")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "用 AI 翻譯" })).toBeTruthy();
+});
+
+test("hides translation offline and restores it without another request", async () => {
+  render(<AnalyzePanel />);
+  await submitSentence();
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  await act(async () => window.dispatchEvent(new Event("offline")));
+  expect(screen.queryByRole("tablist", { name: "翻譯來源" })).toBeNull();
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+  await act(async () => window.dispatchEvent(new Event("online")));
+  expect(screen.getByRole("tabpanel").textContent).toContain("Google 譯文");
+  expect(translateSentence).toHaveBeenCalledTimes(1);
+});
+
+test("does not translate a long word list", async () => {
+  render(<AnalyzePanel />);
+  await submitSentence("明日、便、試験、台風、飛行機、欠航、場合、振り替える");
+  expect(screen.queryByRole("tablist", { name: "翻譯來源" })).toBeNull();
+  expect(translateSentence).not.toHaveBeenCalled();
 });

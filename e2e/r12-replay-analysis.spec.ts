@@ -35,11 +35,12 @@ test("replays the latest analysis from history and recent queries without AI or 
   await signIn(page, email);
   const admin = adminClient();
   const user_id = await userIdByEmail(email);
-  const usage = async () => {
+  const usage = async (kind = "analyze") => {
     const { count, error } = await admin
       .from("usage_event")
       .select("id", { count: "exact", head: true })
-      .eq("user_id", user_id);
+      .eq("user_id", user_id)
+      .eq("kind", kind);
     expect(error).toBeNull();
     return count;
   };
@@ -73,6 +74,7 @@ test("replays the latest analysis from history and recent queries without AI or 
   expect(error).toBeNull();
   const stored = fakeAnalyzeOutput(sentence);
   stored.result.summaryZh = "第一次解析的總結";
+  stored.result.translationZh = "第一次解析的翻譯";
   expect(
     (await admin.from("source").update({ ai_output: stored }).eq("id", first!.id)).error,
   ).toBeNull();
@@ -91,6 +93,8 @@ test("replays the latest analysis from history and recent queries without AI or 
   const before = await counts();
   const beforeUsage = await usage();
   expect(beforeUsage).toBe(1);
+  await expect(page.getByRole("tabpanel")).toHaveText(`【譯】${sentence}`);
+  expect(await usage("translate")).toBe(1);
   const aiRequests: Request[] = [];
   page.on("request", (request) => {
     if (request.headers()["next-action"] === analyzeAction) aiRequests.push(request);
@@ -101,6 +105,10 @@ test("replays the latest analysis from history and recent queries without AI or 
     "上次 AI 解析・" + formatAppDateTime(first!.created_at),
   );
   await expect(page.getByText("第一次解析的總結")).toBeVisible();
+  await expect(page.getByRole("tabpanel")).toHaveText(`【譯】${sentence}`);
+  expect(await usage("translate")).toBe(2);
+  await page.getByRole("tab", { name: "AI" }).click();
+  await expect(page.getByRole("tabpanel")).toHaveText("第一次解析的翻譯");
   for (const section of ["用字", "文法", "句子"]) {
     await expect(page.getByRole("heading", { name: section, exact: true })).toBeVisible();
   }
@@ -116,6 +124,17 @@ test("replays the latest analysis from history and recent queries without AI or 
 
   await page.getByRole("button", { name: "收藏：振り替える" }).click();
   await expect(page.getByText("✓ 已收藏")).toBeVisible();
+  // A legacy stored output with no translation still replays the analysis.
+  const { translationZh: _translationZh, ...legacyResult } = stored.result;
+  void _translationZh;
+  expect(
+    (
+      await admin
+        .from("source")
+        .update({ ai_output: { ...stored, result: legacyResult } })
+        .eq("id", first!.id)
+    ).error,
+  ).toBeNull();
   await page.goto("/");
   await page
     .getByRole("region", { name: "最近查詢" })
@@ -124,6 +143,10 @@ test("replays the latest analysis from history and recent queries without AI or 
   await expect(heading(page)).toBeVisible();
   await expect(page.getByText("第一次解析的總結")).toBeVisible();
   await expect(page.getByText("✓ 已收藏")).toBeVisible();
+  await expect(page.getByRole("tabpanel")).toHaveText(`【譯】${sentence}`);
+  expect(await usage("translate")).toBe(3);
+  await page.getByRole("tab", { name: "AI" }).click();
+  await expect(page.getByRole("button", { name: "用 AI 翻譯" })).toBeVisible();
   await shotPair(page, "r12-replay-saved");
   await page.setViewportSize({ width: 390, height: 900 });
   expect(

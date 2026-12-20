@@ -50,6 +50,7 @@ export type AnalyzeView = {
   sourceId: string;
   partial?: boolean;
   summaryZh: string;
+  translationZh: string;
   words: WordView[];
   grammarPoints: GrammarView[];
   corrections: CorrectionView[];
@@ -79,6 +80,7 @@ export function toAnalyzeView(
   return {
     sourceId,
     summaryZh: response.result.summaryZh,
+    translationZh: response.result.translationZh,
     words: cards
       .filter((card) => card.type === "vocab")
       .map(({ index, cardId, reading }) => ({

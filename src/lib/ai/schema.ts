@@ -35,6 +35,7 @@ export const analyzeRegisterSchema = z.object({
 
 export const analyzeResultSchema = z.object({
   summaryZh: short(800),
+  translationZh: z.string().trim().default(""),
   words: z.array(analyzeWordSchema).transform((words) => words.slice(0, 40)),
   grammarPoints: z.array(analyzeGrammarSchema).transform((points) => points.slice(0, 12)),
   corrections: z.array(analyzeCorrectionSchema).transform((items) => items.slice(0, 8)),
@@ -105,6 +106,7 @@ export const ANALYZE_RESPONSE_JSON_SCHEMA = {
       type: "object",
       properties: {
         summaryZh: stringField,
+        translationZh: stringField,
         words: {
           type: "array",
           items: {
@@ -163,7 +165,14 @@ export const ANALYZE_RESPONSE_JSON_SCHEMA = {
           required: ["label", "noteZh"],
         },
       },
-      required: ["summaryZh", "words", "grammarPoints", "corrections", "register"],
+      required: [
+        "summaryZh",
+        "translationZh",
+        "words",
+        "grammarPoints",
+        "corrections",
+        "register",
+      ],
     },
     suggestedCards: {
       type: "array",

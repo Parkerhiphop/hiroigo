@@ -354,8 +354,17 @@ it("recognizes partial results and parses old words without baseReading", async 
   });
 });
 
-it("stores misses with an empty summary so replay recognizes partial analysis", async () => {
+it("clears misses translation even if the provider returns one", async () => {
   const provider = new FakeAiProvider();
+  const output = fakeAnalyzeOutput("霞鯨縫を。");
+  vi.spyOn(provider, "complete").mockResolvedValue({
+    ok: true,
+    text: JSON.stringify({
+      ...output,
+      result: { ...output.result, translationZh: "不應顯示的譯文" },
+    }),
+    usage: { provider: "fake", model: "fake", inputTokens: 0, outputTokens: 0 },
+  });
   vi.mocked(resolveAiProvider).mockReturnValue({ ok: true, provider });
   vi.mocked(bumpLookupKeys).mockResolvedValue(new Map());
   const insert = vi.fn().mockReturnValue({
@@ -372,12 +381,12 @@ it("stores misses with an empty summary so replay recognizes partial analysis", 
   form.set("misses", JSON.stringify(["霞鯨縫"]));
   expect(await analyzeInput(null, form)).toMatchObject({
     status: "ok",
-    view: { partial: true },
+    view: { partial: true, translationZh: "" },
   });
   expect(insert).toHaveBeenCalledWith(
     expect.objectContaining({
       ai_output: expect.objectContaining({
-        result: expect.objectContaining({ summaryZh: "" }),
+        result: expect.objectContaining({ summaryZh: "", translationZh: "" }),
       }),
     }),
   );

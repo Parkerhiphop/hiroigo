@@ -27,6 +27,12 @@ const ENTRIES: readonly Entry[] = [
   },
   // R8: the flight sentences exercise homographs and surface readings.
   { surface: "明日", lemma: "明日", partOfSpeech: "名詞,副詞可能", reading: "アシタ" },
+  {
+    surface: "振り替える",
+    lemma: "振り替える",
+    partOfSpeech: "動詞,自立",
+    reading: "フリカエル",
+  },
   { surface: "便", lemma: "便", partOfSpeech: "名詞,一般", reading: "ビン" },
   {
     surface: "振り替え",
@@ -71,6 +77,12 @@ const ENTRIES: readonly Entry[] = [
   { surface: "ん", lemma: "ん", partOfSpeech: "助動詞", reading: "ン" },
   { surface: "。", lemma: "。", partOfSpeech: "記号,句点", reading: "。" },
   { surface: "、", lemma: "、", partOfSpeech: "記号,読点", reading: "、" },
+  ...["，", ",", "／", "/"].map((surface) => ({
+    surface,
+    lemma: surface,
+    partOfSpeech: "記号,一般",
+    reading: "",
+  })),
   { surface: "！", lemma: "！", partOfSpeech: "記号,一般", reading: "" },
   { surface: "？", lemma: "？", partOfSpeech: "記号,一般", reading: "" },
   { surface: "!", lemma: "!", partOfSpeech: "記号,一般", reading: "" },

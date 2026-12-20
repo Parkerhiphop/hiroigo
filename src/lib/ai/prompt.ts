@@ -8,6 +8,8 @@ Return at most 40 words, 12 grammar points, 8 corrections, 2 suggested sentence 
 
 result.summaryZh: 2–4 sentences in Taiwan Traditional Chinese. Say what the Japanese is doing. When analyzing only unmatched spans, return an empty summaryZh and give only the words and grammarPoints for those spans, with no corrections or sentence suggestions.
 
+result.translationZh: For a Japanese sentence or passage, give a natural Taiwan Traditional Chinese translation of the entire input. If corrections are needed, translate the corrected meaning. For a word or word list, or when analyzing only unmatched spans, return an empty string.
+
 result.words: content words and conjugated words that appear. Skip は が を に で と も の へ unless the particle itself is the point. For each word:
 - surface: the form in the input
 - reading: hiragana of that surface
@@ -48,7 +50,7 @@ export function analyzeMissesUserPrompt(
     "Sentence:",
     sentence,
     "",
-    "Return words and grammarPoints only for those spans. Return empty suggestedCards and corrections arrays, an empty summaryZh, and register label 不適用 with empty noteZh.",
+    "Return words and grammarPoints only for those spans. Return empty suggestedCards and corrections arrays, empty summaryZh and translationZh strings, and register label 不適用 with empty noteZh.",
   ].join("\n");
 }
 

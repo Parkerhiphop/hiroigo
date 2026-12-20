@@ -1,3 +1,5 @@
+import { isWordList } from "@/lib/analyze/sentence";
+import { tokenizeWithLexicon } from "@/lib/tokenize/fake";
 import { normalizeReading } from "@/lib/cards/dedupe";
 import { FAKE_TRANSCRIPT, fakeInterviewRewrite } from "@/lib/interview/fake-rewrite";
 import { isLookupQuery } from "@/lib/lookup/rank";
@@ -147,7 +149,8 @@ export function fakeAnalyzeOutput(input: string): AnalyzeResponse {
     return fakeWordLookup(trimmed);
   }
   const wordList =
-    !/[。！？!?]/u.test(trimmed) && (isLookupQuery(trimmed) || /\s/u.test(trimmed));
+    !/[。！？!?]/u.test(trimmed) &&
+    (isLookupQuery(trimmed) || isWordList(trimmed, tokenizeWithLexicon(trimmed)));
   const correction = trimmed.includes("見ましたでした")
     ? {
         original: "見ましたでした",
@@ -162,11 +165,12 @@ export function fakeAnalyzeOutput(input: string): AnalyzeResponse {
         }
       : null;
   const summary = `解析完成：${trimmed.slice(0, 80)}`;
-  const listWords = trimmed.split(/\s+/u);
+  const listWords = trimmed.split(/[、，,／/\s]+/u).filter(Boolean);
   if (wordList && listWords.length > 1 && listWords.every((word) => word.length <= 80)) {
     return {
       result: {
         summaryZh: summary,
+        translationZh: "",
         words: listWords.slice(0, 40).map((word) => ({
           surface: word,
           reading: readingFor(word),
@@ -186,6 +190,11 @@ export function fakeAnalyzeOutput(input: string): AnalyzeResponse {
   return {
     result: {
       summaryZh: summary || "解析完成。",
+      translationZh: wordList
+        ? ""
+        : trimmed.includes("振り替えて")
+          ? "請人把班機改到明天了，但我不能去。"
+          : "昨天看了電影。",
       words: [
         {
           surface: "生物",
@@ -273,6 +282,7 @@ export function fakeUnmatchedAnalyze(prompt: string): AnalyzeResponse {
   return {
     result: {
       summaryZh: `只補上還沒對到的 ${items.length} 處。`,
+      translationZh: "",
       words: items.map((span) => ({
         surface: span,
         reading: readingFor(span),
@@ -316,6 +326,7 @@ function fakeWordLookup(word: string): AnalyzeResponse {
   return {
     result: {
       summaryZh: `解析完成：${word}`,
+      translationZh: "",
       words: [
         {
           surface: word,

@@ -16,6 +16,8 @@ import {
   type ReactNode,
 } from "react";
 
+import { SentenceTranslation } from "@/components/analyze/sentence-translation";
+import { isTranslatableSentence } from "@/lib/analyze/sentence";
 import { DictionaryRow } from "@/components/analyze/dictionary-row";
 import { ManualCardRow } from "@/components/analyze/manual-card-row";
 import { AnalysisCardRow } from "@/components/analyze/analysis-card-row";
@@ -119,6 +121,7 @@ export function AnalyzePanel({
   } | null>(null);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [sentenceText, setSentenceText] = useState<string | null>(null);
   const [local, setLocal] = useState<LocalAnalysis | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
@@ -268,6 +271,11 @@ export function AnalyzePanel({
         return;
       }
       setLocal(result.analysis);
+      if (
+        isTranslatableSentence(text, tokens) &&
+        (replay || !/[\r\n\u2028\u2029]/u.test(input))
+      )
+        setSentenceText(text);
     } catch {
       setLocal(null);
       setLocalError("斷詞沒有準備好。可以重試，或改把整句交給 AI。");
@@ -289,6 +297,7 @@ export function AnalyzePanel({
 
   function resetInput(text: string) {
     setInput(text);
+    setSentenceText(null);
     setStored(null);
     setReplaying(false);
     if (!text) setAnalyzeChosen(false);
@@ -681,6 +690,18 @@ export function AnalyzePanel({
           </div>
         ) : null}
       </form>
+      {sentenceText !== null && (
+        <SentenceTranslation
+          key={sentenceText}
+          text={sentenceText}
+          visible={canQuery && local !== null}
+          translationZh={view?.partial ? "" : (view?.translationZh ?? "")}
+          aiPending={pending}
+          aiDisabled={!canQuery || busy}
+          formId={formId}
+          onFullAnalysis={() => setSubmitMode("full")}
+        />
+      )}
       {mode === "analyze" && local ? (
         <LocalSentence
           analysis={local}

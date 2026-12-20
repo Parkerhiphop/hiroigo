@@ -18,3 +18,6 @@ export function translateTexts(input: TranslateFieldsInput): string[] | null {
   if ([...example].length > TRANSLATE_EXAMPLE_MAX) return null;
   return example ? [word, example] : [word];
 }
+
+export type TranslateSentenceResult =
+  { status: "ok"; translationZh: string } | { status: "error"; message: string };

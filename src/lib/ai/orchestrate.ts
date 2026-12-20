@@ -50,8 +50,10 @@ export function orchestrateAnalyze(
     jsonSchema: ANALYZE_RESPONSE_JSON_SCHEMA,
     parse: (raw) => {
       const parsed = parseAnalyzeResponse(raw);
-      if (parsed.ok && input.userPrompt?.startsWith(ANALYZE_MISSES_MARK))
+      if (parsed.ok && input.userPrompt?.startsWith(ANALYZE_MISSES_MARK)) {
         parsed.data.suggestedCards = [];
+        parsed.data.result.translationZh = "";
+      }
       return parsed;
     },
     repairInput: input.userPrompt,
