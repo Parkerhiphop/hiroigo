@@ -15,8 +15,10 @@ import {
 } from "@/lib/ai/schema";
 import { prepareSuggestion, type PreparedSuggestion } from "@/lib/ai/suggestion";
 import {
+  toAnalyzeView,
   withLookupCounts,
   type AnalyzeActionState,
+  type AnalyzeView,
   type SaveActionState,
   type TranslateActionState,
 } from "@/lib/ai/view";
@@ -66,7 +68,16 @@ export async function analyzeInput(
       lookupSavedCards(supabase, analysisCards(response, text)),
     log: (usage) =>
       logAnalyzeUsage(supabase, userId, usage, resolved.provider, "analyze"),
-    store: (output) => storeSource(supabase, userId, text, "analyze", output),
+    store: (output) =>
+      storeSource(
+        supabase,
+        userId,
+        text,
+        "analyze",
+        mode === "misses"
+          ? { ...output, result: { ...output.result, summaryZh: "" } }
+          : output,
+      ),
   });
   if (!result.ok) return { status: "error", message: result.message };
   const view = { ...result.view, partial: mode === "misses" };
@@ -82,6 +93,40 @@ export async function analyzeInput(
   const counts = await bumpLookupKeys(supabase, keys);
   await recordLookupInput(supabase, userId, text);
   return { status: "ok", view: withLookupCounts(view, counts) };
+}
+
+export async function readStoredAnalysis(
+  text: string,
+): Promise<{ createdAt: string; view: AnalyzeView } | null> {
+  if (typeof text !== "string" || !text || [...text].length > MAX_INPUT) return null;
+  try {
+    const supabase = await createClient();
+    const userId = await getUserId(supabase);
+    if (!userId) return null;
+    const { data: source, error } = await supabase
+      .from("source")
+      .select("id, created_at, ai_output")
+      .eq("user_id", userId)
+      .eq("kind", "analyze")
+      .eq("raw_input", text)
+      .neq("ai_output", "{}")
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error || !source) return null;
+    const parsed = analyzeResponseSchema.safeParse(source.ai_output);
+    if (!parsed.success) return null;
+    const saved = await lookupSavedCards(supabase, analysisCards(parsed.data, text));
+    return {
+      createdAt: source.created_at,
+      view: {
+        ...toAnalyzeView(source.id, parsed.data, saved),
+        partial: parsed.data.result.summaryZh === "",
+      },
+    };
+  } catch {
+    return null;
+  }
 }
 
 export async function translateToJapanese(

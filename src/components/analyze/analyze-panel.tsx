@@ -31,7 +31,7 @@ import {
   matchLocalSentence,
   type LocalAnalysis,
 } from "@/lib/analyze/actions";
-import { analyzeInput, translateToJapanese } from "@/lib/ai/actions";
+import { analyzeInput, readStoredAnalysis, translateToJapanese } from "@/lib/ai/actions";
 import {
   INPUT_MODES,
   looksLikeChinese,
@@ -56,6 +56,7 @@ import { IPADIC_NOTICE_URL } from "@/lib/tokenize/dictionary";
 import { LookupPatchContext, useLookupIndex } from "@/lib/lookup/use-lookup-index";
 import type { Tokenizer } from "@/lib/tokenize/types";
 import { loadTokenizer } from "@/lib/tokenize/load";
+import { formatAppDateTime } from "@/lib/time";
 
 function subscribeToConnection(callback: () => void) {
   window.addEventListener("online", callback);
@@ -122,11 +123,15 @@ export function AnalyzePanel({
   const [localError, setLocalError] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
   const [hideAi, setHideAi] = useState(false);
+  const [replaying, setReplaying] = useState(false);
+  const [readingStored, setReadingStored] = useState(false);
+  const [stored, setStored] =
+    useState<Awaited<ReturnType<typeof readStoredAnalysis>>>(null);
   const sawPending = useRef(false);
   const formId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const modeInput = useRef<HTMLInputElement>(null);
-  const view = !hideAi && state?.status === "ok" ? state.view : null;
+  const view = stored?.view ?? (!hideAi && state?.status === "ok" ? state.view : null);
   const canQuery = online && mode === "analyze";
   const chinese = looksLikeChinese(input);
   const lookupQuery = canQuery && !chinese && isLookupQuery(input);
@@ -134,8 +139,8 @@ export function AnalyzePanel({
     mode === "ja" && [...input.trim()].length > MAX_TRANSLATE_INPUT;
   const visibleTranslation = !hideTranslation && !translating ? translation : null;
   const showLookup = lookupQuery && !dismissed;
-  const showDropdown = showLookup && !pending && !view;
-  const busy = pending || preparing || opening || translating;
+  const showDropdown = showLookup && !pending && (!view || Boolean(stored));
+  const busy = pending || preparing || opening || translating || readingStored;
   const visibleLookup = showLookup && lookupResult?.query === input ? lookupResult : null;
   const visibleMatches = visibleLookup?.result.matches ?? null;
   const noLookupHits =
@@ -246,15 +251,17 @@ export function AnalyzePanel({
     formRef.current?.requestSubmit();
   }
 
-  async function runLocal(text = input.trim()) {
+  async function runLocal(text = input.trim(), replay = false) {
     if (!online || busy || !text) return;
     setPreparing(true);
+    setReplaying(replay);
+    if (!replay) setStored(null);
     setLocalError(null);
     setHideAi(true);
     try {
       const tokenizer = await loadTokenizer(window.location.search);
       const tokens = await tokenizer.tokenize(text);
-      const result = await matchLocalSentence({ text, tokens });
+      const result = await matchLocalSentence({ text, tokens, replay });
       if (!result.ok) {
         setLocal(null);
         setLocalError(result.message);
@@ -270,24 +277,20 @@ export function AnalyzePanel({
   }
 
   const replayInitialSentence = useEffectEvent((text: string) => {
-    void runLocal(text);
+    void replayLookup(text);
   });
 
   useEffect(() => {
     const text = initialInput.trim();
-    if (
-      initialMode !== "analyze" ||
-      !text ||
-      looksLikeChinese(text) ||
-      isLookupQuery(text)
-    )
-      return;
+    if (initialMode !== "analyze" || !text || looksLikeChinese(text)) return;
     const handle = window.setTimeout(() => replayInitialSentence(text), 0);
     return () => window.clearTimeout(handle);
   }, [initialInput, initialMode]);
 
   function resetInput(text: string) {
     setInput(text);
+    setStored(null);
+    setReplaying(false);
     if (!text) setAnalyzeChosen(false);
     setHideTranslation(true);
     setAutoSwitched(false);
@@ -298,17 +301,26 @@ export function AnalyzePanel({
     setHideAi(true);
   }
 
-  function replayLookup(text: string) {
+  async function replayLookup(text: string) {
     if (!online || busy) return;
     setMode("analyze");
     resetInput(text);
     if (looksLikeChinese(text)) return;
-    if (!isLookupQuery(text)) {
-      void runLocal(text);
-      return;
+    setReplaying(true);
+    setReadingStored(true);
+    try {
+      if (isLookupQuery(text)) {
+        setLookupResult(null);
+        setLookupAttempt((attempt) => attempt + 1);
+      } else {
+        await runLocal(text, true);
+      }
+      setStored((await readStoredAnalysis(text)) ?? null);
+    } catch {
+      setStored(null);
+    } finally {
+      setReadingStored(false);
     }
-    setLookupResult(null);
-    setLookupAttempt((attempt) => attempt + 1);
   }
 
   function submitTranslation() {
@@ -327,6 +339,7 @@ export function AnalyzePanel({
     setAnalyzeChosen(true);
     setAutoSwitched(false);
     setHideAi(true);
+    setStored(null);
     startTransition(() => action(data));
   }
 
@@ -438,7 +451,7 @@ export function AnalyzePanel({
             setLookupResult(null);
           }}
           onKeyDown={(event) => {
-            if (isImeKey(event) || !showDropdown) return;
+            if (isImeKey(event) || !showDropdown || busy) return;
             if (event.key === "Escape") {
               event.preventDefault();
               setDismissed(true);
@@ -541,7 +554,7 @@ export function AnalyzePanel({
                 </div>
               </>
             ) : null}
-            {visibleLookup && !noLookupHits ? (
+            {visibleLookup && !noLookupHits && !stored ? (
               <button
                 type="button"
                 className="w-full border-t px-3 py-3 text-left text-sm font-medium"
@@ -602,6 +615,7 @@ export function AnalyzePanel({
             setSubmitMode("full");
           }
           setHideAi(true);
+          setStored(null);
         }}
       >
         <input ref={modeInput} type="hidden" name="mode" defaultValue="" />
@@ -651,7 +665,7 @@ export function AnalyzePanel({
                 type="button"
                 variant="outline"
                 disabled={!canQuery || busy}
-                onClick={() => void runLocal()}
+                onClick={() => void runLocal(input.trim(), replaying)}
               >
                 重試
               </Button>
@@ -674,7 +688,8 @@ export function AnalyzePanel({
           pending={pending}
           disabled={!canQuery || busy}
           onMode={setSubmitMode}
-          onRetry={() => void runLocal()}
+          onRetry={() => void runLocal(input.trim(), replaying)}
+          showAiActions={!stored}
         />
       ) : null}
 
@@ -690,6 +705,27 @@ export function AnalyzePanel({
         </p>
       ) : null}
 
+      {mode === "analyze" && readingStored ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          正在讀取上次的解析…
+        </p>
+      ) : null}
+      {mode === "analyze" && stored ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm text-muted-foreground">
+            上次 AI 解析・{formatAppDateTime(stored.createdAt)}
+          </p>
+          <Button
+            type="submit"
+            form={formId}
+            variant="outline"
+            disabled={!canQuery || busy}
+            onClick={() => setSubmitMode("full")}
+          >
+            重新 AI 解析
+          </Button>
+        </div>
+      ) : null}
       {mode === "analyze" && view ? (
         <AnalyzeResult
           key={view.sourceId}
@@ -823,6 +859,7 @@ function LocalSentence({
   disabled,
   onMode,
   onRetry,
+  showAiActions,
 }: {
   analysis: LocalAnalysis;
   formId: string;
@@ -830,6 +867,7 @@ function LocalSentence({
   disabled: boolean;
   onMode: (mode: "full" | "misses") => void;
   onRetry: () => void;
+  showAiActions: boolean;
 }) {
   const headingId = useId();
   const [dictionary, setDictionary] = useState<{
@@ -957,15 +995,17 @@ function LocalSentence({
               </li>
             ))}
           </ul>
-          <Button
-            type="submit"
-            form={formId}
-            className="h-11 self-start"
-            disabled={disabled || lookingUp}
-            onClick={() => onMode("misses")}
-          >
-            {pending ? "解析中…" : `用 AI 解析沒對到的 ${misses.length} 處`}
-          </Button>
+          {showAiActions && (
+            <Button
+              type="submit"
+              form={formId}
+              className="h-11 self-start"
+              disabled={disabled || lookingUp}
+              onClick={() => onMode("misses")}
+            >
+              {pending ? "解析中…" : `用 AI 解析沒對到的 ${misses.length} 處`}
+            </Button>
+          )}
         </section>
       ) : null}
       <input
@@ -980,20 +1020,22 @@ function LocalSentence({
         name="skip"
         value={JSON.stringify(analysis.skip)}
       />
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="submit"
-          form={formId}
-          variant="link"
-          disabled={disabled}
-          onClick={() => onMode("full")}
-        >
-          整句交給 AI
-        </Button>
-        <Button type="button" variant="ghost" disabled={disabled} onClick={onRetry}>
-          重新斷詞
-        </Button>
-      </div>
+      {showAiActions && (
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="submit"
+            form={formId}
+            variant="link"
+            disabled={disabled}
+            onClick={() => onMode("full")}
+          >
+            整句交給 AI
+          </Button>
+          <Button type="button" variant="ghost" disabled={disabled} onClick={onRetry}>
+            重新斷詞
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

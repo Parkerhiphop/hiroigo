@@ -5,13 +5,19 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { AnalyzePanel } from "@/components/analyze/analyze-panel";
-import { analyzeInput, saveSuggestedCards, translateToJapanese } from "@/lib/ai/actions";
-import type { SaveActionState, TranslateActionState } from "@/lib/ai/view";
+import {
+  analyzeInput,
+  readStoredAnalysis,
+  saveSuggestedCards,
+  translateToJapanese,
+} from "@/lib/ai/actions";
+import type { AnalyzeView, SaveActionState, TranslateActionState } from "@/lib/ai/view";
 import {
   saveDictionaryCard,
   saveManualCard,
   type DictionaryCardState,
 } from "@/lib/dictionary/actions";
+import { formatAppDateTime } from "@/lib/time";
 import { lookupUnmatchedSpans, matchLocalSentence } from "@/lib/analyze/actions";
 import {
   openLookupCard,
@@ -36,6 +42,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 vi.mock("@/lib/ai/actions", () => ({
   analyzeInput: vi.fn(),
+  readStoredAnalysis: vi.fn(),
   translateToJapanese: vi.fn(),
   saveSuggestedCards: vi.fn(),
 }));
@@ -582,4 +589,88 @@ test("hides recent lookup links for an empty history", async () => {
     render(<AnalyzePanel recentLookups={Promise.resolve([])} />);
   });
   expect(screen.queryByRole("link", { name: "複習查過的卡" })).toBeNull();
+});
+
+const replayText = "明日の便に振り替えて。";
+const storedView: AnalyzeView = {
+  sourceId: "old-source",
+  summaryZh: "上次的內容",
+  words: [],
+  grammarPoints: [],
+  corrections: [],
+  suggestions: [],
+  register: null,
+};
+const storedTime = "2026-12-18T12:04:00Z";
+
+async function renderReplay() {
+  vi.mocked(matchLocalSentence).mockResolvedValue({
+    ok: true,
+    analysis: { text: replayText, matches: [], unmatched: [], skip: [] },
+  });
+  render(<AnalyzePanel initialInput={replayText} />);
+  await act(async () => vi.advanceTimersByTimeAsync(0));
+}
+
+test("shows the local results while reading the previous analysis, then replaces it on reanalysis", async () => {
+  const stored = Promise.withResolvers<Awaited<ReturnType<typeof readStoredAnalysis>>>();
+  vi.mocked(readStoredAnalysis).mockReturnValue(stored.promise);
+  await renderReplay();
+  expect(screen.getByText(/本機斷詞完成/)).toBeTruthy();
+  expect(screen.getByText("正在讀取上次的解析…")).toBeTruthy();
+  expect(matchLocalSentence).toHaveBeenCalledWith(
+    expect.objectContaining({ text: replayText, replay: true }),
+  );
+
+  await act(async () => stored.resolve({ view: storedView, createdAt: storedTime }));
+  expect(screen.getByText("上次 AI 解析・" + formatAppDateTime(storedTime))).toBeTruthy();
+  expect(screen.getByText("上次的內容")).toBeTruthy();
+  expect(analyzeInput).not.toHaveBeenCalled();
+
+  vi.mocked(analyzeInput).mockResolvedValue({
+    status: "ok",
+    view: { ...storedView, sourceId: "new-source", summaryZh: "新的內容" },
+  });
+  const button = screen.getByRole<HTMLButtonElement>("button", { name: "重新 AI 解析" });
+  await act(async () => fireEvent.click(button));
+  expect(screen.getByText("新的內容")).toBeTruthy();
+  expect(screen.queryByText(/上次 AI 解析/)).toBeNull();
+  expect(screen.queryByText("上次的內容")).toBeNull();
+  expect(analyzeInput).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(analyzeInput).mock.calls[0][1].get("mode")).toBe("full");
+});
+
+test("a rejected read silently falls back to local results", async () => {
+  vi.mocked(readStoredAnalysis).mockRejectedValue(new Error("read failed"));
+  await renderReplay();
+  expect(screen.getByText(/本機斷詞完成/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "整句交給 AI" })).toBeTruthy();
+  expect(screen.queryByText(/上次 AI 解析/)).toBeNull();
+  expect(screen.queryByText("正在讀取上次的解析…")).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("replays lookup queries from recent history and clears the stored result on typing", async () => {
+  vi.mocked(readStoredAnalysis).mockResolvedValue({
+    view: storedView,
+    createdAt: storedTime,
+  });
+  vi.mocked(searchLookup).mockResolvedValue({ matches: [savedMatch], dictionary: [] });
+  await act(async () => {
+    render(
+      <AnalyzePanel
+        recentLookups={Promise.resolve([{ id: "recent", text: "諦める", label: "單字" }])}
+      />,
+    );
+  });
+  await act(async () => fireEvent.click(screen.getByRole("button", { name: /諦める/ })));
+  await finishDebounce();
+  expect(screen.getByRole("option", { name: /諦める/ })).toBeTruthy();
+  expect(screen.getByText("上次的內容")).toBeTruthy();
+  expect(readStoredAnalysis).toHaveBeenCalledWith("諦める");
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "試験" } });
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "諦める" } });
+  await finishDebounce();
+  expect(screen.queryByText("上次的內容")).toBeNull();
+  expect(readStoredAnalysis).toHaveBeenCalledTimes(1);
 });

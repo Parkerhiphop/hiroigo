@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>R12、R13 線稿：重看當時的解析、句子翻譯</title>
+    <meta
+      name="claude:search"
+      content="R12 與 R13 的低擬真可點線稿。R12：從查詢紀錄重播時直接顯示上次的 AI 解析。R13：解析日文時自動顯示 Google 翻譯，AI 結果附 AI 翻譯。390px 與桌機寬並排，附狀態圖。"
+    />
+    <style>
+      :root {
+        color-scheme: light;
+        --line: #b5b5b5;
+        --ink: #2b2b2b;
+        --sub: #8a8a8a;
+        --frame: #555;
+        --muted: #f3f3f3;
+        --bad: #b00020;
+        --new: #fff4c2;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        font:
+          15px/1.5 system-ui,
+          "Hiragino Sans",
+          "PingFang TC",
+          sans-serif;
+        background: #fafafa;
+        color: var(--ink);
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      button {
+        font: inherit;
+      }
+      button:focus-visible {
+        outline: 2px solid var(--frame);
+        outline-offset: 2px;
+      }
+      .top {
+        padding: 16px 20px;
+        border-bottom: 1px solid var(--line);
+        background: #fff;
+      }
+      .top h1 {
+        font-size: 18px;
+        margin-bottom: 4px;
+      }
+      .top p {
+        color: #555;
+        font-size: 14px;
+      }
+      .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 12px 20px;
+        background: #fff;
+        border-bottom: 1px solid var(--line);
+      }
+      .tabs button {
+        min-height: 44px;
+        padding: 0 12px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: #fff;
+        cursor: pointer;
+      }
+      .tabs button[aria-pressed="true"] {
+        background: var(--ink);
+        color: #fff;
+        border-color: var(--ink);
+      }
+      .note {
+        padding: 12px 20px 0;
+        color: #555;
+        font-size: 14px;
+      }
+      .stage {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 24px;
+        padding: 20px;
+        align-items: flex-start;
+      }
+      .cap {
+        font-size: 13px;
+        color: #555;
+        margin-bottom: 6px;
+      }
+      .device {
+        border: 2px solid var(--frame);
+        border-radius: 14px;
+        background: #fff;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .phone {
+        width: 390px;
+        max-width: 100%;
+      }
+      .desk {
+        width: 760px;
+        max-width: 100%;
+      }
+      .input {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px;
+        min-height: 56px;
+      }
+      .muted {
+        color: var(--sub);
+        font-size: 13px;
+      }
+      .label {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--frame);
+      }
+      .box {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 10px 12px;
+      }
+      .new {
+        background: var(--new);
+        outline: 1px dashed #c9a600;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 10px 12px;
+      }
+      .row .body {
+        flex: 1;
+        overflow-wrap: anywhere;
+      }
+      .icon {
+        width: 40px;
+        height: 40px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        display: grid;
+        place-items: center;
+        flex: none;
+        background: #fff;
+      }
+      .saved {
+        font-size: 13px;
+        flex: none;
+        width: 64px;
+      }
+      .btn {
+        min-height: 44px;
+        padding: 0 14px;
+        border: 1px solid var(--frame);
+        border-radius: 10px;
+        background: #fff;
+        cursor: pointer;
+      }
+      .linkbtn {
+        min-height: 44px;
+        border: 0;
+        background: none;
+        text-decoration: underline;
+        cursor: pointer;
+        padding: 0 4px;
+      }
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+      }
+      .bad {
+        color: var(--bad);
+        font-size: 14px;
+      }
+      .tabbar {
+        display: flex;
+        gap: 4px;
+      }
+      .tabbar button {
+        min-height: 44px;
+        min-width: 64px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: #fff;
+        cursor: pointer;
+      }
+      .tabbar button[aria-selected="true"] {
+        background: var(--ink);
+        color: #fff;
+        border-color: var(--ink);
+      }
+      .grid2 {
+        display: grid;
+        gap: 10px;
+      }
+      .desk .grid2.both {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .skel {
+        height: 64px;
+        border-radius: 12px;
+        background: var(--muted);
+        display: grid;
+        place-items: center;
+        color: var(--sub);
+        font-size: 13px;
+      }
+      .diagrams {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 24px;
+        padding: 0 20px 32px;
+      }
+      .diagram {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 14px 16px;
+        width: 560px;
+        max-width: 100%;
+      }
+      .diagram h2 {
+        font-size: 15px;
+        margin-bottom: 8px;
+      }
+      .flow {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 14px;
+      }
+      .flow div {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 6px 10px;
+      }
+      .flow .arrow {
+        border: 0;
+        padding: 0 10px;
+        color: var(--sub);
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <h1>R12 重看當時的解析・R13 句子翻譯</h1>
+      <p>假資料。黃底虛線＝這兩個切片新增的部分。點上面的狀態切換；部分按鈕可以按。</p>
+    </header>
+    <nav class="tabs" id="tabs" aria-label="狀態"></nav>
+    <p class="note" id="note"></p>
+    <main class="stage" id="stage"></main>
+    <section class="diagrams">
+      <div class="diagram">
+        <h2>R12 狀態圖</h2>
+        <div class="flow">
+          <div>從 /history 或首頁「最近查詢」點一筆</div>
+          <div class="arrow">↓ 本機斷詞照常跑（翻譯照 R13）</div>
+          <div>AI 解析位置：「正在讀取上次的解析…」</div>
+          <div class="arrow">↓</div>
+          <div>
+            有存過（最新一筆）→ 「上次 AI 解析・時間」＋當時的結果（收藏狀態重算）
+          </div>
+          <div>沒存過／讀取失敗 → 只有本機結果＋「整句交給 AI」</div>
+          <div class="arrow">↓ 按「重新 AI 解析」</div>
+          <div>呼叫 AI → 新結果取代舊的，「上次 AI 解析」那行消失；「查 N」+1</div>
+        </div>
+      </div>
+      <div class="diagram">
+        <h2>R13 狀態圖</h2>
+        <div class="flow">
+          <div>本機斷詞完成</div>
+          <div class="arrow">↓ 一行、≥2 個詞、不是清單？</div>
+          <div>否（單字、清單、中文）→ 不顯示翻譯塊</div>
+          <div>是 → 「翻譯」塊，分頁預設「Google」</div>
+          <div class="arrow">↓ Google 分頁</div>
+          <div>
+            ≤500 字 → 「翻譯中…」→ 譯文／「翻譯失敗。」＋重試；＞500 字 → 「翻譯這段」按鈕
+          </div>
+          <div class="arrow">↓ 切到 AI 分頁（不送請求）</div>
+          <div>已有 AI 解析且 translationZh 不空 → 直接顯示 AI 譯文</div>
+          <div>
+            沒有 → 「用 AI 翻譯」＝整句交給 AI → 「AI 解析中…」→ 譯文＋下方 AI 解析結果
+          </div>
+        </div>
+      </div>
+    </section>
+    <script>
+      {
+        const S = "明日の便に振り替えてもらいましたが、行くわけにはいかない。";
+        const T = "雖然請人幫我把班機改到明天了，但我不能去。";
+        const states = {
+          A: ["A 重播：讀取 → 顯示", "從紀錄點進來。先顯示讀取中，按「讀完」看結果。"],
+          B: ["B 重播：部分已收藏", "存過之後才收藏的列，一打開就是 ✓ 已收藏。"],
+          C: ["C 沒有存過的解析", "只用本機查過，沒有「上次 AI 解析」。"],
+          D: ["D 重新 AI 解析之後", "新結果取代舊的，說明那行消失。"],
+          E: ["E 本機翻譯", "斷詞完自動翻。按「讓它失敗」看錯誤和重試。"],
+          F: ["F 長輸入", "超過 500 字不自動翻，按鈕翻。"],
+          G: ["G 單字清單", "清單不翻，沒有翻譯塊。"],
+          H: [
+            "H AI 分頁",
+            "還沒 AI 解析：按「用 AI 翻譯」＝整句交給 AI，譯文和解析一起回來。在 A、B、D 切到 AI 分頁，可以看已經有譯文的樣子。",
+          ],
+        };
+        let cur = "A",
+          loaded = false,
+          failed = false,
+          transDone = false,
+          tab = "g",
+          aiBusy = false,
+          aiDone = false;
+
+        const AT = "雖然請對方幫我把班機改成明天的了，但我實在不能去。";
+        const localBlock = (opts = {}) => {
+          const tabs = `<div class="tabbar" role="tablist" aria-label="翻譯來源">
+              <button role="tab" data-tab="g" aria-selected="${tab === "g"}">Google</button>
+              <button role="tab" data-tab="ai" aria-selected="${tab === "ai"}">AI</button></div>`;
+          let pane;
+          if (tab === "ai") {
+            pane = opts.hasAi
+              ? `<p>${AT}</p>`
+              : aiBusy
+                ? `<p class="muted">AI 解析中…</p>`
+                : `<p class="muted">AI 翻譯會跟整句解析一起做。</p><button class="btn" data-act="aitrans">用 AI 翻譯</button>`;
+          } else if (opts.long) {
+            pane = transDone
+              ? `<p>（長文的譯文…）</p>`
+              : `<button class="btn" data-act="translate">翻譯這段</button>`;
+          } else {
+            pane = failed
+              ? `<p class="bad">翻譯失敗。</p><button class="btn" data-act="retry">重試</button>`
+              : `<p>${T}</p>`;
+          }
+          const trans = opts.noTrans
+            ? ""
+            : `<div class="box new"><div class="bar"><p class="label">翻譯</p>${tabs}</div>${pane}</div>`;
+          return `${trans}
+            <p class="muted">本機斷詞完成・對到 0 張卡片、字典查到 ${opts.list ? 3 : 5} 個</p>
+            <div class="box"><p class="label">還沒對到・字典查到</p>
+              <p lang="ja">明日 あした</p><p lang="ja">便 びん</p><p lang="ja">振り替える ふりかえる</p></div>`;
+        };
+        const row = (
+          main,
+          sub,
+          saved,
+        ) => `<div class="row"><div class="body">${main}${sub ? `<p class="muted">${sub}</p>` : ""}</div>
+          <span class="icon" aria-hidden="true">音</span>${saved ? `<span class="saved">✓ 已收藏 <u>查看</u></span>` : `<span class="icon">＋</span>`}</div>`;
+        const aiBlock = (opts = {}) => `
+          ${opts.header ? `<div class="bar new"><span class="muted">上次 AI 解析・2026/12/18 21:04</span><button class="btn" data-act="rerun">重新 AI 解析</button></div>` : ""}
+          <p class="muted">語速 0.75× <b>1×</b> 1.25×</p>
+          <div><p class="label">總結</p><p>請對方改了班機，但說明自己去不了。用了「わけにはいかない」表示礙於情理不能做。</p></div>
+          <div class="grid2 ${opts.desk ? "both" : ""}">
+            <div class="grid2"><p class="label">用字</p>
+              ${row(`<span lang="ja">振り替えて ふりかえて</span>`, "動詞・改換、調換", opts.saved)}
+              ${row(`<span lang="ja">便 びん</span>`, "名詞・班機", false)}</div>
+            <div class="grid2"><p class="label">文法</p>${row(`<span lang="ja">〜わけにはいかない</span>`, "礙於情理，不能做某事", false)}</div>
+          </div>
+          <div class="grid2"><p class="label">句子</p>${row(`<span lang="ja">${S}</span>`, T, false)}</div>`;
+
+        function screen(desk) {
+          const input = (txt) => `<div class="input" lang="ja">${txt}</div>`;
+          let body;
+          switch (cur) {
+            case "A":
+              body =
+                input(S) +
+                localBlock({ hasAi: loaded }) +
+                (loaded
+                  ? aiBlock({ header: true, desk })
+                  : `<div class="skel new">正在讀取上次的解析…</div><button class="linkbtn" data-act="load">（線稿用）讀完</button>`);
+              break;
+            case "B":
+              body =
+                input(S) +
+                localBlock({ hasAi: true }) +
+                aiBlock({ header: true, desk, saved: true });
+              break;
+            case "C":
+              body =
+                input(S) +
+                localBlock() +
+                `<div class="bar"><span></span><button class="btn">整句交給 AI</button></div>`;
+              break;
+            case "D":
+              body = input(S) + localBlock({ hasAi: true }) + aiBlock({ desk });
+              break;
+            case "E":
+              body =
+                input(S) +
+                localBlock() +
+                `<button class="linkbtn" data-act="fail">（線稿用）${failed ? "已設為失敗" : "讓它失敗"}</button>`;
+              break;
+            case "F":
+              body = input("（一段 600 字的日文文章…）") + localBlock({ long: true });
+              break;
+            case "G":
+              body =
+                input("明日、便、振り替える") + localBlock({ noTrans: true, list: true });
+              break;
+            case "H":
+              body =
+                input(S) +
+                localBlock({ hasAi: aiDone }) +
+                (aiDone
+                  ? aiBlock({ desk })
+                  : `<div class="bar"><span></span><button class="btn">整句交給 AI</button></div>`);
+              break;
+          }
+          return body;
+        }
+        function render() {
+          document.getElementById("tabs").innerHTML = Object.entries(states)
+            .map(
+              ([k, [label]]) =>
+                `<button data-state="${k}" aria-pressed="${k === cur}">${label}</button>`,
+            )
+            .join("");
+          document.getElementById("note").textContent = states[cur][1];
+          document.getElementById("stage").innerHTML =
+            `<div><p class="cap">390px</p><div class="device phone">${screen(false)}</div></div>` +
+            `<div><p class="cap">桌機</p><div class="device desk">${screen(true)}</div></div>`;
+        }
+        document.addEventListener("click", (e) => {
+          const t = e.target.closest("button");
+          if (!t) return;
+          if (t.dataset.state) {
+            cur = t.dataset.state;
+            loaded = false;
+            failed = false;
+            transDone = false;
+            aiBusy = false;
+            aiDone = false;
+            tab = cur === "H" ? "ai" : "g";
+          } else if (t.dataset.tab) tab = t.dataset.tab;
+          else if (t.dataset.act === "aitrans") {
+            aiBusy = true;
+            render();
+            setTimeout(() => {
+              aiBusy = false;
+              aiDone = true;
+              if (cur !== "H") cur = "D";
+              render();
+            }, 900);
+            return;
+          } else if (t.dataset.act === "load") loaded = true;
+          else if (t.dataset.act === "rerun") cur = "D";
+          else if (t.dataset.act === "fail") failed = true;
+          else if (t.dataset.act === "retry") failed = false;
+          else if (t.dataset.act === "translate") transDone = true;
+          else return;
+          render();
+        });
+        render();
+      }
+    </script>
+  </body>
+</html>

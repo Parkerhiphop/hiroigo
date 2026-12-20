@@ -32,6 +32,7 @@ const morphemeSchema = z.object({
 const payloadSchema = z.object({
   text: z.string().trim().min(1).max(8000),
   tokens: z.array(morphemeSchema).min(1).max(400),
+  replay: z.boolean().default(false),
 });
 
 const dictionarySpansSchema = z
@@ -122,8 +123,10 @@ export async function matchLocalSentence(
     }
   }
   const keys = lookupKeysForMatches(matched.matches, sentenceCards);
-  const counts = await bumpLookupKeys(supabase, keys);
-  await recordLookupInput(supabase, userId, text);
+  const counts = parsed.data.replay
+    ? new Map<string, number>()
+    : await bumpLookupKeys(supabase, keys);
+  if (!parsed.data.replay) await recordLookupInput(supabase, userId, text);
   const matches = matched.matches.map((match) => {
     const key = keys.find((item) => item.cardId === match.cardId);
     if (!key) return match;
@@ -136,7 +139,7 @@ export async function matchLocalSentence(
       text,
       matches,
       unmatched: matched.unmatched,
-      skip: keys.map((key) => lookupKeyId(key)),
+      skip: parsed.data.replay ? [] : keys.map((key) => lookupKeyId(key)),
     },
   };
 }

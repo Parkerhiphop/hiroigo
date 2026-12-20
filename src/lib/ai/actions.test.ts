@@ -1,9 +1,15 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
+import { dedupeKey } from "@/lib/cards/dedupe";
 import { bumpLookupKeys } from "@/lib/lookup/bump";
 import { recordLookupInput } from "@/lib/lookup/history";
 
-import { saveSuggestedCards, translateToJapanese } from "./actions";
+import {
+  analyzeInput,
+  readStoredAnalysis,
+  saveSuggestedCards,
+  translateToJapanese,
+} from "./actions";
 import { fakeAnalyzeOutput, FakeAiProvider } from "./fake";
 import { fakeTranslation } from "./fixtures";
 import { resolveAiProvider } from "./resolve-provider";
@@ -265,3 +271,124 @@ it("rejects a missing analysis index and an inflected old word without its base 
   });
   expect(db.from).toHaveBeenCalledTimes(2);
 });
+
+const replayText = "振り替えて。";
+const createdAt = "2026-12-18T12:04:00Z";
+
+function storedSource(output: unknown) {
+  const query = {
+    select: vi.fn().mockReturnThis(),
+    eq: vi.fn().mockReturnThis(),
+    neq: vi.fn().mockReturnThis(),
+    order: vi.fn().mockReturnThis(),
+    limit: vi.fn().mockReturnThis(),
+    maybeSingle: vi.fn().mockResolvedValue({
+      data: { id: "newest-source", created_at: createdAt, ai_output: output },
+      error: null,
+    }),
+  };
+  db.from.mockReturnValueOnce(query);
+  return query;
+}
+
+it("reads the newest exact analyze source excluding empty placeholders, with current saved cards", async () => {
+  const query = storedSource(fakeAnalyzeOutput(replayText));
+  const cards = {
+    select: vi.fn().mockReturnThis(),
+    in: vi.fn().mockResolvedValue({
+      data: [
+        {
+          id: "saved",
+          dedupe_key: dedupeKey({
+            type: "vocab",
+            lemma: "振り替える",
+            reading: "ふりかえる",
+          }),
+        },
+      ],
+    }),
+  };
+  db.from.mockReturnValueOnce(cards);
+  const result = await readStoredAnalysis(replayText);
+  expect(result).toMatchObject({
+    createdAt,
+    view: {
+      sourceId: "newest-source",
+      summaryZh: "解析完成：振り替えて。",
+      partial: false,
+      words: expect.arrayContaining([
+        expect.objectContaining({ baseForm: "振り替える", cardId: "saved" }),
+      ]),
+    },
+  });
+  expect(query.eq).toHaveBeenCalledWith("kind", "analyze");
+  expect(query.eq).toHaveBeenCalledWith("raw_input", replayText);
+  expect(query.neq).toHaveBeenCalledWith("ai_output", "{}");
+  expect(query.order).toHaveBeenCalledWith("created_at", { ascending: false });
+  expect(query.limit).toHaveBeenCalledWith(1);
+  expect(cards.in).toHaveBeenCalledWith("dedupe_key", expect.any(Array));
+  expect(bumpLookupKeys).not.toHaveBeenCalled();
+  expect(recordLookupInput).not.toHaveBeenCalled();
+  expect(resolveAiProvider).not.toHaveBeenCalled();
+  expect(logAnalyzeUsage).not.toHaveBeenCalled();
+});
+
+it("treats unreadable stored analysis as missing", async () => {
+  storedSource({ result: "obsolete" });
+  expect(await readStoredAnalysis(replayText)).toBeNull();
+  expect(db.from).toHaveBeenCalledTimes(1);
+});
+
+it("recognizes partial results and parses old words without baseReading", async () => {
+  const output = fakeAnalyzeOutput(replayText);
+  output.result.summaryZh = "";
+  const { baseReading: _baseReading, ...legacyWord } = output.result.words[0];
+  void _baseReading;
+  storedSource({ ...output, result: { ...output.result, words: [legacyWord] } });
+  db.from.mockReturnValueOnce({
+    select: vi.fn().mockReturnThis(),
+    in: vi.fn().mockResolvedValue({ data: [] }),
+  });
+  expect(await readStoredAnalysis(replayText)).toMatchObject({
+    view: { partial: true, words: [{ baseReading: "" }] },
+  });
+});
+
+it("stores misses with an empty summary so replay recognizes partial analysis", async () => {
+  const provider = new FakeAiProvider();
+  vi.mocked(resolveAiProvider).mockReturnValue({ ok: true, provider });
+  vi.mocked(bumpLookupKeys).mockResolvedValue(new Map());
+  const insert = vi.fn().mockReturnValue({
+    select: vi.fn().mockReturnThis(),
+    single: vi.fn().mockResolvedValue({ data: { id: "source-id" } }),
+  });
+  db.from.mockReturnValueOnce({ insert }).mockReturnValueOnce({
+    select: vi.fn().mockReturnThis(),
+    in: vi.fn().mockResolvedValue({ data: [] }),
+  });
+  const form = new FormData();
+  form.set("input", "霞鯨縫を。");
+  form.set("mode", "misses");
+  form.set("misses", JSON.stringify(["霞鯨縫"]));
+  expect(await analyzeInput(null, form)).toMatchObject({
+    status: "ok",
+    view: { partial: true },
+  });
+  expect(insert).toHaveBeenCalledWith(
+    expect.objectContaining({
+      ai_output: expect.objectContaining({
+        result: expect.objectContaining({ summaryZh: "" }),
+      }),
+    }),
+  );
+});
+
+it.each([null, { message: "read failed" }])(
+  "treats a missing row or query error as no stored analysis (%j)",
+  async (error) => {
+    const query = storedSource({});
+    query.maybeSingle.mockResolvedValueOnce({ data: null, error });
+    expect(await readStoredAnalysis(replayText)).toBeNull();
+    expect(db.from).toHaveBeenCalledTimes(1);
+  },
+);
