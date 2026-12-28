@@ -304,7 +304,13 @@ test("filters and pages the card library, shows card details, and rejects anothe
     .toContain("つごう");
   await finishUtterance(page);
   await shotPair(page, "r1-card-detail");
-  await expect(page.getByRole("button", { name: /跟讀|編輯/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /跟讀/ })).toHaveCount(0);
+  await expect(
+    page
+      .getByRole("main")
+      .locator("header")
+      .getByRole("button", { name: "編輯", exact: true }),
+  ).toBeVisible();
 
   await page.goto("/cards?q=missing-r1");
   await expect(page.getByText("沒有符合「missing-r1」的卡片")).toBeVisible();
