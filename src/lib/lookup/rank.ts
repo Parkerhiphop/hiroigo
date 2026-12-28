@@ -74,8 +74,8 @@ export type LookupWeightRow = {
   kind?: "vocab" | "grammar";
 };
 
-function rowMatchesCard(
-  row: LookupWeightRow,
+export function rowMatchesCard(
+  row: Pick<LookupWeightRow, "kind" | "lemmaKey" | "readingKey">,
   card: {
     type: CardType;
     lemma: string | null;

@@ -39,6 +39,12 @@ export type ReviewSummary = {
   tomorrowDue: number;
 };
 
+export type StudyExample = {
+  snippet: string;
+  translation: string | null;
+  audioClipId: string | null;
+};
+
 export type StudyCard = {
   id: string;
   type: "vocab" | "grammar" | "sentence";
@@ -59,6 +65,7 @@ export type StudyCard = {
   frontAudioClipId?: string | null;
   backAudioClipId?: string | null;
   exampleAudioClipId?: string | null;
+  additionalExamples?: StudyExample[];
   fsrs: FsrsSnapshot | null;
 };
 

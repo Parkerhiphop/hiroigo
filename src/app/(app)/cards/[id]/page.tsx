@@ -21,5 +21,5 @@ export default async function CardDetailPage({
   if (!isCardId(id)) notFound();
   const card = await getCardDetail(id);
   if (!card) notFound();
-  return <CardDetail card={card} backLink={getCardBackLink(from)} />;
+  return <CardDetail key={card.id} card={card} backLink={getCardBackLink(from)} />;
 }

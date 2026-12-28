@@ -707,24 +707,47 @@ function CardStage({
             {card.meaning ? (
               <p className="text-base font-medium">意思：{card.meaning}</p>
             ) : null}
-            {card.example ? (
+            {card.example || card.additionalExamples?.length ? (
               <div className="text-sm leading-6">
                 <p className="text-xs text-muted-foreground">例句</p>
-                <p lang="ja">{card.example}</p>
-                <span data-testid="example-speak" className="inline-flex">
-                  <SpeakButton
-                    text={card.example}
-                    audioClipId={
-                      card.exampleAudioClipId !== card.backAudioClipId
-                        ? card.exampleAudioClipId
-                        : null
-                    }
-                    rate={1}
-                  />
-                </span>
-                {card.translation ? (
-                  <p className="text-muted-foreground">{card.translation}</p>
-                ) : null}
+                {card.example && (
+                  <div>
+                    <p lang="ja" className="wrap-anywhere">
+                      {card.example}
+                    </p>
+                    <span data-testid="example-speak" className="inline-flex">
+                      <SpeakButton
+                        text={card.example}
+                        audioClipId={
+                          card.exampleAudioClipId !== card.backAudioClipId
+                            ? card.exampleAudioClipId
+                            : null
+                        }
+                        rate={1}
+                      />
+                    </span>
+                    {card.translation && (
+                      <p className="text-muted-foreground wrap-anywhere">
+                        {card.translation}
+                      </p>
+                    )}
+                  </div>
+                )}
+                {card.additionalExamples?.map(
+                  ({ snippet, translation, audioClipId }, index) => (
+                    <div key={index} className="mt-2">
+                      <p lang="ja" className="wrap-anywhere">
+                        {snippet}
+                      </p>
+                      <SpeakButton text={snippet} audioClipId={audioClipId} rate={1} />
+                      {translation && (
+                        <p className="text-muted-foreground wrap-anywhere">
+                          {translation}
+                        </p>
+                      )}
+                    </div>
+                  ),
+                )}
               </div>
             ) : null}
             {card.source ? (

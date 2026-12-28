@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>R17、R18 線稿：編輯卡片與漢字換寫</title>
+    <meta
+      name="claude:search"
+      content="低擬真可點線稿，並排顯示 390px 和桌機寬度。可以切換編輯卡片、新增與刪除例句，以及把台灣漢字換成日文漢字後查字典的各種畫面狀態。黑白灰、假資料。"
+    />
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #fafafa;
+        --surface: #fff;
+        --muted: #f1f1f1;
+        --line: #b5b5b5;
+        --ink: #2b2b2b;
+        --sub: #666;
+        --bad: #b00020;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.55 system-ui,
+          "PingFang TC",
+          "Noto Sans TC",
+          sans-serif;
+        overflow-x: clip;
+      }
+      :lang(ja) {
+        font-family: "Hiragino Sans", "Noto Sans JP", sans-serif;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ul {
+        margin: 0;
+        padding: 0;
+      }
+      ul {
+        list-style: none;
+      }
+      h1 {
+        font-size: 22px;
+      }
+      h2 {
+        font-size: 28px;
+        line-height: 1.2;
+        overflow-wrap: anywhere;
+      }
+      h3 {
+        font-size: 16px;
+      }
+      header.top {
+        padding: 16px 20px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--line);
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .between {
+        justify-content: space-between;
+      }
+      .tabs {
+        margin-top: 10px;
+      }
+      .tabs b {
+        flex: 0 0 40px;
+      }
+      button {
+        font: inherit;
+        font-size: 14px;
+        min-height: 44px;
+        padding: 6px 14px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--surface);
+        color: var(--ink);
+        cursor: pointer;
+      }
+      button.main,
+      button[aria-pressed="true"] {
+        background: var(--ink);
+        color: #fff;
+        border-color: var(--ink);
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      textarea:focus-visible {
+        outline: 2px solid #1a5fb4;
+        outline-offset: 2px;
+      }
+      .stage {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 28px;
+        padding: 20px;
+        align-items: flex-start;
+      }
+      .dev {
+        max-width: 100%;
+        border: 2px solid #555;
+        border-radius: 14px;
+        background: var(--surface);
+        overflow: hidden;
+      }
+      .phone {
+        width: 390px;
+      }
+      .desk {
+        width: 860px;
+        display: flex;
+      }
+      .side {
+        flex: 0 0 130px;
+        padding: 16px;
+        background: var(--muted);
+        border-right: 1px solid var(--line);
+        font-size: 14px;
+        line-height: 2.4;
+      }
+      .page {
+        flex: 1;
+        padding: 18px;
+        display: grid;
+        gap: 18px;
+        max-width: 610px;
+        margin: 0 auto;
+        align-content: start;
+      }
+      .nav {
+        display: flex;
+        justify-content: space-around;
+        border-top: 1px solid var(--line);
+        padding: 12px;
+        font-size: 13px;
+      }
+      .cap,
+      .sub {
+        color: var(--sub);
+        font-size: 14px;
+      }
+      .box {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px;
+        display: grid;
+        gap: 10px;
+      }
+      .form {
+        background: var(--muted);
+      }
+      label {
+        display: grid;
+        gap: 4px;
+        font-size: 14px;
+      }
+      input,
+      textarea {
+        font: inherit;
+        width: 100%;
+        padding: 9px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: #fff;
+        color: var(--ink);
+      }
+      .bad {
+        color: var(--bad);
+        font-size: 14px;
+      }
+      .tag {
+        border: 1px dashed var(--line);
+        border-radius: 99px;
+        padding: 2px 10px;
+        font-size: 13px;
+      }
+      .list {
+        display: grid;
+        gap: 8px;
+      }
+      @media (max-width: 600px) {
+        .side {
+          flex-basis: 70px;
+          padding: 10px;
+          font-size: 13px;
+        }
+        .stage {
+          padding: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <h1>編輯卡片與漢字換寫</h1>
+      <p class="cap">
+        低擬真線稿，假資料。用下面的按鈕切換狀態，手機和桌機畫面裡的按鈕也可以點。
+      </p>
+      <div class="row tabs" id="t17"><b>R17</b></div>
+      <div class="row tabs" id="t18"><b>R18</b></div>
+    </header>
+    <main class="stage">
+      <section>
+        <p class="cap">手機 390px</p>
+        <div class="dev phone">
+          <div class="page" data-p="m"></div>
+          <div class="nav">
+            <span>輸入</span><span>複習</span><span>跟讀</span><span>卡片</span
+            ><span>就活</span>
+          </div>
+        </div>
+      </section>
+      <section>
+        <p class="cap">桌機</p>
+        <div class="dev desk">
+          <div class="side">輸入<br />複習<br />跟讀<br />卡片<br />就活</div>
+          <div class="page" data-p="d"></div>
+        </div>
+      </section>
+    </main>
+    <script>
+      {
+        const S17 = [
+          ["view", "卡片頁"],
+          ["edit", "編輯卡片"],
+          ["invalid", "必填錯誤"],
+          ["dup", "已有這張卡"],
+          ["fail", "儲存失敗"],
+          ["add", "新增例句"],
+          ["exedit", "編輯例句"],
+          ["del", "確認刪除"],
+          ["empty", "沒有例句"],
+          ["offline", "離線"],
+        ];
+        const S18 = [
+          ["conv", "查「傳染病」"],
+          ["saved", "收藏後"],
+          ["card", "已有卡片"],
+        ];
+        let s = "view";
+        const b = (t, go, o = "") =>
+          `<button type="button" ${go ? `data-go="${go}"` : ""} ${o}>${t}</button>`;
+        const f = (t, v, ja, err = "", area) =>
+          `<label>${t}${area ? `<textarea rows="2" ${ja ? 'lang="ja"' : ""}>${v}</textarea>` : `<input value="${v}" ${ja ? 'lang="ja"' : ""}>`}${err ? `<span class="bad" role="alert">${err}</span>` : ""}</label>`;
+        const EX = "伝染病の予防には手洗いが大切だ。";
+        function exForm(edit) {
+          const off = s === "offline" ? "disabled" : "";
+          return `<div class="box form"><h3>${edit ? "編輯例句" : "新增例句"}</h3>
+  ${f("例句", edit ? EX : "伝染病が流行している。", 1, "", 1)}
+  <div class="row">${b("發音")}${b("Google 翻譯", "", off)}</div>
+  ${f("例句中文（選填）", edit ? "預防傳染病，洗手很重要。" : "傳染病正在流行。")}
+  ${f("備註（選填）", "")}
+  ${
+    s === "del"
+      ? `<p>要刪除這句例句嗎？刪掉就不能復原。</p><div class="row">${b("確定刪除", "empty", 'class="main"')}${b("不刪", "exedit")}</div>`
+      : `<div class="row">${b("儲存", "view", 'class="main"')}${b("取消", "view")}${edit ? b("刪除", "del") : ""}</div>`
+  }</div>`;
+        }
+        function detail() {
+          const editing = ["edit", "invalid", "dup", "fail"].includes(s),
+            exOpen = ["add", "exedit", "del"].includes(s);
+          const lock = editing || exOpen || s === "offline" ? "disabled" : "";
+          const head = editing
+            ? `<div class="box form"><h3>編輯卡片</h3>
+   ${f("寫法", "伝染病", 1)}${f("讀音", s === "invalid" ? "" : "でんせんびょう", 1, s === "invalid" ? "請填寫讀音" : "")}${f("中文意思", "傳染病")}${f("備註", "", 0, "", 1)}
+   ${s === "dup" ? `<p class="bad" role="alert">已經有這張卡。<u>查看</u></p>` : ""}
+   ${s === "fail" ? `<p class="bad" role="alert">卡片沒有存成功。內容還在，可以再試一次。</p>` : ""}
+   <div class="row">${b("儲存", "view", 'class="main"')}${b("取消", "view")}</div></div>`
+            : `<div class="list"><div class="row between"><div><h2 lang="ja">伝染病</h2><p class="sub" lang="ja">でんせんびょう</p></div>${b("編輯", "edit", lock)}</div>
+   <p>傳染病</p><div class="row">${b("發音")}<span class="tag">單字</span><span class="tag">查 1</span></div></div>`;
+          const item = `<li class="box"><p lang="ja">${EX}</p><p class="sub">預防傳染病，洗手很重要。</p><div class="row">${b("發音")}${b("編輯", "exedit", lock)}</div></li>`;
+          return `<div>${b("← 卡片")}</div>${s === "offline" ? '<p class="bad" role="status">目前離線，連線後才能編輯。</p>' : ""}${head}
+  <div class="list"><h3>N 級與標籤</h3><div class="row"><span class="tag">N2</span><span class="tag">新聞</span></div></div>
+  <div class="list"><div class="row between"><h3>例句</h3>${b("＋ 新增例句", "add", lock)}</div>
+  ${s === "add" ? exForm(false) : ""}
+  ${s === "empty" ? '<p class="sub">還沒有例句</p>' : ["exedit", "del"].includes(s) ? exForm(true) : `<ul class="list">${item}</ul>`}</div>
+  <div class="list"><h3>複習</h3><p class="sub">下次複習：2026/12/30　已複習 3 次</p></div>`;
+        }
+        function lookup() {
+          const has = s === "card";
+          return `<h2>今天想查什麼？</h2><div class="row">${b("解析日文", "", 'aria-pressed="true"')}${b("日文怎麼說")}${b("對話")}</div>
+  <textarea rows="2" aria-label="輸入">傳染病</textarea>
+  <div class="box"><p class="sub">${has ? "已有的卡片" : "沒有符合的卡片 · 字典 JMdict"}<br>已換成日文漢字：<span lang="ja">伝染病</span></p>
+  <div class="row between"><div><b lang="ja">伝染病</b> <span class="sub" lang="ja">でんせんびょう</span><p class="sub">${has ? "傳染病" : "名詞・infectious disease"}</p></div>
+  ${has ? b("開啟卡片", "view") : s === "saved" ? "<span>✓ 已收藏　<u>查看</u></span>" : `<div class="row">${b("發音")}${b("＋", "saved", 'aria-label="收藏：伝染病"')}</div>`}</div>
+  ${has ? "" : `<div>${b("用 AI 解析（會呼叫 AI，計入用量）")}</div>`}</div>`;
+        }
+        function draw() {
+          for (const [id, list] of [
+            ["t17", S17],
+            ["t18", S18],
+          ])
+            document.getElementById(id).innerHTML =
+              `<b>${id === "t17" ? "R17" : "R18"}</b>` +
+              list.map(([k, t]) => b(t, k, `aria-pressed="${k === s}"`)).join("");
+          const h = S18.some(([k]) => k === s) ? lookup() : detail();
+          document.querySelectorAll("[data-p]").forEach((p) => (p.innerHTML = h));
+        }
+        document.addEventListener("click", (e) => {
+          const t = e.target.closest("[data-go]");
+          if (t && !t.disabled) {
+            s = t.dataset.go;
+            draw();
+          }
+        });
+        draw();
+      }
+    </script>
+  </body>
+</html>

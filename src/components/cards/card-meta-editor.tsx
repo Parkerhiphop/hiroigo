@@ -77,7 +77,7 @@ export function CardMetaEditor({
               type="button"
               variant="ghost"
               size="icon"
-              className="size-8"
+              className="size-11"
               aria-label={`移除標籤：${tag}`}
               disabled={pending}
               onClick={() => remove(tag)}
@@ -91,6 +91,7 @@ export function CardMetaEditor({
             type="button"
             variant="outline"
             size="sm"
+            className="h-11"
             onClick={() => setSheet(true)}
           >
             加標籤

@@ -14,6 +14,7 @@ import type {
   ReviewPayload,
   ReviewSummary,
   StudyCard,
+  StudyExample,
 } from "@/lib/review/schema";
 import { formatAppDate, formatAppDayLabel, startOfNextAppDay } from "@/lib/time";
 
@@ -90,18 +91,16 @@ export function buildReviewPayload(input: {
 }): ReviewPayload {
   const { now, newPerDay, cards } = input;
   const dayLabel = formatAppDayLabel(now);
-  const contextByCard = new Map<
-    string,
-    { snippet: string; translation: string | null; audioClipId: string | null }
-  >();
+  const contextsByCard = new Map<string, StudyExample[]>();
   for (const context of input.contexts) {
-    if (!contextByCard.has(context.card_id)) {
-      contextByCard.set(context.card_id, {
-        snippet: context.snippet,
-        translation: context.translation,
-        audioClipId: context.audio_clip_id,
-      });
-    }
+    const example = {
+      snippet: context.snippet,
+      translation: context.translation,
+      audioClipId: context.audio_clip_id,
+    };
+    const examples = contextsByCard.get(context.card_id);
+    if (examples) examples.push(example);
+    else contextsByCard.set(context.card_id, [example]);
   }
   const stateByCard = new Map<string, StateRow>();
   for (const state of input.states)
@@ -120,7 +119,7 @@ export function buildReviewPayload(input: {
   const queueItems: (QueueItem & { card: StudyCard })[] = [];
   for (const row of cards) {
     if (!isCardType(row.type)) continue;
-    const context = contextByCard.get(row.id);
+    const [context, ...additionalExamples] = contextsByCard.get(row.id) ?? [];
     const faces = reviewFaces({
       type: row.type,
       lemma: row.lemma,
@@ -156,6 +155,7 @@ export function buildReviewPayload(input: {
       backAudioClipId:
         row.audio_clip_id ?? (faces.cloze ? (context?.audioClipId ?? null) : null),
       exampleAudioClipId: faces.example ? (context?.audioClipId ?? null) : null,
+      ...(additionalExamples.length ? { additionalExamples } : {}),
       fsrs,
     };
     studyCards.push(card);

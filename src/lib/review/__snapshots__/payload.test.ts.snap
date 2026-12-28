@@ -404,6 +404,13 @@ exports[`buildReviewPayload > keeps the queue, counts, and cards of the original
       "type": "vocab",
     },
     {
+      "additionalExamples": [
+        {
+          "audioClipId": null,
+          "snippet": "例文二",
+          "translation": null,
+        },
+      ],
       "backAudioClipId": null,
       "cloze": false,
       "example": "例文一",

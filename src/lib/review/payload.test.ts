@@ -174,6 +174,24 @@ describe("buildReviewPayload", () => {
     expect(payload).toMatchSnapshot();
   });
 
+  test("includes later examples on the back while keeping the primary example", () => {
+    const payload = buildReviewPayload({
+      now,
+      newPerDay: 10,
+      cards,
+      contexts,
+      states,
+      lookups,
+      logs,
+    });
+
+    expect(payload.queue.find((card) => card.id === id(1))).toMatchObject({
+      example: "例文一",
+      exampleAudioClipId: id(701),
+      additionalExamples: [{ snippet: "例文二", translation: null, audioClipId: null }],
+    });
+  });
+
   test("sends at most 50 held new cards but counts every card", () => {
     const many = Array.from({ length: 200 }, (_, i) => card(i + 1));
     const payload = buildReviewPayload({
