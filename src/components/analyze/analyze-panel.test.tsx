@@ -455,7 +455,7 @@ test("shows the translation placeholder and submit label", () => {
 });
 
 test("switches on submit and can analyze the same text after reverting", async () => {
-  const text = "你今天很累嗎";
+  const text = "你今天想學日文嗎";
   const translation = Promise.withResolvers<TranslateActionState>();
   vi.mocked(translateToJapanese).mockReturnValue(translation.promise);
   const { container } = render(<AnalyzePanel />);
@@ -813,4 +813,88 @@ test("does not translate a long word list", async () => {
   await submitSentence("明日、便、試験、台風、飛行機、欠航、場合、振り替える");
   expect(screen.queryByRole("tablist", { name: "翻譯來源" })).toBeNull();
   expect(translateSentence).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["傳染病", "伝染病", "伝染病", false],
+  ["傳染病があった", "伝染病があった", "伝染病がある", true],
+  ["食べた", undefined, "食べる", true],
+  ["伝染病", undefined, "伝染病", false],
+  ["傳染病", undefined, "傳染病", false],
+] as const)(
+  "shows the applicable hints for %s (%s, %s)",
+  async (original, convertedQuery, dictionaryQuery, base) => {
+    vi.mocked(searchLookup).mockResolvedValue({
+      matches: [],
+      dictionary: [
+        {
+          id: "entry",
+          writing: dictionaryQuery,
+          reading: "でんせんびょう",
+          pos: [],
+          common: true,
+          gloss: "test",
+        },
+      ],
+      dictionaryQuery,
+      convertedQuery,
+    });
+    const input = renderLookup(original);
+    await finishDebounce();
+    expect((input as HTMLTextAreaElement).value).toBe(original);
+    const header = screen.getByText(/沒有符合的卡片 · 字典 JMdict/);
+    expect(header.textContent?.includes("（已轉成辭書形）")).toBe(base);
+    expect(header.textContent?.includes("已換成日文漢字：")).toBe(
+      Boolean(convertedQuery),
+    );
+    if (convertedQuery)
+      expect(header.querySelector('[lang="ja"]')?.textContent).toBe(convertedQuery);
+  },
+);
+
+test.each([true, false])(
+  "shows a card-list hint only for converted hits (%s)",
+  async (converted) => {
+    vi.mocked(searchLookup).mockResolvedValue({
+      matches: [{ ...savedMatch, headline: converted ? "伝染病" : "傳染病" }],
+      dictionary: [],
+      convertedQuery: converted ? "伝染病" : undefined,
+    });
+    renderLookup("傳染病");
+    await finishDebounce();
+    expect(screen.getByText("已有的卡片").textContent?.includes("已換成日文漢字：")).toBe(
+      converted,
+    );
+  },
+);
+
+test("tokenizes standard Japanese without changing the textarea and keeps sentence translation", async () => {
+  render(<AnalyzePanel />);
+  const original = "傳染病が流行っている。";
+  const converted = "伝染病が流行っている。";
+  await submitSentence(original);
+  expect(matchLocalSentence).toHaveBeenCalledWith(
+    expect.objectContaining({
+      text: original,
+      tokens: expect.arrayContaining([
+        expect.objectContaining({ surface: "伝染病", start: 0, end: 3 }),
+      ]),
+    }),
+  );
+  expect(
+    (screen.getByRole("textbox", { name: "日文" }) as HTMLTextAreaElement).value,
+  ).toBe(original);
+  expect(translateSentence).toHaveBeenCalledWith(converted);
+});
+
+test("prefills converted writing and saves the user's edits as typed", async () => {
+  vi.mocked(searchLookup).mockResolvedValue({ matches: [], dictionary: [] });
+  renderLookup("傳染鯨");
+  await finishDebounce();
+  fireEvent.click(screen.getByRole("button", { name: "手動建卡" }));
+  const writing = screen.getByRole("textbox", { name: "寫法" }) as HTMLInputElement;
+  expect(writing.value).toBe("伝染鯨");
+  fireEvent.change(writing, { target: { value: "傳染鯨" } });
+  await act(async () => fireEvent.submit(screen.getByRole("form", { name: "手動建卡" })));
+  expect(vi.mocked(saveManualCard).mock.calls[0][1].get("lemma")).toBe("傳染鯨");
 });

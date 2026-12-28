@@ -1,3 +1,5 @@
+import { toJapaneseKanji } from "@/lib/kanji/japanese";
+
 import {
   ANALYZE_RESPONSE_JSON_SCHEMA,
   TRANSLATE_RESPONSE_JSON_SCHEMA,
@@ -50,16 +52,47 @@ export function orchestrateAnalyze(
     jsonSchema: ANALYZE_RESPONSE_JSON_SCHEMA,
     parse: (raw) => {
       const parsed = parseAnalyzeResponse(raw);
-      if (parsed.ok && input.userPrompt?.startsWith(ANALYZE_MISSES_MARK)) {
-        parsed.data.suggestedCards = [];
-        parsed.data.result.translationZh = "";
+      if (!parsed.ok) return parsed;
+      const data = normalizeAnalyzeJapanese(parsed.data);
+      if (input.userPrompt?.startsWith(ANALYZE_MISSES_MARK)) {
+        data.suggestedCards = [];
+        data.result.translationZh = "";
       }
-      return parsed;
+      return { ok: true, data };
     },
     repairInput: input.userPrompt,
     toView: toAnalyzeView,
     storeError: "解析結果沒有存下來。請再試一次。",
   });
+}
+
+function normalizeAnalyzeJapanese(response: AnalyzeResponse): AnalyzeResponse {
+  return {
+    result: {
+      ...response.result,
+      words: response.result.words.map((word) => ({
+        ...word,
+        surface: toJapaneseKanji(word.surface),
+        baseForm: toJapaneseKanji(word.baseForm),
+      })),
+      grammarPoints: response.result.grammarPoints.map((point) => ({
+        ...point,
+        pattern: toJapaneseKanji(point.pattern),
+      })),
+      corrections: response.result.corrections.map((correction) => ({
+        ...correction,
+        original: toJapaneseKanji(correction.original),
+        corrected: toJapaneseKanji(correction.corrected),
+      })),
+    },
+    suggestedCards: response.suggestedCards.map((card) => ({
+      ...card,
+      lemma: toJapaneseKanji(card.lemma),
+      pattern: toJapaneseKanji(card.pattern),
+      text: toJapaneseKanji(card.text),
+      snippet: toJapaneseKanji(card.snippet),
+    })),
+  };
 }
 
 export function orchestrateTranslate(

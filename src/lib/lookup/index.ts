@@ -14,6 +14,8 @@ import type {
   IndexWeight,
   Version,
 } from "@/lib/lookup/index-payload";
+const MAX_LOOKUP_MATCHES = 8;
+
 export type LookupMatch = {
   cardId: string;
   type: CardType;
@@ -48,7 +50,7 @@ export function buildCardLookup(index: Pick<LookupIndex, "cards" | "lookups">) {
     return cards
       .filter((card) => cardMatchesLookup(card, query))
       .sort(compareLookupRank)
-      .slice(0, 8)
+      .slice(0, MAX_LOOKUP_MATCHES)
       .map((card) => ({
         cardId: card.id,
         type: card.type,
@@ -58,6 +60,25 @@ export function buildCardLookup(index: Pick<LookupIndex, "cards" | "lookups">) {
         lookupCount: card.lookupCount,
       }));
   };
+}
+
+/** Keep converted hits ahead of original spellings and meaning matches. */
+export function matchLookupForms(
+  match: ReturnType<typeof buildCardLookup>,
+  original: string,
+  converted: string,
+) {
+  const preferred = match(converted);
+  if (original === converted) return { matches: preferred };
+  const seen = new Set(preferred.map(({ cardId }) => cardId));
+  const matches =
+    preferred.length < MAX_LOOKUP_MATCHES
+      ? [
+          ...preferred,
+          ...match(original).filter(({ cardId }) => !seen.has(cardId)),
+        ].slice(0, MAX_LOOKUP_MATCHES)
+      : preferred;
+  return { matches, convertedQuery: preferred.length ? converted : undefined };
 }
 
 export function applyLookupPatch(index: LookupIndex, patch: LookupPatch): LookupIndex {

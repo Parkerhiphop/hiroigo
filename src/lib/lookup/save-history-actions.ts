@@ -9,6 +9,7 @@ import {
 } from "@/lib/dictionary/actions";
 import type { DictionaryMatch } from "@/lib/dictionary/lookup";
 import { searchHistoryDictionary } from "@/lib/dictionary/queries";
+import { toJapaneseKanji } from "@/lib/kanji/japanese";
 import { readSavedMatcher } from "@/lib/lookup/history";
 import { INPUT_KEY, SOURCE_KEY } from "@/lib/lookup/history-rules";
 import { guessReading } from "@/lib/cards/reading-guess";
@@ -77,21 +78,20 @@ export async function saveHistoryLookup(
     const { supabase, row } = owned;
     const match = await readSavedMatcher(supabase);
     if (!match) return failure();
-    const existing = match(row)[0];
+    const writing = toJapaneseKanji(row.lemma_key);
+    const existing =
+      match({ ...row, lemma_key: writing })[0] ??
+      (writing !== row.lemma_key ? match(row)[0] : undefined);
     if (existing) return linkResult(owned, { status: "duplicate", cardId: existing });
 
-    const entries = await searchHistoryDictionary(
-      supabase,
-      row.lemma_key,
-      row.reading_key,
-    );
+    const entries = await searchHistoryDictionary(supabase, writing, row.reading_key);
     if (!entries.length) {
       return batch
         ? { status: "skipped" }
         : {
             status: "manual",
-            writing: row.lemma_key,
-            reading: row.reading_key || guessReading(row.lemma_key, null),
+            writing,
+            reading: row.reading_key || guessReading(writing, null),
           };
     }
     if (!entryId && entries.length > 1)
@@ -100,7 +100,7 @@ export async function saveHistoryLookup(
     if (!entry) return failure();
     const result = await saveDictionaryCard(
       entry.id,
-      { writing: row.lemma_key, reading: row.reading_key },
+      { writing, reading: row.reading_key },
       null,
       new FormData(),
     );
@@ -127,18 +127,15 @@ export async function saveHistoryManual(
     if (!owned) return failure();
     if (entryId) {
       const { supabase, row } = owned;
-      const entries = await searchHistoryDictionary(
-        supabase,
-        row.lemma_key,
-        row.reading_key,
-      );
+      const writing = toJapaneseKanji(row.lemma_key);
+      const entries = await searchHistoryDictionary(supabase, writing, row.reading_key);
       if (!entries.some((entry) => entry.id === entryId)) return failure();
       form.set("manual", "1");
       return linkResult(
         owned,
         await saveDictionaryCard(
           entryId,
-          { writing: row.lemma_key, reading: row.reading_key },
+          { writing, reading: row.reading_key },
           null,
           form,
         ),

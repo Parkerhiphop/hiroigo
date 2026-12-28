@@ -127,3 +127,74 @@ describe("orchestrateAnalyze", () => {
     expect(logs).toEqual([null]);
   });
 });
+
+test("normalizes Japanese fields before storage and saved-card matching", async () => {
+  const old = "傳染病";
+  const modern = "伝染病";
+  const output = fakeAnalyzeOutput(old);
+  const word = {
+    surface: old,
+    baseForm: old,
+    meaningZh: old,
+    reading: "でんせんびょう",
+    baseReading: "でんせんびょう",
+    partOfSpeech: "名詞",
+    inflection: "",
+  };
+  output.result = {
+    ...output.result,
+    summaryZh: old,
+    translationZh: old,
+    words: [word],
+    grammarPoints: [{ surface: old, pattern: old, meaningZh: old, noteZh: old }],
+    corrections: [{ original: old, corrected: old, reasonZh: old }],
+    register: { label: "丁寧語", noteZh: old },
+  };
+  output.suggestedCards = [
+    {
+      type: "sentence",
+      lemma: old,
+      pattern: old,
+      text: old,
+      snippet: old,
+      reading: "",
+      tags: [],
+      meaningZh: old,
+      notes: old,
+      translation: old,
+      contextNote: old,
+    },
+  ];
+  const expected = {
+    result: {
+      ...output.result,
+      words: [{ ...word, surface: modern, baseForm: modern }],
+      grammarPoints: [{ ...output.result.grammarPoints[0], pattern: modern }],
+      corrections: [{ original: modern, corrected: modern, reasonZh: old }],
+    },
+    suggestedCards: [
+      {
+        ...output.suggestedCards[0],
+        lemma: modern,
+        pattern: modern,
+        text: modern,
+        snippet: modern,
+      },
+    ],
+  };
+  expect(
+    await orchestrateAnalyze({
+      provider: new ScriptedProvider([ok(JSON.stringify(output))]),
+      text: modern,
+      lookupSavedCards: async (response) => {
+        expect(response).toMatchObject(expected);
+        return new Map();
+      },
+      store: async (response) => {
+        expect(response).toMatchObject(expected);
+        return "source";
+      },
+      log: async () => {},
+    }),
+  ).toMatchObject({ ok: true });
+});

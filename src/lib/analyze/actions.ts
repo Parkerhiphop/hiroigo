@@ -12,6 +12,7 @@ import {
 import { normalizeLemma, normalizeReading } from "@/lib/cards/dedupe";
 import { sameDictionaryEntry, type DictionaryMatch } from "@/lib/dictionary/lookup";
 import { dictionaryArray, searchSentenceDictionary } from "@/lib/dictionary/queries";
+import { normalizeJapaneseInput, toJapaneseKanji } from "@/lib/kanji/japanese";
 import { bumpLookupKeys } from "@/lib/lookup/bump";
 import { recordLookupInput } from "@/lib/lookup/history";
 import { lookupKeyId, type LookupKind } from "@/lib/lookup/keys";
@@ -43,14 +44,17 @@ const dictionarySpansSchema = z
         lemma: true,
         reading: true,
       })
-      .extend({ lemma: z.string().min(1).max(80) }),
+      .extend({
+        lemma: z.string().min(1).max(80),
+        originalSurface: z.string().min(1).max(80).optional(),
+      }),
   )
   .max(400);
 
 export type LocalAnalysis = {
   text: string;
   matches: SentenceMatch[];
-  unmatched: UnmatchedSpan[];
+  unmatched: (UnmatchedSpan & { originalSurface?: string })[];
   skip: string[];
 };
 
@@ -59,8 +63,9 @@ export async function matchLocalSentence(
 ): Promise<{ ok: true; analysis: LocalAnalysis } | { ok: false; message: string }> {
   const parsed = payloadSchema.safeParse(payload);
   if (!parsed.success) return { ok: false, message: "這段句子沒有辦法比對。" };
-  const text = parsed.data.text;
-  if ([...text].length > 8000) return { ok: false, message: "一次最多 8000 個字。" };
+  const original = parsed.data.text;
+  if ([...original].length > 8000) return { ok: false, message: "一次最多 8000 個字。" };
+  const text = normalizeJapaneseInput(original);
   const surfaces = parsed.data.tokens.map((token) => token.surface).join("");
   if (surfaces !== text) return { ok: false, message: "斷詞結果和原文對不上。" };
 
@@ -138,7 +143,12 @@ export async function matchLocalSentence(
     analysis: {
       text,
       matches,
-      unmatched: matched.unmatched,
+      unmatched: matched.unmatched.map((span) => {
+        if (text === original) return span;
+        const { start, end } = tokens[span.tokenIndex];
+        const originalSurface = original.slice(start, end);
+        return originalSurface !== span.surface ? { ...span, originalSurface } : span;
+      }),
       skip: parsed.data.replay ? [] : keys.map((key) => lookupKeyId(key)),
     },
   };
@@ -152,7 +162,32 @@ export async function lookupUnmatchedSpans(
   const supabase = await createClient();
   if (!(await getUserId(supabase))) return { ok: false };
   try {
-    return { ok: true, hits: await searchSentenceDictionary(supabase, parsed.data) };
+    const hits = await searchSentenceDictionary(supabase, parsed.data);
+    const fallback = parsed.data.flatMap(
+      ({ originalSurface, surface, reading }, index) =>
+        !hits[index] &&
+        originalSurface &&
+        originalSurface !== surface &&
+        toJapaneseKanji(originalSurface) === surface
+          ? [
+              {
+                index,
+                span: { lemma: originalSurface, surface: originalSurface, reading },
+              },
+            ]
+          : [],
+    );
+    if (fallback.length) {
+      const originalHits = await searchSentenceDictionary(
+        supabase,
+        fallback.map(({ span }) => span),
+      );
+      fallback.forEach(({ index, span }, position) => {
+        const hit = originalHits[position];
+        if (hit) hits[index] = { ...hit, query: span.lemma };
+      });
+    }
+    return { ok: true, hits };
   } catch {
     return { ok: false };
   }

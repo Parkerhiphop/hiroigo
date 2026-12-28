@@ -9,6 +9,7 @@ import { LookupPatchContext } from "@/lib/lookup/use-lookup-index";
 import { cardHrefFromHome } from "@/lib/cards/back-link";
 import { guessReading, isKanaOnly } from "@/lib/cards/reading-guess";
 import { saveManualCard } from "@/lib/dictionary/actions";
+import { normalizeJapaneseInput } from "@/lib/kanji/japanese";
 import { loadTokenizer } from "@/lib/tokenize/load";
 
 /** D6: neither the user's cards nor JMdict match, so the user types the card. */
@@ -36,7 +37,7 @@ export function ManualCardRow({
     null,
   );
   const aiUsageHintId = useId();
-  const writing = word.trim();
+  const writing = normalizeJapaneseInput(word.trim());
   const [reading, setReading] = useState(() => guessReading(writing, null));
   const touched = useRef(false);
 

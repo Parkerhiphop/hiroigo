@@ -25,6 +25,12 @@ const ENTRIES: readonly Entry[] = [
     partOfSpeech: "名詞,一般",
     reading: "カスミクジラヌイ",
   },
+  {
+    surface: "伝染病",
+    lemma: "伝染病",
+    partOfSpeech: "名詞,一般",
+    reading: "デンセンビョウ",
+  },
   // R8: the flight sentences exercise homographs and surface readings.
   { surface: "明日", lemma: "明日", partOfSpeech: "名詞,副詞可能", reading: "アシタ" },
   {

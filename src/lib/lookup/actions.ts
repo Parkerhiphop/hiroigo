@@ -7,27 +7,37 @@ import {
   normalizeLemma,
   normalizeReading,
 } from "@/lib/cards/dedupe";
-import { searchDictionary, searchDictionaryForms } from "@/lib/dictionary/queries";
+import { searchDictionaryForms } from "@/lib/dictionary/queries";
 import type { DictionaryMatch } from "@/lib/dictionary/lookup";
 import { isCardType } from "@/lib/cards/types";
 import { bumpLookupRow } from "@/lib/lookup/bump";
 import {
   buildCardLookup,
+  matchLookupForms,
   CARD_LOOKUP_COLUMNS,
   LOOKUP_WEIGHT_COLUMNS,
   type LookupMatch,
   type LookupPatch,
 } from "@/lib/lookup/index";
 import { readLookupIndex, readLookupVersions } from "@/lib/lookup/index-queries";
+import { normalizeJapaneseInput } from "@/lib/kanji/japanese";
 import { isLookupQuery } from "@/lib/lookup/rank";
 import { selectAll } from "@/lib/supabase/select-all";
 import { createClient } from "@/lib/supabase/server";
 import { getUserId } from "@/lib/supabase/session";
 
 export type { LookupMatch } from "@/lib/lookup/index";
-export type LookupResult = { matches: LookupMatch[]; dictionary: DictionaryMatch[] };
+export type LookupResult = {
+  matches: LookupMatch[];
+  dictionary: DictionaryMatch[];
+  dictionaryQuery?: string;
+  convertedQuery?: string;
+};
 
-export async function searchLookup(query: string): Promise<LookupResult> {
+export async function searchLookup(
+  query: string,
+  base: string | null = null,
+): Promise<LookupResult> {
   const trimmed = query.trim();
   if (!isLookupQuery(trimmed)) return { matches: [], dictionary: [] };
   const supabase = await createClient();
@@ -41,13 +51,38 @@ export async function searchLookup(query: string): Promise<LookupResult> {
     ]),
   ]);
   if (cards.error) throw new Error("Card lookup failed.");
-  const matches = buildCardLookup({ cards: cards.data, lookups: lookups.data ?? [] })(
-    trimmed,
-  );
-  return {
-    matches,
-    dictionary: matches.length ? [] : await searchDictionary(supabase, trimmed),
-  };
+  const match = buildCardLookup({ cards: cards.data, lookups: lookups.data ?? [] });
+  const converted = normalizeJapaneseInput(trimmed);
+  const baseQuery = usableBase(base, converted);
+  const direct = matchLookupForms(match, trimmed, converted);
+  if (direct.matches.length) return { ...direct, dictionary: [] };
+  if (baseQuery) {
+    const matches = match(baseQuery);
+    if (matches.length) {
+      return {
+        matches,
+        dictionary: [],
+        convertedQuery: converted !== trimmed ? converted : undefined,
+      };
+    }
+  }
+  return lookupDictionaryForms(supabase, trimmed, converted, baseQuery);
+}
+
+function usableBase(base: string | null, converted: string) {
+  return base && base !== converted && isLookupQuery(base) ? base : null;
+}
+
+async function lookupDictionaryForms(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  original: string,
+  converted: string,
+  base: string | null,
+): Promise<LookupResult> {
+  const result = await searchDictionaryForms(supabase, converted, base);
+  if (converted === original) return result;
+  if (result.dictionary.length) return { ...result, convertedQuery: converted };
+  return searchDictionaryForms(supabase, original, null);
 }
 
 export async function lookupVersions(userId: string) {
@@ -62,16 +97,22 @@ export async function downloadLookupIndex(userId: string) {
   return readLookupIndex(supabase, userId);
 }
 
-export async function lookupDictionary(query: string, base: string | null) {
+export async function lookupDictionary(
+  query: string,
+  base: string | null,
+): Promise<LookupResult> {
   const supabase = await createClient();
-  if (
-    !(await getUserId(supabase)) ||
-    !isLookupQuery(query) ||
-    (base !== null && !isLookupQuery(base))
-  ) {
+  if (!(await getUserId(supabase)) || !isLookupQuery(query)) {
     return { matches: [], dictionary: [], dictionaryQuery: query };
   }
-  return searchDictionaryForms(supabase, query, base);
+  const original = query.trim();
+  const converted = normalizeJapaneseInput(original);
+  return lookupDictionaryForms(
+    supabase,
+    original,
+    converted,
+    usableBase(base, converted),
+  );
 }
 
 export async function openLookupCard(

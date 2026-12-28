@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 
-import { matchLocalSentence } from "@/lib/analyze/actions";
+import { lookupUnmatchedSpans, matchLocalSentence } from "@/lib/analyze/actions";
+import { searchSentenceDictionary } from "@/lib/dictionary/queries";
 import { bumpLookupKeys } from "@/lib/lookup/bump";
 import { recordLookupInput } from "@/lib/lookup/history";
 import { tokenizeWithLexicon } from "@/lib/tokenize/fake";
@@ -83,4 +84,51 @@ test("ordinary local analysis still records lookups and skips the counted keys f
   });
   expect(bumpLookupKeys).toHaveBeenCalledOnce();
   expect(recordLookupInput).toHaveBeenCalledWith(db, "user", text);
+});
+
+test("retains the original spelling of converted spans for dictionary fallback", async () => {
+  vi.mocked(bumpLookupKeys).mockResolvedValue(new Map());
+  const text = "伝染病がある。";
+  const original = "傳染病がある。";
+  expect(
+    await matchLocalSentence({ text: original, tokens: tokenizeWithLexicon(text) }),
+  ).toMatchObject({
+    ok: true,
+    analysis: {
+      text,
+      unmatched: [
+        { surface: "伝染病", lemma: "伝染病", originalSurface: "傳染病" },
+        { surface: "ある", lemma: "ある" },
+      ],
+    },
+  });
+  expect(recordLookupInput).toHaveBeenCalledWith(db, "user", text);
+});
+
+test("retries original sentence spellings only for converted dictionary misses", async () => {
+  const old = {
+    id: "old",
+    writing: "傳染病",
+    reading: "でんせんびょう",
+    pos: [],
+    gloss: "test",
+    common: true,
+  };
+  const modern = { ...old, id: "modern", writing: "学校", reading: "がっこう" };
+  const search = vi.mocked(searchSentenceDictionary);
+  search.mockResolvedValueOnce([null, modern]).mockResolvedValueOnce([old]);
+  expect(
+    await lookupUnmatchedSpans([
+      {
+        lemma: "伝染病",
+        surface: "伝染病",
+        reading: "デンセンビョウ",
+        originalSurface: "傳染病",
+      },
+      { lemma: "学校", surface: "学校", reading: "ガッコウ", originalSurface: "學校" },
+    ]),
+  ).toEqual({ ok: true, hits: [{ ...old, query: "傳染病" }, modern] });
+  expect(search.mock.calls[1][1]).toEqual([
+    { lemma: "傳染病", surface: "傳染病", reading: "デンセンビョウ" },
+  ]);
 });

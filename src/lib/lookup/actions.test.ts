@@ -1,6 +1,13 @@
 import { expect, test, vi } from "vitest";
-import { searchLookup } from "@/lib/lookup/actions";
-import { buildCardLookup, type IndexCard, type IndexWeight } from "@/lib/lookup/index";
+import { lookupDictionary, openLookupCard, searchLookup } from "@/lib/lookup/actions";
+import { bumpLookupRow } from "@/lib/lookup/bump";
+import {
+  buildCardLookup,
+  matchLookupForms,
+  type IndexCard,
+  type IndexWeight,
+} from "@/lib/lookup/index";
+import { searchDictionaryForms } from "@/lib/dictionary/queries";
 import { dictionaryBaseForm } from "@/lib/dictionary/lookup";
 import { tokenizeWithLexicon } from "@/lib/tokenize/fake";
 
@@ -13,8 +20,11 @@ vi.mock("@/lib/supabase/server", () => ({
 vi.mock("@/lib/supabase/session", () => ({ getUserId: async () => "user" }));
 vi.mock("@/lib/supabase/select-all", () => ({ selectAll: fake.selectAll }));
 vi.mock("@/lib/dictionary/queries", () => ({
-  searchDictionary: async () => [],
-  searchDictionaryForms: vi.fn(),
+  searchDictionaryForms: vi.fn(async (_client, query) => ({
+    matches: [],
+    dictionary: [],
+    dictionaryQuery: query,
+  })),
 }));
 
 test("the server and browser return identical ordered matches for twenty inputs including a base form", async () => {
@@ -97,6 +107,104 @@ test("the server and browser return identical ordered matches for twenty inputs 
   ]) {
     const base = dictionaryBaseForm(query, tokenizeWithLexicon(query));
     const actualQuery = match(query).length ? query : (base ?? query);
-    expect(match(actualQuery)).toEqual((await searchLookup(actualQuery)).matches);
+    expect(match(actualQuery)).toEqual((await searchLookup(query, base)).matches);
   }
+});
+
+test("merges converted matches first, dedupes, and caps the list at eight", async () => {
+  const card = {
+    type: "vocab" as const,
+    reading: "でんせんびょう",
+    pattern: null,
+    text: null,
+  };
+  const cards = [
+    { ...card, id: "modern", lemma: "伝染病", meaning_zh: "傳染病" },
+    ...Array.from({ length: 9 }, (_, index) => ({
+      ...card,
+      id: `old-${index}`,
+      lemma: "傳染病",
+      meaning_zh: null,
+    })),
+  ];
+  fake.selectAll.mockImplementation(async (table) => ({
+    data: table === "card" ? cards : [],
+  }));
+  const { matches: local } = matchLookupForms(
+    buildCardLookup({ cards, lookups: [] }),
+    "傳染病",
+    "伝染病",
+  );
+  expect(local).toHaveLength(8);
+  expect(local[0].cardId).toBe("modern");
+  expect(new Set(local.map(({ cardId }) => cardId)).size).toBe(8);
+  expect(await searchLookup("傳染病")).toMatchObject({
+    matches: local,
+    convertedQuery: "伝染病",
+  });
+
+  fake.selectAll.mockImplementation(async (table) => ({
+    data: table === "card" ? cards.slice(1) : [],
+  }));
+  expect((await searchLookup("傳染病")).convertedQuery).toBeUndefined();
+});
+
+test.each([lookupDictionary, searchLookup])(
+  "tries the original dictionary form only after a converted miss (%p)",
+  async (lookup) => {
+    fake.selectAll.mockResolvedValue({ data: [] });
+    const hit = {
+      matches: [],
+      dictionary: [
+        {
+          id: "entry",
+          writing: "傳染病",
+          query: "傳染病",
+          reading: "でんせんびょう",
+          common: true,
+          gloss: "test",
+          pos: [],
+        },
+      ],
+      dictionaryQuery: "傳染病",
+    };
+    const search = vi.mocked(searchDictionaryForms);
+    search
+      .mockReset()
+      .mockResolvedValueOnce({ matches: [], dictionary: [], dictionaryQuery: "伝染病" })
+      .mockResolvedValueOnce(hit);
+    expect(await lookup("傳染病", "伝染病")).toMatchObject(hit);
+    expect(search.mock.calls.map(([, query, base]) => [query, base])).toEqual([
+      ["伝染病", null],
+      ["傳染病", null],
+    ]);
+    search.mockReset().mockResolvedValueOnce({
+      ...hit,
+      dictionaryQuery: "伝染病",
+      dictionary: [{ ...hit.dictionary[0], writing: "伝染病", query: "伝染病" }],
+    });
+    expect(await lookup("傳染病", null)).toMatchObject({
+      convertedQuery: "伝染病",
+      dictionaryQuery: "伝染病",
+    });
+    expect(search).toHaveBeenCalledOnce();
+  },
+);
+
+test("opening an old-spelling card bumps the lookup key for its saved writing", async () => {
+  fake.from.mockReturnValueOnce({
+    select: vi.fn().mockReturnThis(),
+    eq: vi.fn().mockReturnThis(),
+    maybeSingle: vi.fn().mockResolvedValue({
+      data: { id: "old-card", type: "vocab", lemma: "傳染病", reading: "でんせんびょう" },
+    }),
+  });
+
+  expect(await openLookupCard("old-card")).toMatchObject({ ok: true });
+  expect(bumpLookupRow).toHaveBeenCalledWith(expect.anything(), {
+    kind: "vocab",
+    lemmaKey: "傳染病",
+    readingKey: "でんせんびょう",
+    cardId: "old-card",
+  });
 });

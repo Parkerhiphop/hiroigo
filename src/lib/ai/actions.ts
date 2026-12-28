@@ -23,6 +23,7 @@ import {
   type TranslateActionState,
 } from "@/lib/ai/view";
 import { looksLikeChinese, MAX_TRANSLATE_INPUT } from "@/lib/analyze/input-mode";
+import { normalizeJapaneseInput, toJapaneseKanji } from "@/lib/kanji/japanese";
 import { lookupKeysAfterAnalyze, withoutSkippedKeys } from "@/lib/lookup/keys";
 import { recordLookupInput } from "@/lib/lookup/history";
 import { bumpLookupKeys } from "@/lib/lookup/bump";
@@ -40,13 +41,16 @@ export async function analyzeInput(
   _previous: AnalyzeActionState,
   formData: FormData,
 ): Promise<AnalyzeActionState> {
-  const text = String(formData.get("input") ?? "").trim();
+  const original = String(formData.get("input") ?? "").trim();
+  const text = normalizeJapaneseInput(original);
   if (!text) return { status: "error", message: "請貼上想解析的日文。" };
   if ([...text].length > MAX_INPUT) {
     return { status: "error", message: "一次最多 8000 個字。" };
   }
   const mode = String(formData.get("mode") ?? "full");
+  const chinese = looksLikeChinese(original);
   const misses = stringList(formData.get("misses")).slice(0, 40);
+  const spans = chinese ? misses : misses.map(toJapaneseKanji);
   const skip = new Set(stringList(formData.get("skip")));
   if (mode === "misses" && misses.length === 0) {
     return { status: "error", message: "沒有需要交給 AI 的部分。" };
@@ -62,7 +66,7 @@ export async function analyzeInput(
   const result = await orchestrateAnalyze({
     provider: resolved.provider,
     text,
-    userPrompt: mode === "misses" ? analyzeMissesUserPrompt(text, misses) : undefined,
+    userPrompt: mode === "misses" ? analyzeMissesUserPrompt(text, spans) : undefined,
     actor: userId,
     lookupSavedCards: (response) =>
       lookupSavedCards(supabase, analysisCards(response, text)),
@@ -81,7 +85,7 @@ export async function analyzeInput(
   });
   if (!result.ok) return { status: "error", message: result.message };
   const view = { ...result.view, partial: mode === "misses" };
-  if (looksLikeChinese(text)) return { status: "ok", view };
+  if (chinese) return { status: "ok", view };
   const keys = withoutSkippedKeys(
     lookupKeysAfterAnalyze({
       ok: true,
@@ -96,9 +100,15 @@ export async function analyzeInput(
 }
 
 export async function readStoredAnalysis(
-  text: string,
+  original: string,
 ): Promise<{ createdAt: string; view: AnalyzeView } | null> {
-  if (typeof text !== "string" || !text || [...text].length > MAX_INPUT) return null;
+  if (
+    typeof original !== "string" ||
+    !original.trim() ||
+    [...original.trim()].length > MAX_INPUT
+  )
+    return null;
+  const text = normalizeJapaneseInput(original.trim());
   try {
     const supabase = await createClient();
     const userId = await getUserId(supabase);

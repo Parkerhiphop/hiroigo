@@ -401,3 +401,67 @@ it.each([null, { message: "read failed" }])(
     expect(db.from).toHaveBeenCalledTimes(1);
   },
 );
+
+it.each([
+  ["傳染病", "伝染病", "full"],
+  ["傳染病が流行っている。", "伝染病が流行っている。", "misses"],
+  ["我想學日文，你呢？", "我想學日文，你呢？", "full"],
+] as const)(
+  "normalizes the analysis prompt and records for %s",
+  async (original, normalized, mode) => {
+    const provider = new FakeAiProvider();
+    const output = fakeAnalyzeOutput("傳染病");
+    output.result.words = [
+      {
+        surface: "傳染病",
+        baseForm: "傳染病",
+        meaningZh: "傳染病",
+        reading: "でんせんびょう",
+        baseReading: "でんせんびょう",
+        partOfSpeech: "名詞",
+        inflection: "",
+      },
+    ];
+    const complete = vi.spyOn(provider, "complete").mockResolvedValue({
+      ok: true,
+      text: JSON.stringify(output),
+      usage: { provider: "fake", model: "fake", inputTokens: 0, outputTokens: 0 },
+    });
+    vi.mocked(resolveAiProvider).mockReturnValue({ ok: true, provider });
+    vi.mocked(bumpLookupKeys).mockResolvedValue(new Map());
+    const insert = vi.fn().mockReturnValue({
+      select: vi.fn().mockReturnThis(),
+      single: vi.fn().mockResolvedValue({ data: { id: "source-id" } }),
+    });
+    db.from.mockReturnValueOnce({ insert }).mockReturnValueOnce({
+      select: vi.fn().mockReturnThis(),
+      in: vi.fn().mockResolvedValue({ data: [] }),
+    });
+    const form = new FormData();
+    form.set("input", original);
+    form.set("mode", mode);
+    form.set("misses", JSON.stringify(["傳染病"]));
+    expect(await analyzeInput(null, form)).toMatchObject({
+      status: "ok",
+      view: { words: [{ surface: "伝染病", baseForm: "伝染病", meaningZh: "傳染病" }] },
+    });
+    const request = complete.mock.calls[0][0];
+    expect(request.system).toContain("伝染病");
+    expect(request.user).toContain(normalized);
+    if (mode === "misses") expect(request.user).toContain("- 伝染病\n");
+    expect(insert).toHaveBeenCalledWith(
+      expect.objectContaining({ raw_input: normalized }),
+    );
+    if (original.startsWith("我")) {
+      expect(recordLookupInput).not.toHaveBeenCalled();
+    } else {
+      expect(recordLookupInput).toHaveBeenCalledWith(db, "user-id", normalized);
+      expect(bumpLookupKeys).toHaveBeenCalledWith(db, [
+        { lemmaKey: "伝染病", readingKey: "でんせんびょう" },
+      ]);
+    }
+    const stored = storedSource({});
+    await readStoredAnalysis(original);
+    expect(stored.eq).toHaveBeenCalledWith("raw_input", normalized);
+  },
+);

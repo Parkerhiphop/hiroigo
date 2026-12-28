@@ -76,14 +76,6 @@ async function dictionaryEntries(supabase: AppClient, query: string) {
   return [...entries.values()];
 }
 
-export async function searchDictionary(supabase: AppClient, query: string) {
-  const exact = query.normalize("NFKC");
-  return rankDictionaryMatches(await dictionaryEntries(supabase, exact), exact)
-    .slice(0, 5)
-    .map((entry) => dictionaryMatch(entry, exact))
-    .filter((entry) => entry !== null);
-}
-
 const MAX_SENTENCE_LEMMAS = 30;
 
 export async function searchSentenceDictionary(

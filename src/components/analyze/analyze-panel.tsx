@@ -52,6 +52,8 @@ import {
   type LookupResult,
 } from "@/lib/lookup/actions";
 import { dictionaryBaseForm } from "@/lib/dictionary/lookup";
+import { normalizeJapaneseInput } from "@/lib/kanji/japanese";
+import { matchLookupForms } from "@/lib/lookup/index";
 import { isImeKey } from "@/lib/lookup/keys-guard";
 import { isLookupQuery } from "@/lib/lookup/rank";
 import { IPADIC_NOTICE_URL } from "@/lib/tokenize/dictionary";
@@ -67,6 +69,15 @@ function subscribeToConnection(callback: () => void) {
     window.removeEventListener("online", callback);
     window.removeEventListener("offline", callback);
   };
+}
+
+function KanjiConversionHint({ query }: { query?: string }) {
+  if (!query) return null;
+  return (
+    <span className="block">
+      已換成日文漢字：<span lang="ja">{query}</span>
+    </span>
+  );
 }
 
 export function AnalyzePanel({
@@ -117,7 +128,6 @@ export function AnalyzePanel({
   const [lookupResult, setLookupResult] = useState<{
     query: string;
     result: LookupResult;
-    dictionaryQuery: string;
   } | null>(null);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -186,12 +196,13 @@ export function AnalyzePanel({
     let ignore = false;
     let handle: number | undefined;
     const query = input.trim();
+    const converted = normalizeJapaneseInput(query);
     const immediate = pastedInput.current === input;
     pastedInput.current = null;
     const match = getLocalMatch();
-    const publish = (result: LookupResult, dictionaryQuery = query) => {
+    const publish = (result: LookupResult) => {
       if (ignore) return;
-      setLookupResult({ query: input, result, dictionaryQuery });
+      setLookupResult({ query: input, result });
       setActiveIndex(0);
     };
     const fail = () => {
@@ -204,37 +215,32 @@ export function AnalyzePanel({
       if (immediate) void lookup().catch(fail);
       else handle = window.setTimeout(() => void lookup().catch(fail), 150);
     };
-    const localMatches = match?.(query);
-    if (localMatches?.length) {
-      publish({ matches: localMatches, dictionary: [] });
+    const localMatches = match ? matchLookupForms(match, query, converted) : null;
+    if (localMatches?.matches.length) {
+      publish({ ...localMatches, dictionary: [] });
     } else if (match) {
       // Start the debounce at the input event, even if the tokenizer is cold.
-      const basePromise = getBase(query);
-      const localBase = basePromise.then((base) => {
+      const localBase = getBase(converted).then((base) => {
         const matches = base ? match(base) : [];
-        if (matches.length) publish({ matches, dictionary: [] }, base!);
+        if (matches.length) {
+          publish({
+            matches,
+            dictionary: [],
+            convertedQuery: converted !== query ? converted : undefined,
+          });
+        }
         return { base, matches };
       });
       schedule(async () => {
         const { base, matches } = await localBase;
         if (ignore || matches.length) return;
-        const result = await lookupDictionary(query, base);
-        publish(result, result.dictionaryQuery);
+        publish(await lookupDictionary(query, base));
       });
     } else {
       schedule(async () => {
-        let result = await searchLookup(query);
+        const base = await getBase(converted);
         if (ignore) return;
-        if (!result.matches.length && !result.dictionary.length) {
-          const base = await getBase(query);
-          if (ignore) return;
-          if (base) {
-            result = await searchLookup(base);
-            publish(result, base);
-            return;
-          }
-        }
-        publish(result);
+        publish(await (base ? searchLookup(query, base) : searchLookup(query)));
       });
     }
     return () => {
@@ -254,8 +260,9 @@ export function AnalyzePanel({
     formRef.current?.requestSubmit();
   }
 
-  async function runLocal(text = input.trim(), replay = false) {
-    if (!online || busy || !text) return;
+  async function runLocal(original = input.trim(), replay = false) {
+    if (!online || busy || !original) return;
+    const text = normalizeJapaneseInput(original);
     setPreparing(true);
     setReplaying(replay);
     if (!replay) setStored(null);
@@ -264,7 +271,7 @@ export function AnalyzePanel({
     try {
       const tokenizer = await loadTokenizer(window.location.search);
       const tokens = await tokenizer.tokenize(text);
-      const result = await matchLocalSentence({ text, tokens, replay });
+      const result = await matchLocalSentence({ text: original, tokens, replay });
       if (!result.ok) {
         setLocal(null);
         setLocalError(result.message);
@@ -272,7 +279,7 @@ export function AnalyzePanel({
       }
       setLocal(result.analysis);
       if (
-        isTranslatableSentence(text, tokens) &&
+        isTranslatableSentence(original, tokens) &&
         (replay || !/[\r\n\u2028\u2029]/u.test(input))
       )
         setSentenceText(text);
@@ -499,15 +506,20 @@ export function AnalyzePanel({
               <>
                 <p className="border-b bg-muted px-3 py-1.5 text-xs text-muted-foreground">
                   沒有符合的卡片 · 字典 JMdict
-                  {visibleLookup.dictionaryQuery !== input.trim()
+                  {visibleLookup.result.dictionaryQuery &&
+                  visibleLookup.result.dictionaryQuery !==
+                    (visibleLookup.result.convertedQuery ?? input.trim())
                     ? "（已轉成辭書形）"
                     : ""}
+                  <KanjiConversionHint query={visibleLookup.result.convertedQuery} />
                 </p>
                 {visibleLookup.result.dictionary.map((entry) => (
                   <DictionaryRow
                     key={entry.id}
                     entry={entry}
-                    query={entry.query ?? visibleLookup.dictionaryQuery}
+                    query={
+                      entry.query ?? visibleLookup.result.dictionaryQuery ?? input.trim()
+                    }
                   />
                 ))}
               </>
@@ -527,6 +539,7 @@ export function AnalyzePanel({
               <>
                 <p className="border-b bg-muted px-3 py-1.5 text-xs text-muted-foreground">
                   已有的卡片
+                  <KanjiConversionHint query={visibleLookup?.result.convertedQuery} />
                 </p>
                 <div id="lookup-matches" role="listbox" aria-label="已有的卡片">
                   {visibleMatches?.map((match, index) => (
@@ -898,11 +911,14 @@ function LocalSentence({
   useEffect(() => {
     if (!analysis.unmatched.length) return;
     let ignore = false;
-    const spans = analysis.unmatched.map(({ lemma, surface, reading }) => ({
-      lemma,
-      surface,
-      reading,
-    }));
+    const spans = analysis.unmatched.map(
+      ({ lemma, surface, reading, originalSurface }) => ({
+        lemma,
+        surface,
+        reading,
+        ...(originalSurface && { originalSurface }),
+      }),
+    );
     void lookupUnmatchedSpans(spans)
       .catch(() => ({ ok: false as const }))
       .then((result) => {
@@ -978,7 +994,7 @@ function LocalSentence({
               <DictionaryRow
                 key={span.tokenIndex}
                 entry={entry}
-                query={span.lemma}
+                query={entry.query ?? span.lemma}
                 preferredReading={entry.reading}
               />
             ))}
