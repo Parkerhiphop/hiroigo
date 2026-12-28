@@ -4,7 +4,7 @@
  * Each item keeps its client-generated id, so a resend is idempotent.
  */
 
-export type SendResult = { ok: true } | { ok: false; message: string };
+export type SendResult = { ok: true } | { ok: false; message: string; permanent?: true };
 
 export type QueueSnapshot = {
   /** Ratings not yet confirmed by the server. */
@@ -30,6 +30,7 @@ const SLOW_AFTER_MS = 3000;
 
 export function createSubmitQueue<T>(options: {
   send: (item: T) => Promise<SendResult>;
+  onPermanentFailure?: (item: T, message: string) => void;
 }): SubmitQueue<T> {
   const items: { item: T; enqueuedAt: number }[] = [];
   const listeners = new Set<() => void>();
@@ -74,8 +75,9 @@ export function createSubmitQueue<T>(options: {
       result = { ok: false, message: "network" };
     }
     inFlight = false;
-    if (result.ok) {
-      items.shift();
+    if (result.ok || result.permanent) {
+      const entry = items.shift()!;
+      if (!result.ok) options.onPermanentFailure?.(entry.item, result.message);
       failures = 0;
       emit();
       void pump();

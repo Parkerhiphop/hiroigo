@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>R20 線稿：原地快速分類</title>
+    <meta
+      name="claude:search"
+      content="低擬真可點線稿，並排顯示 390px 和桌機寬度的卡片列表。按「快速分類」後，每張卡片直接按不會、模糊、會，列表可以一直往下捲。可以比較按完自動捲到下一張和自己捲兩種手感，也能切換送出失敗、載入失敗等狀態。黑白灰、假資料。"
+    />
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #fafafa;
+        --surface: #fff;
+        --muted: #f1f1f1;
+        --line: #b5b5b5;
+        --ink: #2b2b2b;
+        --sub: #666;
+        --bad: #b00020;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.5 system-ui,
+          "PingFang TC",
+          "Noto Sans TC",
+          sans-serif;
+        overflow-x: clip;
+      }
+      :lang(ja) {
+        font-family: "Hiragino Sans", "Noto Sans JP", sans-serif;
+      }
+      h1,
+      h2,
+      p,
+      ul {
+        margin: 0;
+        padding: 0;
+      }
+      ul {
+        list-style: none;
+      }
+      h1 {
+        font-size: 21px;
+      }
+      h2 {
+        font-size: 26px;
+      }
+      header.top {
+        padding: 12px 16px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--line);
+        display: grid;
+        gap: 8px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .between {
+        justify-content: space-between;
+      }
+      .tabs {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+      }
+      .tabs > * {
+        flex: none;
+      }
+      button {
+        font: inherit;
+        font-size: 14px;
+        min-height: 44px;
+        padding: 6px 14px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--surface);
+        color: var(--ink);
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      button[aria-pressed="true"] {
+        background: var(--ink);
+        color: #fff;
+        border-color: var(--ink);
+      }
+      button:focus-visible {
+        outline: 2px solid #1a5fb4;
+        outline-offset: 2px;
+      }
+      .cap,
+      .sub {
+        color: var(--sub);
+        font-size: 14px;
+      }
+      .stage {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 24px;
+        padding: 16px;
+        align-items: flex-start;
+      }
+      .stage section {
+        max-width: 100%;
+      }
+      .dev {
+        max-width: 100%;
+        border: 2px solid #555;
+        border-radius: 14px;
+        background: var(--surface);
+        overflow: hidden;
+        height: 740px;
+        display: flex;
+      }
+      .phone {
+        width: 390px;
+        flex-direction: column;
+      }
+      .desk {
+        width: 860px;
+      }
+      .side {
+        flex: 0 0 120px;
+        padding: 16px;
+        background: var(--muted);
+        border-right: 1px solid var(--line);
+        font-size: 14px;
+        line-height: 2.4;
+      }
+      .scr {
+        flex: 1;
+        overflow-y: auto;
+        overflow-anchor: none;
+        position: relative;
+      }
+      .page {
+        padding: 16px;
+        display: grid;
+        gap: 12px;
+        max-width: 610px;
+        margin: 0 auto;
+      }
+      .nav {
+        display: flex;
+        justify-content: space-around;
+        border-top: 1px solid var(--line);
+        padding: 10px;
+        font-size: 13px;
+      }
+      .fake {
+        border: 1px solid var(--line);
+        border-radius: 99px;
+        padding: 3px 12px;
+        font-size: 14px;
+      }
+      .bar {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: var(--surface);
+        border-bottom: 1px solid var(--line);
+        padding: 8px 0;
+        display: grid;
+        gap: 8px;
+      }
+      .list {
+        display: grid;
+        gap: 8px;
+      }
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 10px 12px;
+        display: grid;
+        gap: 8px;
+      }
+      .card.cur {
+        border-color: var(--ink);
+        box-shadow: inset 0 0 0 1px var(--ink);
+      }
+      .card.done .open {
+        opacity: 0.55;
+      }
+      .open {
+        all: unset;
+        cursor: pointer;
+        display: block;
+      }
+      .open:focus-visible {
+        outline: 2px solid #1a5fb4;
+      }
+      .open b {
+        font-size: 18px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      .lv {
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        padding: 0 5px;
+        font-size: 12px;
+      }
+      .ans {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .desk .triage {
+        grid-template-columns: 1fr 220px;
+        align-items: center;
+      }
+      .desk .ans {
+        gap: 4px;
+      }
+      .desk .ans button {
+        padding: 6px 4px;
+      }
+      .bad {
+        color: var(--bad);
+        font-size: 14px;
+      }
+      .alert {
+        border: 1px solid var(--bad);
+        border-radius: 10px;
+        padding: 8px 12px;
+      }
+      .end {
+        border: 1px dashed var(--line);
+        border-radius: 12px;
+        padding: 20px;
+        text-align: center;
+        display: grid;
+        gap: 10px;
+        justify-items: center;
+      }
+      @media (max-width: 600px) {
+        .stage {
+          padding: 10px;
+        }
+        .dev {
+          height: 78vh;
+        }
+        .side {
+          display: none;
+        }
+        .desk .triage {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <h1>原地快速分類</h1>
+      <p class="cap">
+        低擬真線稿，假資料。在「快速分類中」連按幾張，比較兩種手感。每筆模擬 0.6
+        秒才送完，畫面不會等。
+      </p>
+      <div class="row tabs" id="feel"></div>
+      <div class="row tabs" id="states"></div>
+    </header>
+    <main class="stage">
+      <section>
+        <p class="cap">手機 390px</p>
+        <div class="dev phone">
+          <div class="scr" data-d="m"></div>
+          <div class="nav">
+            <span>輸入</span><span>複習</span><span>跟讀</span><b>卡片</b
+            ><span>就活</span>
+          </div>
+        </div>
+      </section>
+      <section>
+        <p class="cap">桌機（可用鍵盤 1／2／3、上下鍵）</p>
+        <div class="dev desk">
+          <div class="side">輸入<br />複習<br />跟讀<br /><b>卡片</b><br />就活</div>
+          <div class="scr" data-d="d"></div>
+        </div>
+      </section>
+    </main>
+    <script>
+      {
+        const BASE = [
+          ["諦める", "あきらめる", 3, "放棄", "夢を諦める。"],
+          ["忖度", "そんたく", 1, "揣測對方心意", "上司の意向を忖度する。"],
+          ["案の定", "あんのじょう", 1, "果然", "案の定、電車が遅れた。"],
+          ["〜ざるを得ない", "", 2, "不得不", "中止せざるを得ない。"],
+          ["散歩", "さんぽ", 5, "散步", "公園を散歩する。"],
+          [
+            "認識を合わせる",
+            "にんしきをあわせる",
+            0,
+            "對齊認知",
+            "会議の前に認識を合わせる。",
+          ],
+          [
+            "お忙しいところ恐れ入りますが、ご確認いただけますと幸いです。",
+            "",
+            0,
+            "百忙之中打擾了，如能確認就太好了。",
+            "",
+          ],
+          ["妥協", "だきょう", 2, "妥協", "価格で妥協する。"],
+          ["手続き", "てつづき", 3, "手續", "入会の手続きをする。"],
+          ["〜に伴って", "", 2, "隨著", "人口の増加に伴って問題が増えた。"],
+          ["納期", "のうき", 1, "交期", "納期を守る。"],
+          ["懐かしい", "なつかしい", 3, "令人懷念的", "懐かしい歌を聞いた。"],
+        ];
+        const STATES = [
+          ["list", "一般列表"],
+          ["triage", "快速分類中"],
+          ["slow", "送出很慢"],
+          ["failed", "沒有送出"],
+          ["bad", "一張不能分類"],
+          ["loadfail", "載入更多失敗"],
+          ["end", "全部看完"],
+          ["empty", "沒有新卡"],
+        ];
+        const ANS = ["不會", "模糊", "會"];
+        const BATCH = 30;
+        const TOTAL = 8412;
+        const card = (i) => BASE[i % BASE.length];
+        let state = "list";
+        let auto = true;
+        let active = null;
+        const devs = [...document.querySelectorAll(".scr")].map((el) => ({ el }));
+
+        const TOP = `<h2>卡片</h2><div class="row"><span class="fake">全部</span><span class="fake">單字</span><span class="fake">文法</span><span class="fake">句子</span><span class="fake">標籤 ▾</span><span class="fake">N 級 ▾</span></div>`;
+        const face = ([f, r, lv]) =>
+          `<b lang="ja">${f}</b> <span class="sub" lang="ja">${r}</span> ${lv ? `<span class="lv">N${lv}</span>` : ""}`;
+
+        function rowHtml(i) {
+          const answers = ANS.map(
+            (a, k) =>
+              `<button type="button" data-a="${k}" aria-pressed="false" aria-label="${a}：${card(i)[0]}">${a}</button>`,
+          ).join("");
+          return `<li class="card triage" data-i="${i}"><button class="open" type="button" aria-expanded="false">${face(card(i))}<span class="more"></span></button><div class="ans">${answers}</div></li>`;
+        }
+
+        function draw(d) {
+          Object.assign(d, {
+            ans: new Map(),
+            n: 0,
+            cur: 0,
+            pend: 0,
+            err: null,
+            max: state === "end" ? 6 : Infinity,
+          });
+          if (state === "list") {
+            const rows = BASE.map(
+              (c, i) =>
+                `<li class="card"><div>${face(c)}</div><p class="sub">${c[3]}</p><p class="sub">解析 · ${i % 4 === 2 ? "下次 2027/01/03 09:00" : "尚未複習"}</p></li>`,
+            ).join("");
+            d.el.innerHTML = `<div class="page">${TOP}<div class="row between"><span class="sub">符合 9,050 張</span><span class="row"><button type="button" data-go="triage">快速分類</button><button type="button">選取</button></span></div><ul class="list">${rows}</ul><div class="row"><span class="sub">第 1 / 302 頁</span><button type="button">下一頁</button></div></div>`;
+            d.el.scrollTop = 0;
+            return;
+          }
+          if (state === "empty") {
+            d.el.innerHTML = `<div class="page">${TOP}<div class="bar"><div class="row between"><span class="sub">還有 0 張</span><button type="button" data-go="list">完成</button></div></div><div class="end"><b>這個範圍沒有新卡</b><span class="sub">換個篩選，或回到列表。</span></div></div>`;
+            return;
+          }
+          d.el.innerHTML = `<div class="page">${TOP}<div class="bar"><div class="row between"><span class="sub cnt" role="status"></span><button type="button" data-go="list">完成</button></div><div class="note"></div></div><ul class="list"></ul><div class="foot"></div></div>`;
+          more(d);
+          if (state === "slow") d.pend = 4;
+          if (state === "failed") {
+            [2, 0, 1].forEach((a, i) => d.ans.set(i, a));
+            d.pend = 3;
+            d.cur = 3;
+          }
+          if (state === "bad") {
+            d.cur = 1;
+            d.err = 0;
+          }
+          [0, 1, 2].forEach((i) => paint(d, i));
+          status(d);
+          d.el.scrollTop = 0;
+        }
+
+        function more(d) {
+          if (d.n >= d.max) return;
+          if (d.n && state === "loadfail") {
+            d.el.querySelector(".foot").innerHTML =
+              `<div class="alert row between"><span class="bad">沒有載入成功</span><button type="button" data-go="triage">再試一次</button></div>`;
+            return;
+          }
+          const to = Math.min(d.max, d.n + (state === "loadfail" ? 6 : BATCH));
+          let html = "";
+          for (let i = d.n; i < to; i++) html += rowHtml(i);
+          d.el.querySelector(".list").insertAdjacentHTML("beforeend", html);
+          d.n = to;
+          foot(d);
+        }
+
+        function foot(d) {
+          if (d.n < d.max) return;
+          const left = d.n - d.ans.size;
+          const rest = left
+            ? `<span class="sub">還有 ${left} 張沒分</span><button type="button" data-first="1">從頭看沒分的</button>`
+            : `<button type="button" data-go="list">完成</button>`;
+          d.el.querySelector(".foot").innerHTML =
+            `<div class="end"><b>這個範圍的新卡都看完了</b>${rest}</div>`;
+        }
+
+        function paint(d, i) {
+          const li = d.el.querySelector(`[data-i="${i}"]`);
+          if (!li) return;
+          li.classList.toggle("done", d.ans.has(i));
+          li.querySelectorAll("[data-a]").forEach((b) =>
+            b.setAttribute("aria-pressed", d.ans.get(i) === Number(b.dataset.a)),
+          );
+          li.querySelector(".err")?.remove();
+          if (d.err === i)
+            li.insertAdjacentHTML(
+              "beforeend",
+              `<p class="bad err" role="alert">這張卡已經複習過了，沒有變動。</p>`,
+            );
+        }
+
+        function status(d) {
+          const c = [0, 0, 0];
+          d.ans.forEach((a) => c[a]++);
+          const all = d.max === Infinity ? TOTAL : d.max;
+          d.el.querySelector(".cnt").textContent =
+            `還有 ${(all - d.ans.size).toLocaleString()} 張 · 不會 ${c[0]} · 模糊 ${c[1]} · 會 ${c[2]}`;
+          let note = "";
+          if (state === "slow" && d.pend)
+            note = `<span class="sub">送出中 ${d.pend}</span>`;
+          if (state === "failed")
+            note = `<div class="alert row between"><span><b>${d.pend} 筆分類沒有送出</b><br /><span class="sub">可以繼續分，連上線會自動重送</span></span><button type="button" data-go="triage">重試</button></div>`;
+          d.el.querySelector(".note").innerHTML = note;
+          d.el.querySelectorAll(".cur").forEach((x) => x.classList.remove("cur"));
+          d.el.querySelector(`[data-i="${d.cur}"]`)?.classList.add("cur");
+        }
+
+        const ansTop = (d, i) =>
+          d.el.querySelector(`[data-i="${i}"] .ans`).getBoundingClientRect().top;
+
+        function rate(d, i, a) {
+          const had = d.ans.has(i);
+          const before = ansTop(d, i);
+          if (d.err === i) d.err = null;
+          if (d.ans.get(i) === a) d.ans.delete(i);
+          else d.ans.set(i, a);
+          d.pend++;
+          if (state !== "failed")
+            setTimeout(() => {
+              if (!d.pend) return;
+              d.pend--;
+              if (state === "slow") status(d);
+            }, 600);
+          paint(d, i);
+          let next = null;
+          if (!had) {
+            next = i + 1;
+            while (d.ans.has(next)) next++;
+            if (next > d.n - 15) more(d);
+            if (next >= d.n) next = null;
+          }
+          d.cur = next ?? i;
+          status(d);
+          foot(d);
+          if (auto && next !== null) d.el.scrollTop += ansTop(d, next) - before;
+        }
+
+        function toggle(d, i) {
+          const li = d.el.querySelector(`[data-i="${i}"]`);
+          const b = li.querySelector(".open");
+          const c = card(i);
+          const on = b.getAttribute("aria-expanded") !== "true";
+          b.setAttribute("aria-expanded", on);
+          const example = c[4] ? `<br />例：<span lang="ja">${c[4]}</span>` : "";
+          li.querySelector(".more").innerHTML = on
+            ? `<br /><span class="sub">${c[3]}${example}</span>`
+            : "";
+          d.cur = i;
+          status(d);
+        }
+
+        function tabs() {
+          document.getElementById("feel").innerHTML =
+            `<b>按完之後</b><button type="button" data-auto="1" aria-pressed="${auto}">自動捲到下一張</button><button type="button" data-auto="" aria-pressed="${!auto}">自己捲</button>`;
+          document.getElementById("states").innerHTML =
+            `<b>狀態</b>` +
+            STATES.map(
+              ([k, t]) =>
+                `<button type="button" data-go="${k}" aria-pressed="${k === state}">${t}</button>`,
+            ).join("");
+        }
+
+        function go(s) {
+          state = s;
+          tabs();
+          devs.forEach(draw);
+        }
+
+        document.addEventListener("click", (e) => {
+          const b = e.target.closest("button");
+          if (!b) return;
+          if ("auto" in b.dataset) {
+            auto = !!b.dataset.auto;
+            if (state === "list") go("triage");
+            else tabs();
+            return;
+          }
+          if (b.dataset.go) return go(b.dataset.go);
+          const d = devs.find((x) => x.el.contains(b));
+          if (!d) return;
+          active = d;
+          if (b.dataset.first) {
+            let i = 0;
+            while (d.ans.has(i)) i++;
+            d.cur = i;
+            status(d);
+            d.el.querySelector(`[data-i="${i}"]`).scrollIntoView({ block: "center" });
+            return;
+          }
+          const li = b.closest("[data-i]");
+          if (!li) return;
+          if (b.dataset.a) rate(d, Number(li.dataset.i), Number(b.dataset.a));
+          else toggle(d, Number(li.dataset.i));
+        });
+
+        document.addEventListener("keydown", (e) => {
+          if (state === "list" || state === "empty") return;
+          const d = active ?? devs[1];
+          const k = ["1", "2", "3"].indexOf(e.key);
+          if (k >= 0) {
+            e.preventDefault();
+            rate(d, d.cur, k);
+          } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            d.cur = Math.min(
+              d.n - 1,
+              Math.max(0, d.cur + (e.key === "ArrowDown" ? 1 : -1)),
+            );
+            status(d);
+            d.el
+              .querySelector(`[data-i="${d.cur}"]`)
+              .scrollIntoView({ block: "nearest" });
+          }
+        });
+
+        devs.forEach((d) =>
+          d.el.addEventListener("scroll", () => {
+            if (
+              state === "list" ||
+              state === "empty" ||
+              d.el.querySelector(".foot .alert")
+            )
+              return;
+            if (d.el.scrollHeight - d.el.scrollTop - d.el.clientHeight < 1500) more(d);
+          }),
+        );
+        go("list");
+      }
+    </script>
+  </body>
+</html>

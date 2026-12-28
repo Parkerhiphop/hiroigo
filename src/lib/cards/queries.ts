@@ -8,9 +8,11 @@ import {
   quotePostgrestValue,
   type CardSearch,
 } from "@/lib/cards/search";
+import { cursorFilter, type TriageCursor } from "@/lib/cards/triage-cursor";
 import { cardSpokenText } from "@/lib/cards/spoken";
 import { isJlptLevel, visibleTags } from "@/lib/cards/tags";
 import { buildLookupWeightIndex } from "@/lib/lookup/rank";
+import type { InlineTriageCard, TriagePage } from "@/lib/review/inline-triage";
 import { templateFor } from "@/lib/review/faces";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { selectAll } from "@/lib/supabase/select-all";
@@ -35,6 +37,24 @@ type ImportBatch = { id: string; filename: string; mapping: Json };
 
 const cardFields =
   "id, type, lemma, reading, pattern, text, meaning_zh, source_id, tags, jlpt_level";
+const fieldsWithTriage = `${cardFields}, created_at, card_context(snippet)`;
+type TriageRow = CardRow & { created_at: string; card_context: { snippet: string }[] };
+
+function toTriageCard(card: TriageRow): InlineTriageCard {
+  return {
+    id: card.id,
+    front: card.lemma ?? card.pattern ?? card.text ?? "",
+    reading: card.reading,
+    level: isJlptLevel(card.jlpt_level) ? card.jlpt_level : null,
+    meaning: card.meaning_zh,
+    example: card.card_context[0]?.snippet ?? null,
+  };
+}
+
+function toCursor(card: TriageRow): TriageCursor {
+  return { createdAt: card.created_at, id: card.id };
+}
+
 const manual: CardSource = { value: "manual", label: "手動收藏" };
 const analysis: CardSource = { value: "analysis", label: "解析收藏" };
 
@@ -155,7 +175,7 @@ async function decorateCards(
   sourcesFor: (card: CardRow) => CardSource[],
   deckNames: readonly string[],
 ) {
-  if (cards.length === 0) return [];
+  if (cards.length === 0) return { cards: [], reviewedIds: new Set<string>() };
   const ids = cards.map((card) => card.id);
   // Split fallback lemma lookups so percent-encoded Japanese keys fit in the request URL.
   const keys = [
@@ -203,7 +223,7 @@ async function decorateCards(
   });
 
   const weightFor = buildLookupWeightIndex(weights);
-  return cards.map((card) => {
+  const decorated = cards.map((card) => {
     const review = states.data.find(
       (state) => state.card_id === card.id && state.template === templateFor(card.type),
     );
@@ -222,6 +242,10 @@ async function decorateCards(
       reviewCount: review?.reps ?? 0,
     };
   });
+  return {
+    cards: decorated,
+    reviewedIds: new Set(states.data.map(({ card_id }) => card_id)),
+  };
 }
 
 type CardFilterQuery<T> = {
@@ -234,7 +258,11 @@ type CardFilterQuery<T> = {
 };
 
 /** The card list's search filters, shared by the page query and "select all matching". */
-function withCardFilters<T extends CardFilterQuery<T>>(query: T, search: CardSearch): T {
+function withCardFilters<T extends CardFilterQuery<T>>(
+  query: T,
+  search: CardSearch,
+  cursor?: TriageCursor | null,
+): T {
   let next = query;
   if (search.type) next = next.eq("type", search.type);
   if (search.level) next = next.eq("jlpt_level", search.level);
@@ -253,8 +281,10 @@ function withCardFilters<T extends CardFilterQuery<T>>(query: T, search: CardSea
   }
 
   const filter = cardSearchFilter(search.q);
-  if (filter) next = next.or(filter);
-  return next;
+  if (!cursor) return filter ? next.or(filter) : next;
+  const boundary = cursorFilter(cursor);
+  // Group the two OR expressions explicitly so the cursor cannot broaden the search.
+  return next.or(filter ? `and(or(${filter}),or(${boundary}))` : boundary);
 }
 
 /** Every card ID matching the list filters, for bulk tagging. */
@@ -303,8 +333,41 @@ export async function loadLevelSummary(dueBefore: Date): Promise<LevelSummary[]>
   }));
 }
 
+export async function listTriageCards(
+  supabase: AppClient,
+  search: CardSearch,
+  cursor: TriageCursor | null,
+  first: boolean,
+  limit: number,
+): Promise<TriagePage> {
+  const { data, count, error } = await withCardFilters(
+    supabase
+      .from("card")
+      .select(`${fieldsWithTriage}, review_state()`, {
+        count: first ? "exact" : undefined,
+      })
+      .is("review_state", null),
+    search,
+    cursor,
+  )
+    .order("created_at", { ascending: false })
+    .order("id")
+    .order("created_at", { referencedTable: "card_context" })
+    .order("id", { referencedTable: "card_context" })
+    .limit(1, { referencedTable: "card_context" })
+    .limit(limit + 1)
+    .overrideTypes<TriageRow[], { merge: false }>();
+  if (error) throw error;
+  return {
+    cards: data.slice(0, limit).map(toTriageCard),
+    cursor: data.length > limit ? toCursor(data[limit - 1]) : null,
+    total: count,
+  };
+}
+
 export async function listCards(search: CardSearch): Promise<{
   cards: LibraryCard[];
+  triageSeed: Pick<TriagePage, "cards" | "cursor"> | null;
   count: number;
   sources: CardSource[];
   tags: TagSummary[];
@@ -314,14 +377,20 @@ export async function listCards(search: CardSearch): Promise<{
     const supabase = await createClient();
     const offset = (search.page - 1) * CARD_PAGE_SIZE;
     const query = withCardFilters(
-      supabase.from("card").select(cardFields, { count: "exact" }),
+      supabase
+        .from("card")
+        .select(fieldsWithTriage, { count: "exact" })
+        .order("created_at", { referencedTable: "card_context" })
+        .order("id", { referencedTable: "card_context" })
+        .limit(1, { referencedTable: "card_context" }),
       search,
     );
     const [result, batches, tags] = await Promise.all([
       query
         .order("created_at", { ascending: false })
         .order("id")
-        .range(offset, offset + CARD_PAGE_SIZE - 1),
+        .range(offset, offset + CARD_PAGE_SIZE - 1)
+        .overrideTypes<TriageRow[], { merge: false }>(),
       loadBatches(supabase),
       loadTagSummary(startOfNextAppDay(new Date())),
     ]);
@@ -341,7 +410,7 @@ export async function listCards(search: CardSearch): Promise<{
       rows.map(({ id }) => id),
     );
     const knownDecks = Array.from(new Set(batches.flatMap(deckNames)));
-    const cards = await decorateCards(
+    const { cards, reviewedIds } = await decorateCards(
       supabase,
       rows,
       (card) => cardSources(card, imports, knownDecks),
@@ -354,10 +423,19 @@ export async function listCards(search: CardSearch): Promise<{
     ) {
       sources.unshift(ankiSource(search.source.slice(5)));
     }
-    return { cards, count, sources, tags, error: null };
+    const last = rows.at(-1);
+    const triageSeed =
+      search.page === 1
+        ? {
+            cards: rows.filter(({ id }) => !reviewedIds.has(id)).map(toTriageCard),
+            cursor: last ? toCursor(last) : null,
+          }
+        : null;
+    return { cards, triageSeed, count, sources, tags, error: null };
   } catch {
     return {
       cards: [],
+      triageSeed: null,
       count: 0,
       sources: [manual, analysis],
       tags: [],
@@ -389,7 +467,9 @@ export async function getCardDetail(id: string): Promise<LibraryCardDetail | nul
   if (contexts.error) throw contexts.error;
   const imports = await loadImports(supabase, batches, [id]);
   const decks = batches.flatMap(deckNames);
-  const [entry] = await decorateCards(
+  const {
+    cards: [entry],
+  } = await decorateCards(
     supabase,
     [card],
     (row) => cardSources(row, imports, decks),

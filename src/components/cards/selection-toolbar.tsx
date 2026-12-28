@@ -12,11 +12,7 @@ import { cardSearchHref, type CardSearch } from "@/lib/cards/search";
 import { applyCardTags } from "@/lib/cards/tag-actions";
 import type { TagChange } from "@/lib/cards/tag-bar";
 import { runTriageChunks } from "@/lib/review/bulk-triage";
-import {
-  TRIAGE_CHOICES,
-  triageFilterParams,
-  type TriageRating,
-} from "@/lib/review/triage";
+import { TRIAGE_CHOICES, type TriageRating } from "@/lib/review/triage";
 import { triageCards, undoTriageCards } from "@/lib/review/triage-actions";
 
 type Notice = {
@@ -31,12 +27,14 @@ export function SelectionToolbar({
   matchingCount,
   search,
   onFinish,
+  onEnterTriage,
   onReview,
 }: {
   selected: LibraryCard[];
   matchingCount: number | null;
   search: CardSearch;
   onFinish: () => void;
+  onEnterTriage: () => void;
   onReview: (updates: ReviewUpdates) => void;
 }) {
   const router = useRouter();
@@ -160,15 +158,6 @@ export function SelectionToolbar({
     router.refresh();
   }
 
-  const triageQuery = new URLSearchParams(
-    triageFilterParams({
-      tag: search.tag,
-      level: search.level,
-      type: search.type,
-      ids: null,
-    }),
-  ).toString();
-
   return (
     <section
       aria-label="選取工具列"
@@ -288,23 +277,20 @@ export function SelectionToolbar({
                 )}
               </>
             ) : (
-              <>
-                <Link
-                  href={`/review/triage${triageQuery ? `?${triageQuery}` : ""}`}
-                  className={buttonVariants({
-                    variant: "link",
-                    size: "sm",
-                    className: "h-11 min-w-11",
-                  })}
-                >
-                  逐張分類
-                </Link>
-                {(search.q || search.source) && (
-                  <p className="text-muted-foreground">
-                    逐張分類只套用標籤、N 級和種類，不套用搜尋文字或來源。
-                  </p>
-                )}
-              </>
+              <Link
+                href={cardSearchHref({ ...search, mode: "triage" })}
+                onNavigate={(event) => {
+                  event.preventDefault();
+                  onEnterTriage();
+                }}
+                className={buttonVariants({
+                  variant: "link",
+                  size: "sm",
+                  className: "h-11 min-w-11",
+                })}
+              >
+                逐張分類
+              </Link>
             )}
           </div>
         </>

@@ -13,7 +13,12 @@ import type { LibraryCard } from "@/lib/cards/library";
 import { cardSearchHref, type CardSearch } from "@/lib/cards/search";
 import { formatAppDateTime } from "@/lib/time";
 
-type ListProps = { cards: LibraryCard[]; count: number; search: CardSearch };
+type ListProps = {
+  cards: LibraryCard[];
+  count: number;
+  search: CardSearch;
+  onEnterTriage: () => void;
+};
 
 export function CardList({ options, ...props }: ListProps & { options: string[] }) {
   return (
@@ -23,7 +28,7 @@ export function CardList({ options, ...props }: ListProps & { options: string[] 
   );
 }
 
-function CardRows({ cards, count, search }: ListProps) {
+function CardRows({ cards, count, search, onEnterTriage }: ListProps) {
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<Map<string, LibraryCard>>(new Map());
   const [allMatching, setAllMatching] = useState(false);
@@ -61,18 +66,29 @@ function CardRows({ cards, count, search }: ListProps) {
             符合 {count.toLocaleString("zh-TW")} 張
           </p>
           {!selecting && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-11 min-w-11"
-              onClick={() => {
-                setOpen(null);
-                setSelecting(true);
-              }}
-            >
-              選取
-            </Button>
+            <div className="ml-auto flex flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-11 min-w-11"
+                onClick={onEnterTriage}
+              >
+                快速分類
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-11 min-w-11"
+                onClick={() => {
+                  setOpen(null);
+                  setSelecting(true);
+                }}
+              >
+                選取
+              </Button>
+            </div>
           )}
         </div>
       )}
@@ -124,6 +140,10 @@ function CardRows({ cards, count, search }: ListProps) {
           matchingCount={allMatching ? count : null}
           search={search}
           onFinish={stop}
+          onEnterTriage={() => {
+            stop();
+            onEnterTriage();
+          }}
           onReview={(updates) =>
             setReviewUpdates((current) => ({ ...current, ...updates }))
           }

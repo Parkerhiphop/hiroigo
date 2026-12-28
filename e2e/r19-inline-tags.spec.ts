@@ -196,7 +196,36 @@ for (const keyboard of [false, true]) {
   });
 }
 
-test("confirms the exact matching search and explains the triage scope", async ({
+test("keeps undo available after removing the filter tag from every selected card", async ({
+  page,
+}) => {
+  await seed(page, [
+    { lemma: "当事者意識", tags: ["面試"] },
+    { lemma: "御社", tags: ["面試"] },
+    { lemma: "棒人間" },
+  ]);
+  await page.goto(`/cards?${new URLSearchParams({ tag: "面試" })}`);
+  await tag(main(page), "選取").click();
+  await tag(main(page), "全選這一頁").click();
+  await expect(main(page).getByRole("checkbox", { checked: true })).toHaveCount(2);
+
+  const toolbar = main(page).getByRole("region", { name: "選取工具列" });
+  await tag(toolbar, "移除標籤：面試").click();
+  await expect(main(page).getByText("符合 0 張")).toBeVisible();
+  await expect(main(page).getByRole("checkbox")).toHaveCount(0);
+  await expect(tag(main(page), "快速分類")).toHaveCount(0);
+  await expect(tag(main(page), "選取")).toHaveCount(0);
+
+  const undo = tag(toolbar, "復原");
+  await expect(undo).toBeVisible();
+  await undo.click();
+  await expect(main(page).getByText("符合 2 張")).toBeVisible();
+  await expect(row(page, "当事者意識")).toBeVisible();
+  await expect(row(page, "御社")).toBeVisible();
+  await expect(row(page, "棒人間")).toHaveCount(0);
+});
+
+test("confirms the exact matching search and keeps it in quick sort", async ({
   page,
 }) => {
   const { user_id } = await seed(
@@ -210,7 +239,7 @@ test("confirms the exact matching search and explains the triage scope", async (
   await expect(chip).toHaveAttribute("aria-pressed", "false");
   await expect(main(page).getByRole("link", { name: "逐張分類" })).toHaveAttribute(
     "href",
-    /\/review\/triage\?tag=.*&level=2&type=vocab$/,
+    /\/cards\?q=.*&type=vocab&source=manual&tag=.*&level=2&mode=triage$/,
   );
   await chip.click();
   await expect(main(page).getByText("要為 32 張卡加上「面試」嗎？")).toBeVisible();
@@ -231,6 +260,11 @@ test("confirms the exact matching search and explains the triage scope", async (
     .eq("user_id", user_id)
     .contains("tags", ["會議"]);
   expect(result.count).toBe(0);
+  await main(page).getByRole("link", { name: "逐張分類" }).click();
+  await expect(page).toHaveURL(
+    /q=.*&type=vocab&source=manual&tag=.*&level=2&mode=triage$/,
+  );
+  await expect(main(page).getByRole("region", { name: "選取工具列" })).toHaveCount(0);
 });
 
 test("rates only new cards and undoes the newly applied ratings", async ({ page }) => {

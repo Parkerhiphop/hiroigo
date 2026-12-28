@@ -1,20 +1,33 @@
+"use client";
+
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useRef, type FormEvent } from "react";
 
 import { CardFilterSelect } from "@/components/cards/card-filter-select";
 import { CardList } from "@/components/cards/card-list";
 import { CardSourceSelect } from "@/components/cards/card-source-select";
+import { InlineTriage } from "@/components/cards/inline-triage";
+import { triageSubmitQueue } from "@/components/cards/triage-submit-queue";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { CardSource, LibraryCard } from "@/lib/cards/library";
 import type { TagSummary } from "@/lib/cards/queries";
 import { JLPT_LEVELS } from "@/lib/cards/tags";
-import { CARD_PAGE_SIZE, cardSearchHref, type CardSearch } from "@/lib/cards/search";
+import {
+  CARD_PAGE_SIZE,
+  cardSearchHref,
+  parseCardSearch,
+  type CardSearch,
+} from "@/lib/cards/search";
+import type { TriagePage } from "@/lib/review/inline-triage";
 import { CARD_TYPES, CARD_TYPE_LABEL } from "@/lib/cards/types";
 
 export function CardLibrary({
   cards,
   count,
-  search,
+  search: serverSearch,
+  triageSeed,
   sources,
   tags,
   error,
@@ -22,11 +35,58 @@ export function CardLibrary({
   cards: LibraryCard[];
   count: number;
   search: CardSearch;
+  triageSeed: Pick<TriagePage, "cards" | "cursor"> | null;
   sources: CardSource[];
   tags: TagSummary[];
   error: string | null;
 }) {
+  const router = useRouter();
+  const urlParams = useSearchParams();
+  const mode = urlParams.get("mode") === "triage" ? "triage" : null;
+  const search: CardSearch = { ...serverSearch, mode };
   const maxPage = Math.ceil(count / CARD_PAGE_SIZE);
+  const finishedTriage = useRef(false);
+
+  useEffect(() => {
+    if (mode || !finishedTriage.current) return;
+    const queue = triageSubmitQueue();
+    const unsubscribe = queue.subscribe(refreshWhenIdle);
+    refreshWhenIdle();
+    return unsubscribe;
+
+    function refreshWhenIdle() {
+      if (!queue.getSnapshot().idle) return;
+      unsubscribe();
+      if (
+        window.location.pathname === "/cards" &&
+        !new URLSearchParams(window.location.search).has("mode")
+      ) {
+        finishedTriage.current = false;
+        router.refresh();
+      }
+    }
+  }, [mode, router]);
+
+  function enterTriage() {
+    window.history.pushState(null, "", cardSearchHref({ ...search, mode: "triage" }));
+  }
+
+  function finishTriage() {
+    finishedTriage.current = true;
+    window.history.pushState(null, "", cardSearchHref({ ...search, mode: null }));
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
+  function submitFilters(event: FormEvent<HTMLFormElement>) {
+    if (!mode && triageSubmitQueue().getSnapshot().idle) return;
+    event.preventDefault();
+    const params = Object.fromEntries(new FormData(event.currentTarget)) as Record<
+      string,
+      string
+    >;
+    router.push(cardSearchHref(parseCardSearch({ ...params, mode: mode ?? undefined })));
+  }
+
   return (
     <div className="mx-auto flex w-full max-w-xl flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -41,7 +101,13 @@ export function CardLibrary({
         </div>
       </header>
 
-      <form action="/cards" className="flex flex-col gap-3" key={cardSearchHref(search)}>
+      <form
+        action="/cards"
+        onSubmit={submitFilters}
+        className="flex flex-col gap-3"
+        key={cardSearchHref({ ...search, mode: null })}
+      >
+        {mode && <input type="hidden" name="mode" value={mode} />}
         {search.type && <input type="hidden" name="type" value={search.type} />}
         <div className="flex gap-2">
           <Input
@@ -103,7 +169,9 @@ export function CardLibrary({
         </div>
       </form>
 
-      {error ? (
+      {mode === "triage" ? (
+        <InlineTriage search={search} seed={triageSeed} onFinish={finishTriage} />
+      ) : error ? (
         <p role="alert" className="text-sm text-destructive">
           {error}
         </p>
@@ -135,6 +203,7 @@ export function CardLibrary({
             count={count}
             search={search}
             options={tags.map(({ tag }) => tag)}
+            onEnterTriage={enterTriage}
           />
           {maxPage > 1 || search.page > 1 ? (
             <nav

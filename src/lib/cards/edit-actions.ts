@@ -241,6 +241,5 @@ function revalidateCard(cardId: string): EditResult {
   revalidatePath("/cards", "layout");
   revalidatePath(`/cards/${cardId}`);
   revalidatePath("/review");
-  revalidatePath("/review/triage");
   return { status: "ok" };
 }

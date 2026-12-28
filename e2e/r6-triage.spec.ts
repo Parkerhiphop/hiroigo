@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import { adminClient, userIdByEmail } from "./helpers/admin";
 import { shotPair } from "./helpers/shot-pair";
 import { signIn } from "./helpers/sign-in";
+import { waitForTriageReady } from "./helpers/triage-ready";
 import { startOfNextAppDay } from "../src/lib/time";
 
 test("quick-sorts new cards into first FSRS ratings, with undo", async ({ page }) => {
@@ -37,6 +38,7 @@ test("quick-sorts new cards into first FSRS ratings, with undo", async ({ page }
         meaning_zh: `意思${index}`,
         dedupe_key: `r6-${card.lemma}`,
         tags: card.tags,
+        jlpt_level: card.lemma === "散歩" ? 4 : 1,
         created_at: new Date(Date.now() - (seeded.length - index) * 1000).toISOString(),
       })),
     )
@@ -66,14 +68,16 @@ test("quick-sorts new cards into first FSRS ratings, with undo", async ({ page }
   await page.goto("/review");
   await expect(page.getByText(/還有 4 張沒複習過/)).toBeVisible();
   await page.getByRole("link", { name: "開始分類" }).click();
-  await expect(page.getByRole("heading", { name: "快速分類新卡" })).toBeVisible();
-  await expect(page.getByText("全部新卡 · 還有 4 張")).toBeVisible();
+  await waitForTriageReady(page);
+  await expect(page.getByRole("heading", { name: "卡片", exact: true })).toBeVisible();
+  await expect(page.getByText(/還有 4 張 · 不會 0/)).toBeVisible();
   await expect(page.getByRole("button", { name: "會：既習", exact: true })).toHaveCount(
     0,
   );
 
-  await page.getByRole("link", { name: "N1", exact: true }).click();
-  await expect(page.getByText("N1 · 還有 3 張")).toBeVisible();
+  await page.getByLabel("N 級", { exact: true }).selectOption("1");
+  await waitForTriageReady(page, page.getByText("還有 3 張沒分", { exact: true }));
+  await expect(page.getByText(/還有 3 張 · 不會 0/)).toBeVisible();
   await expect(page.getByRole("button", { name: "會：散歩", exact: true })).toHaveCount(
     0,
   );
@@ -84,10 +88,17 @@ test("quick-sorts new cards into first FSRS ratings, with undo", async ({ page }
   await shotPair(page, "r6-triage-list");
 
   await page.getByRole("button", { name: "會：諦める", exact: true }).click();
-  await expect(page.getByRole("button", { name: "會：諦める", exact: true })).toHaveCount(
-    0,
-  );
-  await expect(page.getByText("N1 · 還有 2 張")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "會：諦める", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText(/還有 2 張 · 不會 0/)).toBeVisible();
+  await expect
+    .poll(
+      async () =>
+        (await admin.from("review_log").select("id").eq("card_id", idOf("諦める"))).data
+          ?.length,
+    )
+    .toBe(1);
   const easy = await admin
     .from("review_state")
     .select("due")
@@ -103,37 +114,42 @@ test("quick-sorts new cards into first FSRS ratings, with undo", async ({ page }
     .single();
   expect(log.data?.source).toBe("triage");
 
-  // Keyboard: the focused first row is 忖度; 1 marks it 不會.
-  await page.keyboard.press("1");
-  await expect(page.getByRole("button", { name: "不會：忖度", exact: true })).toHaveCount(
-    0,
-  );
-  await expect(page.getByRole("status").filter({ hasText: "這一輪" })).toContainText(
-    "不會 1 · 模糊 0 · 會 1 · 今天會多 1 張要複習",
+  const againButton = page.getByRole("button", { name: "不會：忖度", exact: true });
+  await againButton.click();
+  await expect(againButton).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("status").filter({ hasText: "還有 1 張" })).toContainText(
+    "不會 1 · 模糊 0 · 會 1",
   );
   await shotPair(page, "r6-triage-undo");
-
-  // Undo brings 忖度 back as a new card.
-  await page.getByRole("button", { name: "復原" }).click();
-  await expect(
-    page.getByRole("button", { name: "不會：忖度", exact: true }),
-  ).toBeVisible();
   await expect
-    .poll(async () => {
-      const { count } = await admin
-        .from("review_state")
-        .select("id", { count: "exact", head: true })
-        .eq("card_id", idOf("忖度"));
-      return count;
-    })
+    .poll(
+      async () =>
+        (await admin.from("review_state").select("id").eq("card_id", idOf("忖度"))).data
+          ?.length,
+    )
+    .toBe(1);
+  await againButton.click();
+  await expect(againButton).toHaveAttribute("aria-pressed", "false");
+  await expect
+    .poll(
+      async () =>
+        (await admin.from("review_state").select("id").eq("card_id", idOf("忖度"))).data
+          ?.length,
+    )
     .toBe(0);
 
   // 不會 puts the card into today's review.
   await page.getByRole("button", { name: "不會：忖度", exact: true }).click();
   await page.getByRole("button", { name: "模糊：案の定", exact: true }).click();
-  await expect(page.getByText("這個範圍的新卡都分完了")).toBeVisible();
+  await expect(page.getByText("這個範圍的新卡都看完了")).toBeVisible();
   await shotPair(page, "r6-triage-done");
 
+  await expect
+    .poll(
+      async () =>
+        (await admin.from("review_log").select("id").eq("user_id", userId)).data?.length,
+    )
+    .toBe(3);
   const again = await admin
     .from("review_state")
     .select("state")

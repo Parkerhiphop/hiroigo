@@ -8,6 +8,7 @@ import { LookupBadge, LookupLegend } from "@/components/lookup-badge";
 import { AutoplayToggle } from "@/components/settings/autoplay-toggle";
 import { SpeakButton } from "@/components/tts/speak-button";
 import { useJapaneseVoices, useTts } from "@/components/tts/tts-provider";
+import { SyncFailed } from "@/components/review/sync-failed";
 import { Button } from "@/components/ui/button";
 import {
   formatInterval,
@@ -577,7 +578,7 @@ function Home({
             </p>
           </div>
           <Link
-            href="/review/triage"
+            href="/cards?mode=triage"
             className="inline-flex h-10 shrink-0 items-center rounded-lg border px-3 text-sm"
           >
             開始分類
@@ -972,24 +973,6 @@ function usePreview(mode: "front" | "back", card: StudyCard) {
 function formatDuration(ms: number): string {
   if (ms < 60_000) return "不到 1 分";
   return `${Math.round(ms / 60_000)} 分`;
-}
-
-/** W4 and W7: ratings that exhausted their quick retries. The queue keeps retrying. */
-function SyncFailed({ count, onRetry }: { count: number; onRetry: () => void }) {
-  return (
-    <div
-      role="alert"
-      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2"
-    >
-      <div>
-        <p className="text-sm font-medium">{count} 筆評分沒有送出</p>
-        <p className="text-xs text-muted-foreground">已自動重試 3 次，紀錄還在這台裝置</p>
-      </div>
-      <Button type="button" variant="outline" size="sm" onClick={onRetry}>
-        重試
-      </Button>
-    </div>
-  );
 }
 
 /**

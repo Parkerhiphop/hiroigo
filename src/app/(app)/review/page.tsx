@@ -6,7 +6,7 @@ import { ReviewScreen, type FocusOptions } from "@/components/review/review-scre
 import { loadLevelSummary, loadTagSummary } from "@/lib/cards/queries";
 import { first, parseFocus, type SearchParams } from "@/lib/review/focus";
 import { loadReview } from "@/lib/review/queries";
-import { loadTriageCards } from "@/lib/review/triage-queries";
+import { loadTriageCount } from "@/lib/review/triage-queries";
 import { loadAutoplayAudio } from "@/lib/settings/queries";
 import { startOfNextAppDay } from "@/lib/time";
 
@@ -34,15 +34,6 @@ async function loadFocusOptions(): Promise<FocusOptions | undefined> {
     return { tags, levels };
   } catch {
     return undefined;
-  }
-}
-
-async function loadTriageCount(): Promise<number> {
-  try {
-    const all = { tag: null, level: null, type: null, ids: null };
-    return (await loadTriageCards(all, 1)).total;
-  } catch {
-    return 0;
   }
 }
 

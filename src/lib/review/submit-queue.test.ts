@@ -147,3 +147,20 @@ describe("createSubmitQueue", () => {
     expect(queue.getSnapshot()).not.toBe(first);
   });
 });
+
+test("reports and drops a permanent failure before sending the next item", async () => {
+  const rejected = { ok: false, message: "already reviewed", permanent: true } as const;
+  const send = vi.fn(async (id: string) =>
+    id === "a" ? rejected : { ok: true as const },
+  );
+  const onPermanentFailure = vi.fn();
+  const queue = createSubmitQueue({ send, onPermanentFailure });
+  queue.enqueue("a");
+  queue.enqueue("b");
+
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(onPermanentFailure).toHaveBeenCalledExactlyOnceWith("a", rejected.message);
+  expect(send.mock.calls).toEqual([["a"], ["b"]]);
+  expect(queue.getSnapshot()).toMatchObject({ idle: true, failed: 0 });
+});

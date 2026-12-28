@@ -12,6 +12,7 @@ export type CardSearch = {
   tag: string | null;
   level: JlptLevel | null;
   page: number;
+  mode: "triage" | null;
 };
 
 export function normalizeCardSearch(value: string): string {
@@ -62,6 +63,7 @@ export function parseCardSearch(params: CardSearchParams): CardSearch {
           : null,
     tag: rawTag && !tagError(rawTag) ? normalizeTag(rawTag) : null,
     level: isJlptLevel(level) ? level : null,
+    mode: first(params.mode) === "triage" ? "triage" : null,
     page: Number.isSafeInteger(page) && page >= 1 && page <= 1_000_000 ? page : 1,
   };
 }
@@ -73,6 +75,7 @@ export function cardSearchHref({
   tag,
   level,
   page,
+  mode,
 }: CardSearch): string {
   const params = new URLSearchParams();
   if (q) params.set("q", q);
@@ -81,6 +84,7 @@ export function cardSearchHref({
   if (tag) params.set("tag", tag);
   if (level) params.set("level", String(level));
   if (page > 1) params.set("page", String(page));
+  if (mode) params.set("mode", mode);
   const query = params.toString();
   return query ? `/cards?${query}` : "/cards";
 }

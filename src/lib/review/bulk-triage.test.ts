@@ -7,7 +7,6 @@ const mocks = vi.hoisted(() => ({ rpc: vi.fn(), revalidate: vi.fn(), from: vi.fn
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidate }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: () => mocks }));
 vi.mock("@/lib/supabase/session", () => ({ getUserId: () => "user" }));
-vi.mock("@/lib/review/triage-queries", () => ({ loadTriageCards: vi.fn() }));
 
 const id = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
 

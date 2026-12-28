@@ -48,6 +48,7 @@ test("parses the first values, keeps the original query, and validates filters",
     tag: null,
     level: null,
     page: 2,
+    mode: null,
   });
   expect(parseCardSearch({ type: "unknown", source: "unknown", page: "1e3" })).toEqual({
     q: "",
@@ -56,6 +57,7 @@ test("parses the first values, keeps the original query, and validates filters",
     tag: null,
     level: null,
     page: 1,
+    mode: null,
   });
   expect(parseCardSearch({ source: "manual", page: ["0", "2"] }).page).toBe(1);
 });
@@ -71,4 +73,17 @@ test("parses and links the tag and JLPT level filters", () => {
     tag: null,
     level: null,
   });
+});
+
+test("retains quick sort when changing the library filters", () => {
+  const search = parseCardSearch({
+    mode: ["triage", "other"],
+    q: "語",
+    source: "manual",
+  });
+  expect(search.mode).toBe("triage");
+  expect(cardSearchHref({ ...search, level: 1, type: "vocab" })).toBe(
+    "/cards?q=%E8%AA%9E&type=vocab&source=manual&level=1&mode=triage",
+  );
+  expect(parseCardSearch({ mode: "other" }).mode).toBeNull();
 });
