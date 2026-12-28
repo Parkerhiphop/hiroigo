@@ -214,6 +214,7 @@ test("adds examples to review, validates, edits and confirms deletion", async ({
     .getByRole("textbox", { name: "例句中文（選填）", exact: true })
     .fill("傳染病正在流行。");
   await save(page).click();
+  await expect(sentence).toHaveCount(0);
   await expect(examples.getByText(snippet, { exact: true })).toBeVisible();
 
   await page.goto("/review");
@@ -241,6 +242,7 @@ test("adds examples to review, validates, edits and confirms deletion", async ({
   await shotPair(page, "r17-edit-example");
   await sentence.fill(updated);
   await save(page).click();
+  await expect(sentence).toHaveCount(0);
   await expect(examples.getByText(updated, { exact: true })).toBeVisible();
   await editExample(updated).click();
   await examples.getByRole("button", { name: "刪除", exact: true }).click();
