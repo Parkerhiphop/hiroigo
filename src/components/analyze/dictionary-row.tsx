@@ -2,12 +2,11 @@
 
 import { useActionState, useContext, useState } from "react";
 
+import { InputCardTags, useInputTagRow } from "@/components/analyze/input-card-tags";
 import { ManualCardFields } from "@/components/analyze/manual-card-fields";
-import { TagSheet } from "@/components/cards/tag-sheet";
 import { Button } from "@/components/ui/button";
 import { LookupPatchContext } from "@/lib/lookup/use-lookup-index";
 import { SavedCardStatus } from "@/components/analyze/saved-card-status";
-import { applyCardTags } from "@/lib/cards/tag-actions";
 import { saveDictionaryCard } from "@/lib/dictionary/actions";
 import type { DictionaryMatch } from "@/lib/dictionary/lookup";
 
@@ -87,6 +86,7 @@ export function DictionaryRow({
   preferredReading?: string;
 }) {
   const patch = useContext(LookupPatchContext);
+  const tagRow = useInputTagRow(false);
   const [state, save, pending] = useActionState(
     async (
       previous: import("@/lib/dictionary/actions").DictionaryCardState,
@@ -98,27 +98,28 @@ export function DictionaryRow({
         previous,
         form,
       );
-      if (result?.status === "added" || result?.status === "duplicate")
+      if (result?.status === "added" || result?.status === "duplicate") {
         patch(result.patch);
+        tagRow.saved(result.cardId, result.status === "duplicate");
+      }
       return result;
     },
     null,
   );
   const [editing, setEditing] = useState(false);
   const [reading, setReading] = useState(entry.reading);
-  const [tagging, setTagging] = useState(false);
-  const [tagged, setTagged] = useState<string | null>(null);
   const saved = state?.status === "added" || state?.status === "duplicate";
   const manual = !saved && (editing || state?.status === "manual");
 
   return (
-    <>
+    <div className="border-b last:border-b-0">
       <form
         action={save}
         onSubmit={() => {
+          // Dictionary lookups should only fetch tag options when the user saves.
+          void tagRow.requestOptions();
           if (manual) setEditing(true);
         }}
-        className="border-b last:border-b-0"
       >
         <div className="flex items-center gap-2.5 px-3 py-2">
           <div className="min-w-0 flex-1">
@@ -145,19 +146,7 @@ export function DictionaryRow({
             <SavedCardStatus
               state={state.status === "added" ? "added" : "existing"}
               cardId={state.cardId}
-            >
-              {tagged ? (
-                <span>已加上「{tagged}」</span>
-              ) : (
-                <button
-                  type="button"
-                  className="underline underline-offset-4"
-                  onClick={() => setTagging(true)}
-                >
-                  加標籤
-                </button>
-              )}
-            </SavedCardStatus>
+            />
           ) : !manual ? (
             <Button
               type="submit"
@@ -190,22 +179,15 @@ export function DictionaryRow({
           </p>
         ) : null}
       </form>
-      {tagging && saved ? (
-        <div className="border-b p-2">
-          <TagSheet
-            title={`幫「${entry.writing}」加標籤`}
-            onClose={() => setTagging(false)}
-            onApply={async (change) => {
-              const result = await applyCardTags({ cardIds: [state.cardId], ...change });
-              if (result.ok) {
-                setTagging(false);
-                setTagged(change.add[0] ?? null);
-              }
-              return result;
-            }}
+      {saved && (
+        <div className="px-3 pb-2">
+          <InputCardTags
+            row={tagRow.row}
+            cardId={state.cardId}
+            title={state.patch?.cards?.[0]?.lemma ?? entry.writing}
           />
         </div>
-      ) : null}
-    </>
+      )}
+    </div>
   );
 }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useContext, useEffect, useId, useRef, useState } from "react";
 
+import { InputCardTags, useInputTagRow } from "@/components/analyze/input-card-tags";
 import { ManualCardFields } from "@/components/analyze/manual-card-fields";
 import { Button } from "@/components/ui/button";
 import { LookupPatchContext } from "@/lib/lookup/use-lookup-index";
@@ -24,14 +25,17 @@ export function ManualCardRow({
 }) {
   const [open, setOpen] = useState(false);
   const patch = useContext(LookupPatchContext);
+  const tagRow = useInputTagRow(open);
   const [state, save, pending] = useActionState(
     async (
       previous: import("@/lib/dictionary/actions").DictionaryCardState,
       form: FormData,
     ) => {
       const result = await saveManualCard(previous, form);
-      if (result?.status === "added" || result?.status === "duplicate")
+      if (result?.status === "added" || result?.status === "duplicate") {
         patch(result.patch);
+        tagRow.saved(result.cardId, result.status === "duplicate");
+      }
       return result;
     },
     null,
@@ -58,6 +62,7 @@ export function ManualCardRow({
   }, [open, writing]);
 
   const saved = state?.status === "added" || state?.status === "duplicate";
+  const title = saved ? (state.patch?.cards?.[0]?.lemma ?? writing) : writing;
 
   if (!open && !saved) {
     return (
@@ -93,25 +98,28 @@ export function ManualCardRow({
   return (
     <>
       {saved ? (
-        <div className="flex items-center gap-2.5 border-b px-3 py-2">
-          <div className="min-w-0 flex-1">
-            <p className="break-words font-medium" lang="ja">
-              {writing}
-            </p>
-            <p className="text-sm text-muted-foreground">手動建立</p>
-          </div>
-          <div
-            role="status"
-            className="flex shrink-0 flex-wrap gap-x-1.5 text-sm text-primary"
-          >
-            <span>{state.status === "added" ? "✓ 已加入" : "已經有這張卡"}</span>
-            <Link
-              className="underline underline-offset-4"
-              href={cardHrefFromHome(state.cardId)}
+        <div className="border-b px-3 py-2">
+          <div className="flex items-center gap-2.5">
+            <div className="min-w-0 flex-1">
+              <p className="break-words font-medium" lang="ja">
+                {title}
+              </p>
+              <p className="text-sm text-muted-foreground">手動建立</p>
+            </div>
+            <div
+              role="status"
+              className="flex shrink-0 flex-wrap gap-x-1.5 text-sm text-primary"
             >
-              {state.status === "added" ? "查看卡片" : "查看"}
-            </Link>
+              <span>{state.status === "added" ? "✓ 已加入" : "已經有這張卡"}</span>
+              <Link
+                className="underline underline-offset-4"
+                href={cardHrefFromHome(state.cardId)}
+              >
+                {state.status === "added" ? "查看卡片" : "查看"}
+              </Link>
+            </div>
           </div>
+          <InputCardTags row={tagRow.row} cardId={state.cardId} title={title} />
         </div>
       ) : (
         <form action={save} className="border-b" aria-label="手動建卡">

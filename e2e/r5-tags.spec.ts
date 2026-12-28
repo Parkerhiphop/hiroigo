@@ -74,20 +74,22 @@ test("tags cards in bulk, filters them, and reviews only that tag", async ({ pag
     await page.getByRole("checkbox", { name: `選取：${lemma}` }).check();
   }
   await expect(page.getByText("已選 3 張")).toBeVisible();
-  await page.getByRole("button", { name: "加標籤" }).click();
-  const sheet = page.getByRole("region", { name: "加到已選的 3 張卡" });
-  await sheet.getByRole("textbox").fill("長".repeat(41));
-  await sheet.getByRole("button", { name: "加上" }).click();
-  await expect(sheet.getByRole("alert")).toHaveText("標籤最多 40 字。");
-  await sheet.getByRole("textbox").fill("面試");
-  await shotPair(page, "r5-tag-sheet");
-  await sheet.getByRole("button", { name: "加上" }).click();
+  const bar = page
+    .getByRole("region", { name: "選取工具列" })
+    .getByRole("region", { name: "標籤", exact: true });
+  await bar.getByRole("textbox").fill("長".repeat(41));
+  await bar.getByRole("textbox").press("Enter");
+  await expect(bar.getByRole("alert")).toHaveText("標籤最多 40 字。");
+  await bar.getByRole("textbox").fill("面試");
+  await shotPair(page, "r5-tag-bar");
+  await bar.getByRole("textbox").press("Enter");
   await expect(page.getByText("已為 3 張卡加上「面試」")).toBeVisible();
   for (const lemma of ["志望動機", "御社", "長所"]) {
     await expect(row(page, lemma).getByText("面試", { exact: true })).toBeVisible();
   }
   await expect(row(page, "諦める").getByText("面試", { exact: true })).toHaveCount(0);
   await shotPair(page, "r5-tagged");
+  await page.getByRole("button", { name: "完成" }).click();
 
   // Tag filter, combined with the level filter.
   await page.getByRole("combobox", { name: "標籤" }).selectOption("面試");
@@ -145,10 +147,13 @@ test("select all matching tags every card in the filter, not only the page", asy
   await page.getByRole("button", { name: "選取" }).click();
   await page.getByRole("button", { name: "選取全部 32 張符合的卡片" }).click();
   await expect(page.getByText("已選 32 張")).toBeVisible();
-  await page.getByRole("button", { name: "加標籤" }).click();
-  const sheet = page.getByRole("region", { name: "加到已選的 32 張卡" });
-  await sheet.getByRole("textbox").fill("大量");
-  await sheet.getByRole("button", { name: "加上" }).click();
+  const toolbar = page.getByRole("region", { name: "選取工具列" });
+  await toolbar.getByRole("textbox", { name: "其他標籤" }).fill("大量");
+  await toolbar.getByRole("textbox", { name: "其他標籤" }).press("Enter");
+  const confirm = toolbar.getByRole("group", { name: "確認加標籤" });
+  await expect(confirm).toContainText("要為 32 張卡加上「大量」嗎？");
+  await confirm.getByRole("button", { name: "加上" }).dblclick();
+  await expect(toolbar.getByRole("button", { name: "復原" })).toHaveCount(0);
   await expect(page.getByText("已為 32 張卡加上「大量」")).toBeVisible();
   const { count } = await adminClient()
     .from("card")
@@ -158,7 +163,6 @@ test("select all matching tags every card in the filter, not only the page", asy
   expect(count).toBe(32);
 
   // 全選這一頁 picks the 30 cards on this page only.
-  await page.getByRole("button", { name: "選取" }).click();
   await page.getByRole("button", { name: "全選這一頁" }).click();
   await expect(page.getByText("已選 30 張")).toBeVisible();
 });
@@ -195,19 +199,24 @@ test.describe("tag right after creating a card from the dictionary", () => {
     await expect(add).toHaveCount(1);
     await add.click();
     await expect(page.getByText("✓ 已加入")).toBeVisible();
-    await page.getByRole("button", { name: "加標籤" }).click();
-    const sheet = page.getByRole("region", { name: `幫「${writing}」加標籤` });
-    const recent = sheet.getByRole("button", { name: "面試", exact: true });
+    const bar = page.getByRole("main").getByRole("region", { name: "標籤", exact: true });
+    const recent = bar.getByRole("button", { name: "面試", exact: true });
     await expect(recent).toBeVisible();
     await recent.click();
-    await sheet.getByRole("button", { name: "加上" }).click();
-    await expect(page.getByText("已加上「面試」")).toBeVisible();
-    const { data } = await adminClient()
-      .from("card")
-      .select("tags")
-      .eq("user_id", userId)
-      .eq("lemma", writing)
-      .single();
-    expect(data?.tags).toEqual(["面試"]);
+    await expect(bar.getByRole("button", { name: "移除標籤：面試" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect
+      .poll(async () => {
+        const { data } = await adminClient()
+          .from("card")
+          .select("tags")
+          .eq("user_id", userId)
+          .eq("lemma", writing)
+          .single();
+        return data?.tags;
+      })
+      .toEqual(["面試"]);
   });
 });

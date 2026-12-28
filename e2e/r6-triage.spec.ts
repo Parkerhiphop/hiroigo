@@ -141,6 +141,14 @@ test("quick-sorts new cards into first FSRS ratings, with undo", async ({ page }
     .single();
   expect(again.data?.state).toBe(1);
   // Triage did not use today's new-card quota: 散歩 is still offered as new.
+  await page.goto("/cards");
+  await page.getByRole("button", { name: "選取", exact: true }).click();
+  await page.getByRole("checkbox", { name: "選取：既習" }).check();
+  const toolbar = page.getByRole("region", { name: "選取工具列" });
+  await expect(toolbar.getByText("選到的卡都複習過了")).toBeVisible();
+  for (const name of ["不會", "模糊", "會"]) {
+    await expect(toolbar.getByRole("button", { name, exact: true })).toBeDisabled();
+  }
   await page.goto("/review");
   await expect(page.getByText(/還有 1 張沒複習過/)).toBeVisible();
 });

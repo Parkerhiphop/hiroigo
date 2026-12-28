@@ -2,6 +2,7 @@
 
 import { useActionState, useContext, type ReactNode } from "react";
 
+import { InputCardTags, useInputTagRow } from "@/components/analyze/input-card-tags";
 import { SavedCardStatus } from "@/components/analyze/saved-card-status";
 import { SourceBadge } from "@/components/source-badge";
 import { SpeakButton } from "@/components/tts/speak-button";
@@ -33,11 +34,14 @@ export function AnalysisCardRow({
   children: ReactNode;
 }) {
   const patch = useContext(LookupPatchContext);
+  const tagRow = useInputTagRow();
   const [state, saveAction, pending] = useActionState(
     async (previous: SaveActionState, form: FormData) => {
       const result = await saveSuggestedCards(previous, form);
-      if (result?.status === "saved" || result?.status === "duplicate")
+      if (result?.status === "saved" || result?.status === "duplicate") {
         patch(result.patch);
+        tagRow.saved(result.cardId, result.status === "duplicate", result.tags);
+      }
       return result;
     },
     null,
@@ -81,6 +85,7 @@ export function AnalysisCardRow({
           </form>
         )}
       </div>
+      {cardId && <InputCardTags row={tagRow.row} cardId={cardId} title={title} />}
       {state?.status === "error" ? (
         <p role="alert" className="mt-2 text-sm text-destructive">
           {state.message}

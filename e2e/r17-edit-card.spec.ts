@@ -121,7 +121,9 @@ test("editing identity preserves metadata, review progress, lookup count and ref
   await expect(page.getByRole("heading", { name: newLemma, exact: true })).toBeVisible();
   await expect(due).toHaveText(priorDue);
   await expect(review.getByText("已複習 3 次")).toBeVisible();
-  await expect(page.getByText("新聞", { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "移除標籤：新聞", exact: true }),
+  ).toBeVisible();
   await expect(page.getByLabel("N 級", { exact: true })).toHaveValue("2");
   await expect(page.getByText("查 4", { exact: true })).toBeVisible();
 

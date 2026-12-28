@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>R19 線稿：標籤和難易度一點就套用</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #fafafa;
+        --surface: #fff;
+        --muted: #f1f1f1;
+        --line: #b5b5b5;
+        --ink: #2b2b2b;
+        --sub: #666;
+        --bad: #b00020;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.55 system-ui,
+          "PingFang TC",
+          "Noto Sans TC",
+          sans-serif;
+      }
+      [lang="ja"] {
+        font-family: "Hiragino Sans", "Noto Sans JP", sans-serif;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ul {
+        margin: 0;
+        padding: 0;
+      }
+      ul {
+        list-style: none;
+      }
+      h1 {
+        font-size: 22px;
+      }
+      h2 {
+        font-size: 26px;
+        line-height: 1.2;
+      }
+      h3 {
+        font-size: 15px;
+      }
+      header.top {
+        padding: 16px 20px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--line);
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .between {
+        justify-content: space-between;
+      }
+      .presets {
+        margin-top: 10px;
+      }
+      .presets b {
+        flex: 0 0 72px;
+        font-size: 14px;
+      }
+      button {
+        font: inherit;
+        font-size: 14px;
+        min-height: 44px;
+        padding: 6px 14px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--surface);
+        color: var(--ink);
+        cursor: pointer;
+      }
+      button.on,
+      button.main {
+        background: var(--ink);
+        color: #fff;
+        border-color: var(--ink);
+      }
+      button.chip {
+        border-radius: 99px;
+      }
+      button.link {
+        border: 0;
+        background: none;
+        text-decoration: underline;
+        padding: 6px 4px;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      :focus-visible {
+        outline: 2px solid #1a5fb4;
+        outline-offset: 2px;
+      }
+      input[type="text"] {
+        font: inherit;
+        font-size: 16px;
+        height: 44px;
+        width: 150px;
+        flex: 1 1 130px;
+        padding: 0 12px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: #fff;
+        color: var(--ink);
+      }
+      input[type="checkbox"] {
+        width: 22px;
+        height: 22px;
+        flex: none;
+        margin: 3px 0 0;
+        accent-color: var(--ink);
+      }
+      .stage {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 28px;
+        padding: 20px;
+        align-items: flex-start;
+      }
+      .dev {
+        max-width: 100%;
+        border: 2px solid #555;
+        border-radius: 14px;
+        background: var(--surface);
+        overflow: hidden;
+      }
+      .phone {
+        width: 394px;
+      }
+      .desk {
+        width: 860px;
+        display: flex;
+      }
+      .side {
+        flex: 0 0 120px;
+        padding: 16px;
+        background: var(--muted);
+        border-right: 1px solid var(--line);
+        font-size: 14px;
+        line-height: 2.4;
+      }
+      .page {
+        flex: 1;
+        padding: 16px;
+        display: grid;
+        gap: 14px;
+        align-content: start;
+        max-width: 640px;
+        margin: 0 auto;
+      }
+      .nav {
+        display: flex;
+        justify-content: space-around;
+        border-top: 1px solid var(--line);
+        padding: 12px;
+        font-size: 13px;
+      }
+      .sub {
+        color: var(--sub);
+        font-size: 14px;
+      }
+      .bad {
+        color: var(--bad);
+        font-size: 14px;
+      }
+      .box {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 12px;
+        display: grid;
+        gap: 10px;
+      }
+      .picked {
+        border: 2px solid var(--ink);
+        background: var(--muted);
+        padding: 11px;
+      }
+      .head {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+      }
+      .head > .grow {
+        flex: 1;
+      }
+      .word {
+        font-size: 19px;
+      }
+      .tag {
+        border: 1px dashed var(--line);
+        border-radius: 99px;
+        padding: 2px 10px;
+        font-size: 13px;
+      }
+      .bar {
+        border-top: 1px solid var(--line);
+        padding-top: 10px;
+        display: grid;
+        gap: 8px;
+      }
+      .sugg {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .sugg button {
+        display: block;
+        width: 100%;
+        text-align: left;
+        border: 0;
+        border-radius: 0;
+      }
+      .sugg button + button {
+        border-top: 1px solid var(--line);
+      }
+      .tool {
+        position: sticky;
+        bottom: 10px;
+        border: 2px solid var(--ink);
+        border-radius: 14px;
+        background: var(--surface);
+        padding: 12px;
+        display: grid;
+        gap: 10px;
+      }
+      .note {
+        background: var(--muted);
+        border-radius: 8px;
+        padding: 2px 10px;
+        font-size: 14px;
+        min-height: 44px;
+      }
+      .list {
+        display: grid;
+        gap: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <h1>R19：標籤和難易度一點就套用</h1>
+      <p class="sub">
+        低擬真線稿，假資料。上面的按鈕跳到各個狀態，畫面裡的按鈕、勾選框和輸入框都可以操作。兩個寬度同步。
+      </p>
+      <div class="row presets" id="p1"></div>
+      <div class="row presets" id="p2"></div>
+    </header>
+    <main class="stage">
+      <section>
+        <p class="sub">手機 390px</p>
+        <div class="dev phone">
+          <div class="page" data-p="m"></div>
+          <div class="nav">
+            <span>輸入</span><span>複習</span><span>跟讀</span><span>卡片</span
+            ><span>就活</span>
+          </div>
+        </div>
+      </section>
+      <section>
+        <p class="sub">桌機</p>
+        <div class="dev desk">
+          <div class="side">輸入<br />複習<br />跟讀<br />卡片<br />就活</div>
+          <div class="page" data-p="d"></div>
+        </div>
+      </section>
+    </main>
+    <script>
+      const PRESETS = [
+        ["a0", "還沒收藏"],
+        ["a1", "剛收藏"],
+        ["a2", "收藏下一個"],
+        ["a3", "輸入新標籤"],
+        ["a4", "加標籤失敗"],
+        ["c0", "列表"],
+        ["c1", "單張展開"],
+        ["c2", "選取：還沒勾"],
+        ["c3", "已勾 3 張"],
+        ["c4", "已加上，可復原"],
+        ["c5", "選取全部，先確認"],
+        ["c6", "已標難易度"],
+      ];
+      const esc = (s) =>
+        String(s).replace(
+          /[&<>"]/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
+        );
+      let S, preset;
+
+      function fresh() {
+        return {
+          view: "a",
+          open: null,
+          draft: "",
+          error: "",
+          failNext: false,
+          recent: ["就活", "面試", "新聞", "旅行", "料理", "會議室用語"],
+          words: [
+            {
+              id: "w1",
+              w: "認識",
+              r: "にんしき",
+              m: "名詞・認知、認識",
+              saved: false,
+              tags: [],
+            },
+            {
+              id: "w2",
+              w: "合わせる",
+              r: "あわせる",
+              m: "動詞・使一致、對齊",
+              saved: false,
+              tags: [],
+            },
+            {
+              id: "w3",
+              w: "認識を合わせる",
+              r: "",
+              m: "句子・核對雙方認知",
+              saved: true,
+              tags: ["就活"],
+            },
+          ],
+          cards: [
+            {
+              id: "c1",
+              w: "当事者意識",
+              r: "とうじしゃいしき",
+              m: "當事者意識",
+              tags: ["就活"],
+              due: "",
+            },
+            {
+              id: "c2",
+              w: "御社",
+              r: "おんしゃ",
+              m: "貴公司",
+              tags: ["面試"],
+              due: "2026/12/30",
+            },
+            { id: "c3", w: "棒人間", r: "ぼうにんげん", m: "火柴人", tags: [], due: "" },
+            { id: "c4", w: "耳栓", r: "みみせん", m: "耳塞", tags: [], due: "" },
+          ],
+          selecting: false,
+          picked: [],
+          all: false,
+          confirm: null,
+          note: null,
+        };
+      }
+
+      function load(k) {
+        S = fresh();
+        preset = k;
+        S.view = k[0];
+        if (k === "a1" || k === "a3" || k === "a4") save("w1");
+        if (k === "a2") {
+          save("w1");
+          toggle("就活");
+          save("w2");
+        }
+        if (k === "a3") S.draft = "會議";
+        if (k === "a4") {
+          S.failNext = true;
+          toggle("就活");
+        }
+        if (k === "c1") S.open = "c3";
+        if (/c[2-6]/.test(k)) S.selecting = true;
+        if (/c[346]/.test(k)) S.picked = ["c1", "c2", "c3"];
+        if (k === "c4") toggle("面試");
+        if (k === "c5") {
+          S.all = true;
+          S.confirm = "面試";
+        }
+        if (k === "c6") rate("會");
+        draw();
+      }
+
+      const items = () => [...S.words, ...S.cards];
+      const targets = () =>
+        S.selecting
+          ? S.cards.filter((c) => S.picked.includes(c.id))
+          : items().filter((c) => c.id === S.open);
+      function save(id) {
+        items().find((x) => x.id === id).saved = true;
+        S.open = id;
+        S.error = "";
+        S.draft = "";
+      }
+
+      function toggle(tag) {
+        S.error = "";
+        if (S.selecting && S.all) {
+          S.confirm = tag;
+          return;
+        }
+        if ([...tag].length > 40) {
+          S.error = "標籤最多 40 字。";
+          return;
+        }
+        if (S.failNext) {
+          S.failNext = false;
+          S.error = `「${tag}」沒有存到，請再點一次。`;
+          return;
+        }
+        const t = targets(),
+          missing = t.filter((c) => !c.tags.includes(tag));
+        const add = missing.length > 0,
+          changed = add ? missing : t;
+        changed.forEach(
+          (c) => (c.tags = add ? [...c.tags, tag] : c.tags.filter((x) => x !== tag)),
+        );
+        if (add) S.recent = [tag, ...S.recent.filter((x) => x !== tag)];
+        S.draft = "";
+        if (S.selecting)
+          S.note = {
+            text: add
+              ? `已為 ${changed.length} 張卡加上「${tag}」`
+              : `已從 ${changed.length} 張卡移除「${tag}」`,
+            undo: () =>
+              changed.forEach(
+                (c) =>
+                  (c.tags = add ? c.tags.filter((x) => x !== tag) : [...c.tags, tag]),
+              ),
+          };
+      }
+
+      function rate(label) {
+        const t = targets(),
+          news = t.filter((c) => !c.due),
+          skip = t.length - news.length;
+        news.forEach(
+          (c) => (c.due = { 不會: "今天", 模糊: "今天", 會: "2027/01/05" }[label]),
+        );
+        S.note = {
+          text: `${news.length} 張標成「${label}」${skip ? `，${skip} 張複習過，沒有變動` : ""}`,
+          undo: () => news.forEach((c) => (c.due = "")),
+        };
+      }
+
+      const btn = (text, act, arg = "", cls = "", extra = "") =>
+        `<button type="button" class="${cls}" data-act="${act}" data-arg="${esc(arg)}" ${extra}>${esc(text)}</button>`;
+
+      function tagBar() {
+        const t = targets(),
+          n = S.all ? 0 : t.length;
+        const count = (tag) => (S.all ? 0 : t.filter((c) => c.tags.includes(tag)).length);
+        const known = [
+          ...new Set([...t.flatMap((c) => (S.all ? [] : c.tags)), ...S.recent]),
+        ];
+        const full = known.filter((x) => n && count(x) === n);
+        const some = known.filter((x) => count(x) > 0 && count(x) < n);
+        const none = known
+          .filter((x) => count(x) === 0)
+          .slice(0, S.selecting ? Math.max(0, 3 - full.length - some.length) : 4);
+        const chips = [
+          ...full.map((x) =>
+            btn(
+              `✓ ${x}`,
+              "tag",
+              x,
+              "chip on",
+              `aria-pressed="true" aria-label="移除標籤：${esc(x)}"`,
+            ),
+          ),
+          ...some.map((x) =>
+            btn(`${x} ${count(x)}/${n}`, "tag", x, "chip", `aria-pressed="mixed"`),
+          ),
+          ...none.map((x) => btn(x, "tag", x, "chip", `aria-pressed="false"`)),
+        ].join("");
+        const d = S.draft.normalize("NFKC").trim();
+        const match = d ? known.filter((x) => x.includes(d)).slice(0, 6) : [];
+        const sugg = d
+          ? `<div class="sugg">${match.map((x) => btn(x, "tag", x)).join("")}${known.includes(d) ? "" : btn(`新增「${d}」`, "tag", d)}</div>`
+          : "";
+        return `<div class="row">${chips}<input type="text" data-draft value="${esc(S.draft)}" placeholder="其他標籤…" aria-label="其他標籤"></div>${sugg}${S.error ? `<p class="bad" role="alert">${esc(S.error)}</p>` : ""}`;
+      }
+
+      const tagsOf = (c) =>
+        c.tags.map((x) => `<span class="tag">${esc(x)}</span>`).join("");
+      const collapsed = (c) =>
+        `<div class="row">${tagsOf(c)}${btn("＋標籤", "open", c.id, "link", `aria-label="加標籤：${esc(c.w)}"`)}</div>`;
+
+      function analyze() {
+        return `<h2>今天想查什麼？</h2><div class="box"><p lang="ja">認識を合わせる</p></div><h3>解析結果</h3>
+        <ul class="list">${S.words
+          .map(
+            (
+              c,
+            ) => `<li class="box"><div class="head"><div class="grow"><p><span class="word" lang="ja">${c.w}</span> <span class="sub" lang="ja">${c.r}</span></p><p class="sub">${c.m}</p></div>
+          ${c.saved ? `<p class="sub">✓ 已收藏<br><u>查看</u></p>` : btn("＋", "save", c.id, "", `aria-label="收藏：${c.w}"`)}</div>
+          ${!c.saved ? "" : S.open === c.id ? `<div class="bar">${tagBar()}</div>` : collapsed(c)}</li>`,
+          )
+          .join("")}</ul>`;
+      }
+
+      function cards() {
+        const sel = S.selecting;
+        const rows = S.cards
+          .map((c) => {
+            const on = S.all || S.picked.includes(c.id);
+            return `<li class="box ${sel && on ? "picked" : ""}"><div class="head">${sel ? `<input type="checkbox" data-pick="${c.id}" ${on ? "checked" : ""} aria-label="選取：${c.w}">` : ""}
+            <div class="grow"><p><span class="word" lang="ja">${c.w}</span> <span class="sub" lang="ja">${c.r}</span></p><p class="sub">${c.m}</p></div><p class="sub">${c.due ? `下次 ${c.due}` : "尚未複習"}</p></div>
+            ${sel ? (c.tags.length ? `<div class="row">${tagsOf(c)}</div>` : "") : S.open === c.id ? `<div class="bar">${tagBar()}<div>${btn("收合", "close", "", "link")}</div></div>` : collapsed(c)}</li>`;
+          })
+          .join("");
+        const n = S.all ? "9,050" : S.picked.length;
+        const allOld = !S.all && targets().every((c) => c.due);
+        const tool = !sel
+          ? ""
+          : `<div class="tool"><div class="row between"><b>已選 ${n} 張</b>${btn("完成", "stop")}</div>
+          ${S.note ? `<div class="row between note" role="status"><span>${esc(S.note.text)}</span>${S.note.undo ? btn("復原", "undo", "", "link") : ""}</div>` : ""}
+          ${
+            !S.all && !S.picked.length
+              ? `<p class="sub">勾選卡片後，在這裡點標籤或難易度。</p>`
+              : S.confirm
+                ? `<p>要為 9,050 張卡加上「${esc(S.confirm)}」嗎？加上後不能一次復原。</p><div class="row">${btn("加上", "yes", "", "main")}${btn("取消", "no")}</div>`
+                : `${tagBar()}${S.all ? `<div class="row"><h3>難易度</h3>${btn("逐張分類", "none", "", "link")}</div>` : `<div class="row"><h3>難易度</h3>${["不會", "模糊", "會"].map((x) => btn(x, "rate", x, "", allOld ? "disabled" : "")).join("")}</div>${allOld ? `<p class="sub">選到的卡都複習過了</p>` : ""}`}`
+          }</div>`;
+        return `<h2>卡片</h2><div class="row between"><span class="sub">符合 9,050 張</span>${sel ? "" : btn("選取", "select")}</div>
+          ${sel ? `<div class="row">${btn("全選這一頁", "page", "", "link")}${btn("選取全部 9,050 張符合的卡片", "all", "", "link")}</div>` : ""}<ul class="list">${rows}</ul>${tool}`;
+      }
+
+      function draw(focus) {
+        [
+          ["p1", "a", "解析後"],
+          ["p2", "c", "卡片列表"],
+        ].forEach(([id, v, name]) => {
+          document.getElementById(id).innerHTML =
+            `<b>${name}</b>` +
+            PRESETS.filter(([k]) => k[0] === v)
+              .map(([k, t]) => btn(t, "preset", k, k === preset ? "on" : ""))
+              .join("");
+        });
+        const html = S.view === "a" ? analyze() : cards();
+        document.querySelectorAll("[data-p]").forEach((p) => (p.innerHTML = html));
+        if (focus) {
+          const el = document.querySelector(`[data-p="${focus.p}"] [data-draft]`);
+          if (el) {
+            el.focus();
+            el.setSelectionRange(focus.at, focus.at);
+          }
+        }
+      }
+
+      const ACT = {
+        preset: load,
+        save,
+        tag: toggle,
+        rate,
+        open: (id) => {
+          S.open = id;
+          S.draft = S.error = "";
+        },
+        close: () => {
+          S.open = null;
+        },
+        select: () => {
+          S.selecting = true;
+          S.open = null;
+          S.draft = S.error = "";
+        },
+        stop: () => {
+          S.selecting = S.all = false;
+          S.picked = [];
+          S.note = S.confirm = null;
+          S.draft = S.error = "";
+        },
+        page: () => {
+          S.all = false;
+          S.confirm = S.note = null;
+          S.picked = S.cards.map((c) => c.id);
+        },
+        all: () => {
+          S.all = true;
+          S.note = null;
+        },
+        undo: () => {
+          S.note.undo();
+          S.note = null;
+        },
+        yes: () => {
+          const t = S.confirm;
+          S.cards.forEach((c) => {
+            if (!c.tags.includes(t)) c.tags.push(t);
+          });
+          S.note = { text: `已為 9,050 張卡加上「${t}」` };
+          S.confirm = null;
+          S.draft = "";
+        },
+        no: () => {
+          S.confirm = null;
+        },
+        none: () => {},
+      };
+      document.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-act]");
+        if (!b || b.disabled) return;
+        ACT[b.dataset.act](b.dataset.arg);
+        if (b.dataset.act !== "preset") draw();
+      });
+      document.addEventListener("change", (e) => {
+        const id = e.target.dataset.pick;
+        if (!id) return;
+        if (S.all) {
+          S.all = false;
+          S.picked = S.cards.map((c) => c.id);
+        }
+        S.picked = e.target.checked
+          ? [...S.picked, id]
+          : S.picked.filter((x) => x !== id);
+        S.note = S.confirm = null;
+        draw();
+      });
+      const where = (el) => ({
+        p: el.closest("[data-p]").dataset.p,
+        at: el.selectionStart,
+      });
+      document.addEventListener("input", (e) => {
+        if (!("draft" in e.target.dataset) || e.isComposing) return;
+        S.draft = e.target.value;
+        S.error = "";
+        draw(where(e.target));
+      });
+      document.addEventListener("compositionend", (e) => {
+        if (!("draft" in e.target.dataset)) return;
+        S.draft = e.target.value;
+        draw(where(e.target));
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" || e.isComposing || !("draft" in e.target.dataset)) return;
+        const tag = e.target.value.normalize("NFKC").trim();
+        if (!tag) return;
+        const t = targets();
+        if (S.all || !t.every((c) => c.tags.includes(tag))) toggle(tag);
+        else S.draft = "";
+        draw({ p: where(e.target).p, at: S.draft.length });
+      });
+      load("a1");
+    </script>
+  </body>
+</html>

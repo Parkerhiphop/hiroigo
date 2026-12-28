@@ -17,6 +17,7 @@ import {
   saveManualCard,
   type DictionaryCardState,
 } from "@/lib/dictionary/actions";
+import { listTagOptions } from "@/lib/cards/tag-actions";
 import { translateSentence } from "@/lib/translate/actions";
 import { formatAppDateTime } from "@/lib/time";
 import { lookupUnmatchedSpans, matchLocalSentence } from "@/lib/analyze/actions";
@@ -62,6 +63,7 @@ vi.mock("@/lib/analyze/actions", () => ({
 vi.mock("@/lib/cards/tag-actions", () => ({
   applyCardTags: vi.fn(),
   listTagOptions: vi.fn(),
+  readSavedCardTags: vi.fn().mockResolvedValue({ ok: true, tags: {} }),
 }));
 vi.mock("@/lib/lookup/actions", () => ({
   searchLookup: vi.fn(),
@@ -352,7 +354,10 @@ test("opens the prefilled manual form after a failed dictionary completion", asy
   render(<AnalyzePanel initialInput="忖度" />);
   await finishDebounce();
   const add = screen.getByRole("button", { name: "加入卡片：忖度" });
+  expect(listTagOptions).not.toHaveBeenCalled();
   await act(async () => fireEvent.submit(add.closest("form")!));
+  expect(listTagOptions).toHaveBeenCalledExactlyOnceWith();
+  expect(listTagOptions).toHaveBeenCalledBefore(vi.mocked(saveDictionaryCard));
   expect(screen.getByRole("button", { name: "建立中…" })).toBeTruthy();
   await act(async () => result.resolve({ status: "manual" }));
   expect(screen.getByLabelText<HTMLInputElement>("寫法").value).toBe("忖度");

@@ -4,9 +4,19 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { isCardId } from "@/lib/cards/id";
-import { loadTagSummary, matchingCardIds, type TagSummary } from "@/lib/cards/queries";
+import {
+  loadTagSummary,
+  loadVisibleCardTags,
+  matchingCardIds,
+  type TagSummary,
+} from "@/lib/cards/queries";
 import { parseCardSearch } from "@/lib/cards/search";
-import { isJlptLevel, normalizeTag, tagError } from "@/lib/cards/tags";
+import {
+  isJlptLevel,
+  MAX_SAVED_TAG_CARDS,
+  normalizeTag,
+  tagError,
+} from "@/lib/cards/tags";
 import { createClient } from "@/lib/supabase/server";
 import { getUserId } from "@/lib/supabase/session";
 import { startOfNextAppDay } from "@/lib/time";
@@ -78,6 +88,24 @@ export async function applyCardTags(
   }
   revalidateCards();
   return { ok: true, count };
+}
+
+const savedIdsSchema = z.array(z.string()).max(MAX_SAVED_TAG_CARDS);
+
+export async function readSavedCardTags(
+  input: string[],
+): Promise<Result<{ tags: Record<string, string[]> }>> {
+  const parsed = savedIdsSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "標籤沒有載入。" };
+  const ids = [...new Set(parsed.data.filter(isCardId))];
+  if (!ids.length) return { ok: true, tags: {} };
+  try {
+    const supabase = await createClient();
+    if (!(await getUserId(supabase))) return { ok: false, message: "請先登入。" };
+    return { ok: true, tags: await loadVisibleCardTags(supabase, ids) };
+  } catch {
+    return { ok: false, message: "標籤沒有載入。" };
+  }
 }
 
 export async function listTagOptions(): Promise<Result<{ tags: TagSummary[] }>> {

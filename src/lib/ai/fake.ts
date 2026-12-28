@@ -165,6 +165,52 @@ export function fakeAnalyzeOutput(input: string): AnalyzeResponse {
         }
       : null;
   const summary = `解析完成：${trimmed.slice(0, 80)}`;
+  if (trimmed === "認識を合わせる") {
+    return {
+      result: {
+        summaryZh: summary,
+        translationZh: "對齊彼此的認知。",
+        words: [
+          {
+            surface: "認識",
+            reading: "にんしき",
+            partOfSpeech: "名詞",
+            meaningZh: "認知",
+            baseForm: "認識",
+            baseReading: "にんしき",
+            inflection: "",
+          },
+          {
+            surface: "合わせる",
+            reading: "あわせる",
+            partOfSpeech: "動詞",
+            meaningZh: "使一致、對齊",
+            baseForm: "合わせる",
+            baseReading: "あわせる",
+            inflection: "",
+          },
+        ],
+        grammarPoints: [],
+        corrections: [],
+        register: { label: "不適用", noteZh: "" },
+      },
+      suggestedCards: [
+        {
+          type: "sentence",
+          lemma: "",
+          reading: "",
+          pattern: "",
+          text: trimmed,
+          meaningZh: "對齊彼此的認知。",
+          notes: "",
+          tags: [],
+          snippet: "",
+          translation: "",
+          contextNote: "",
+        },
+      ],
+    };
+  }
   const listWords = trimmed.split(/[、，,／/\s]+/u).filter(Boolean);
   if (wordList && listWords.length > 1 && listWords.every((word) => word.length <= 80)) {
     return {

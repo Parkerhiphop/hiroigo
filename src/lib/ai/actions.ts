@@ -23,6 +23,7 @@ import {
   type TranslateActionState,
 } from "@/lib/ai/view";
 import { looksLikeChinese, MAX_TRANSLATE_INPUT } from "@/lib/analyze/input-mode";
+import { loadVisibleCardTags } from "@/lib/cards/queries";
 import { normalizeJapaneseInput, toJapaneseKanji } from "@/lib/kanji/japanese";
 import { lookupKeysAfterAnalyze, withoutSkippedKeys } from "@/lib/lookup/keys";
 import { recordLookupInput } from "@/lib/lookup/history";
@@ -233,8 +234,18 @@ export async function saveSuggestedCards(
   if (!outcome) return { status: "error", message: "卡片沒有存成功。" };
   revalidatePath("/");
   revalidatePath("/cards", "layout");
+  let tags: string[] | null | undefined;
+  if (source.kind === "analyze" && outcome.status === "saved" && card.tags.length) {
+    try {
+      tags =
+        (await loadVisibleCardTags(supabase, [outcome.cardId]))[outcome.cardId] ?? null;
+    } catch {
+      tags = null;
+    }
+  }
   return {
     ...outcome,
+    ...(tags === undefined ? {} : { tags }),
     patch: await readCardPatch(
       supabase,
       outcome.cardId,

@@ -128,9 +128,14 @@ export function CardLibrary({
                 )}
               </div>
             </>
-          ) : (
-            <CardList cards={cards} count={count} search={search} />
-          )}
+          ) : null}
+          <CardList
+            key={cardSearchHref(search)}
+            cards={cards}
+            count={count}
+            search={search}
+            options={tags.map(({ tag }) => tag)}
+          />
           {maxPage > 1 || search.page > 1 ? (
             <nav
               aria-label="卡片分頁"

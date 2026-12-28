@@ -67,6 +67,7 @@ export type SaveActionState =
   | {
       status: "saved" | "duplicate";
       cardId: string;
+      tags?: string[] | null;
       patch?: import("@/lib/lookup/index-payload").LookupPatch;
     };
 

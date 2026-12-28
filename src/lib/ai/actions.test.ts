@@ -23,6 +23,7 @@ vi.mock("@/lib/supabase/session", () => ({ getUserId: async () => "user-id" }));
 vi.mock("@/lib/ai/resolve-provider", () => ({ resolveAiProvider: vi.fn() }));
 vi.mock("@/lib/ai/usage", () => ({ logAnalyzeUsage: vi.fn() }));
 vi.mock("@/lib/lookup/history", () => ({ recordLookupInput: vi.fn() }));
+vi.mock("@/lib/cards/queries", () => ({ loadVisibleCardTags: vi.fn() }));
 vi.mock("@/lib/lookup/bump", () => ({ bumpLookupKeys: vi.fn() }));
 
 const input = "可以幫我確認一下嗎";

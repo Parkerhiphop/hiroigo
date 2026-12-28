@@ -1,3 +1,4 @@
+export const MAX_SAVED_TAG_CARDS = 100;
 export const MAX_TAG_LENGTH = 40;
 export const MAX_TAGS_PER_CARD = 20;
 export const JLPT_LEVELS = [1, 2, 3, 4, 5] as const;

@@ -96,6 +96,18 @@ async function loadBatches(supabase: AppClient) {
   return result.data;
 }
 
+export async function loadVisibleCardTags(supabase: AppClient, ids: string[]) {
+  const [cards, batches] = await Promise.all([
+    supabase.from("card").select("id, tags").in("id", ids),
+    loadBatches(supabase),
+  ]);
+  if (cards.error) throw cards.error;
+  const decks = batches.flatMap(deckNames);
+  return Object.fromEntries(
+    cards.data.map(({ id, tags }) => [id, visibleTags(tags, decks)]),
+  );
+}
+
 async function loadImports(
   supabase: AppClient,
   batches: ImportBatch[],
@@ -206,6 +218,7 @@ async function decorateCards(
       tags: visibleTags(card.tags, deckNames),
       jlptLevel: isJlptLevel(card.jlpt_level) ? card.jlpt_level : null,
       due: review?.due ?? null,
+      hasReviewState: !!review,
       reviewCount: review?.reps ?? 0,
     };
   });

@@ -91,6 +91,9 @@ test.describe("JMdict lookup", () => {
     await shotPair(page, "dictionary-hit");
     await add("忖度").click();
     await expect(page.getByText("✓ 已加入")).toBeVisible();
+    await expect(
+      page.getByRole("main").getByRole("textbox", { name: "其他標籤" }),
+    ).toBeVisible();
     await shotPair(page, "dictionary-added");
     await page.getByRole("link", { name: "查看卡片" }).click();
     await expect(page.getByRole("heading", { name: "忖度", exact: true })).toBeVisible();

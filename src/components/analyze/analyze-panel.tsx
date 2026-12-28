@@ -18,6 +18,11 @@ import {
 
 import { SentenceTranslation } from "@/components/analyze/sentence-translation";
 import { isTranslatableSentence } from "@/lib/analyze/sentence";
+import {
+  InputCardTags,
+  InputTagProvider,
+  useInputTagRow,
+} from "@/components/analyze/input-card-tags";
 import { DictionaryRow } from "@/components/analyze/dictionary-row";
 import { ManualCardRow } from "@/components/analyze/manual-card-row";
 import { AnalysisCardRow } from "@/components/analyze/analysis-card-row";
@@ -814,7 +819,15 @@ export function AnalyzePanel({
   );
   return (
     <LookupPatchContext.Provider value={index.patch}>
-      {content}
+      <InputTagProvider
+        enabled={mode === "analyze"}
+        cardIds={[
+          ...(view ? [...view.words, ...view.grammarPoints, ...view.suggestions] : []),
+          ...(local?.matches ?? []),
+        ].flatMap(({ cardId }) => (cardId ? [cardId] : []))}
+      >
+        {content}
+      </InputTagProvider>
     </LookupPatchContext.Provider>
   );
 }
@@ -952,31 +965,7 @@ function LocalSentence({
           </h2>
           <ul className="flex flex-col gap-2">
             {analysis.matches.map((match) => (
-              <li key={match.cardId}>
-                <Link
-                  href={cardHrefFromHome(match.cardId)}
-                  className="flex items-start justify-between gap-3 rounded-2xl border px-4 py-3 hover:bg-muted"
-                >
-                  <div>
-                    <p lang="ja" className="text-lg">
-                      {match.headline}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      {match.reading ? (
-                        <>
-                          <span lang="ja">{match.reading}</span> ·{" "}
-                        </>
-                      ) : null}
-                      {match.meaningZh ?? ""}
-                      {match.kind === "grammar" ? "（文法）" : ""}
-                    </p>
-                  </div>
-                  <span className="flex items-center gap-2">
-                    <SourceBadge source="card" />
-                    <LookupBadge count={match.lookupCount} />
-                  </span>
-                </Link>
-              </li>
+              <LocalMatchedCard key={match.cardId} match={match} />
             ))}
           </ul>
         </section>
@@ -1074,6 +1063,40 @@ function LocalSentence({
         </div>
       )}
     </div>
+  );
+}
+
+function LocalMatchedCard({ match }: { match: LocalAnalysis["matches"][number] }) {
+  const { row } = useInputTagRow();
+  return (
+    <li className="rounded-2xl border">
+      <Link
+        href={cardHrefFromHome(match.cardId)}
+        className="flex items-start justify-between gap-3 rounded-2xl px-4 py-3 hover:bg-muted"
+      >
+        <div>
+          <p lang="ja" className="text-lg">
+            {match.headline}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            {match.reading ? (
+              <>
+                <span lang="ja">{match.reading}</span> ·{" "}
+              </>
+            ) : null}
+            {match.meaningZh ?? ""}
+            {match.kind === "grammar" ? "（文法）" : ""}
+          </p>
+        </div>
+        <span className="flex items-center gap-2">
+          <SourceBadge source="card" />
+          <LookupBadge count={match.lookupCount} />
+        </span>
+      </Link>
+      <div className="px-4 pb-2">
+        <InputCardTags row={row} cardId={match.cardId} title={match.headline} />
+      </div>
+    </li>
   );
 }
 

@@ -16,6 +16,8 @@ export type LibraryCard = {
   tags: string[];
   jlptLevel: JlptLevel | null;
   due: string | null;
+  /** The review state for this card's template, as used by apply_triage. */
+  hasReviewState: boolean;
 };
 
 export type LibraryContext = {
