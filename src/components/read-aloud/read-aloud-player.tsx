@@ -225,6 +225,17 @@ export function ReadAloudPlayer() {
       rate: rateRef.current,
       lang: "ja-JP",
       voiceURI: voice || undefined,
+      onstart: () => {
+        if (
+          runRef.current !== run ||
+          modeRef.current !== "segments" ||
+          practice ||
+          loopRef.current
+        )
+          return;
+        const next = sentencesRef.current[clamped + 1];
+        if (next) tts.preload?.(next);
+      },
       onend: () => {
         if (runRef.current !== run) return;
         if (loopRef.current) {
@@ -422,7 +433,10 @@ export function ReadAloudPlayer() {
               variant={loop ? "default" : "outline"}
               className="h-10 px-2.5"
               aria-pressed={loop}
-              onClick={() => setLoop((value) => !value)}
+              onClick={() => {
+                loopRef.current = !loopRef.current;
+                setLoop(loopRef.current);
+              }}
             >
               {mode === "whole" && !practiceRef.current ? "重複整段" : "重複這句"}
             </Button>

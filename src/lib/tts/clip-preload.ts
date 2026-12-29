@@ -1,3 +1,5 @@
+import { createAudioEntry, type AudioEntry, type AudioUrl } from "@/lib/tts/audio-url";
+
 /**
  * Downloads saved TTS clips before they are needed, so pressing play on the
  * next review card does not wait for the network. Only existing clips are
@@ -15,6 +17,7 @@ export type ClipPreloader = {
   preload(ids: readonly (string | null | undefined)[]): Promise<void>;
   /** The object URL of a downloaded clip, or null. Marks the clip as recently used. */
   urlFor(id: string): string | null;
+  acquire(id: string): AudioUrl | null;
 };
 
 export function clipAudioPath(id: string): string {
@@ -23,16 +26,16 @@ export function clipAudioPath(id: string): string {
 
 export function createClipPreloader(deps: ClipPreloaderDeps): ClipPreloader {
   // Map order is the LRU order: the first key is the least recently used.
-  const urls = new Map<string, string>();
+  const urls = new Map<string, AudioEntry>();
   const loading = new Map<string, Promise<void>>();
 
-  function touch(id: string, url: string) {
+  function touch(id: string, entry: AudioEntry) {
     urls.delete(id);
-    urls.set(id, url);
+    urls.set(id, entry);
     while (urls.size > deps.max) {
-      const [oldest, oldUrl] = urls.entries().next().value as [string, string];
+      const [oldest, evicted] = urls.entries().next().value!;
       urls.delete(oldest);
-      deps.revokeObjectURL(oldUrl);
+      evicted.evict();
     }
   }
 
@@ -42,7 +45,11 @@ export function createClipPreloader(deps: ClipPreloaderDeps): ClipPreloader {
         credentials: "same-origin",
       });
       if (!response.ok) return;
-      touch(id, deps.createObjectURL(await response.blob()));
+      const blob = await response.blob();
+      if (!blob.size) return;
+      const entry = createAudioEntry(blob, deps);
+      entry.retain();
+      touch(id, entry);
     } catch {
       // Playback falls back to the network URL.
     } finally {
@@ -50,7 +57,15 @@ export function createClipPreloader(deps: ClipPreloaderDeps): ClipPreloader {
     }
   }
 
+  function acquire(id: string) {
+    const entry = urls.get(id);
+    if (!entry) return null;
+    touch(id, entry);
+    return entry.acquire();
+  }
+
   return {
+    acquire,
     async preload(ids) {
       const wanted = [...new Set(ids.filter((id): id is string => Boolean(id)))];
       await Promise.all(
@@ -58,7 +73,7 @@ export function createClipPreloader(deps: ClipPreloaderDeps): ClipPreloader {
           if (urls.has(id)) return undefined;
           let pending = loading.get(id);
           if (!pending) {
-            pending = load(id);
+            pending = Promise.resolve().then(() => load(id));
             loading.set(id, pending);
           }
           return pending;
@@ -66,10 +81,9 @@ export function createClipPreloader(deps: ClipPreloaderDeps): ClipPreloader {
       );
     },
     urlFor(id) {
-      const url = urls.get(id);
-      if (!url) return null;
-      touch(id, url);
-      return url;
+      const lease = acquire(id);
+      lease?.release();
+      return lease?.url ?? null;
     },
   };
 }

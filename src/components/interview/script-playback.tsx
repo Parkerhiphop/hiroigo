@@ -36,12 +36,13 @@ export function ScriptPlayback({
     setPlaying(false);
   }
 
-  function speak(spoken: string, onend: () => void) {
+  function speak(spoken: string, onend: () => void, onstart?: () => void) {
     tts.speak(spoken, {
       rate,
       lang,
       voiceURI,
       onend,
+      onstart,
       onerror: () => {
         setPlaying(false);
       },
@@ -65,11 +66,19 @@ export function ScriptPlayback({
     const step = (index: number) => {
       const sentence = sentences[index];
       if (!sentence || run.current !== token) return;
-      speak(sentence, () => {
-        if (run.current !== token) return;
-        if (index + 1 < sentences.length) step(index + 1);
-        else setPlaying(false);
-      });
+      speak(
+        sentence,
+        () => {
+          if (run.current !== token) return;
+          if (index + 1 < sentences.length) step(index + 1);
+          else setPlaying(false);
+        },
+        () => {
+          if (run.current !== token) return;
+          const next = sentences[index + 1];
+          if (next) tts.preload?.(next);
+        },
+      );
     };
     step(0);
   }

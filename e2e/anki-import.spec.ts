@@ -136,9 +136,15 @@ test("plays an imported card and context clip without TTS generation", async ({
     ).toBeNull();
 
     const generated: string[] = [];
+    const downloads: string[] = [];
     page.on("request", (request) => {
       if (request.method() === "POST" && new URL(request.url()).pathname === "/api/tts")
         generated.push(request.url());
+      if (
+        request.method() === "GET" &&
+        request.url().endsWith(`/api/tts/audio/${clipId}`)
+      )
+        downloads.push(request.url());
     });
     await page.goto(`/cards/${card.data!.id}`);
     const loaded = page.waitForResponse((response) =>
@@ -147,12 +153,27 @@ test("plays an imported card and context clip without TTS generation", async ({
     await page.getByRole("button", { name: "發音" }).click();
     expect((await loaded).headers()["content-type"]).toBe("audio/wav");
     await expect(page.getByText("正在播放 Anki 音檔。")).toBeVisible();
+    await page.reload();
     const contextLoaded = page.waitForResponse((response) =>
       response.url().endsWith(`/api/tts/audio/${clipId}`),
     );
     await page.getByRole("button", { name: "朗讀：試験を受ける。" }).click();
     expect((await contextLoaded).ok()).toBe(true);
     await expect(page.getByText("正在播放 Anki 音檔。")).toBeVisible();
+
+    await page.evaluate(() => {
+      const play = HTMLAudioElement.prototype.play;
+      HTMLAudioElement.prototype.play = function () {
+        return play.call(this).then(() => {
+          if (this.src.startsWith("blob:")) document.body.dataset.ankiReplay = "played";
+        });
+      };
+    });
+    await page.getByRole("button", { name: "發音" }).click();
+    await expect
+      .poll(() => page.evaluate(() => document.body.dataset.ankiReplay))
+      .toBe("played");
+    expect(downloads).toHaveLength(2);
     expect(generated).toEqual([]);
   } finally {
     await rm(join(localAudioDir(), key), { force: true });

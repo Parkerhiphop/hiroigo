@@ -5,6 +5,7 @@ import { DuplicateClipError } from "@/lib/tts/clip-error";
 import type { CloudTtsProvider } from "@/lib/tts/providers/types";
 import {
   resolveClip,
+  resolveClipStream,
   type ClipRecord,
   type ClipStore,
   type UsageEvent,
@@ -232,3 +233,170 @@ function memoryStore(used = 0): ClipStore & { clips: ClipRecord[]; usage: UsageE
     },
   };
 }
+
+function streamingFixture(cap = 100) {
+  const store = memoryStore();
+  const bucket = memoryBucket();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let fail = false;
+  let calls = 0;
+  const jobs: Promise<void>[] = [];
+  const provider: CloudTtsProvider = {
+    id: "fake",
+    model: "fake-wav",
+    voice: "Kore",
+    async synthesize() {
+      throw new Error("unexpected unary call");
+    },
+    async *synthesizeStream() {
+      calls++;
+      if (fail) throw new Error("failed before audio");
+      yield new Uint8Array(4800);
+      await gate;
+      if (fail) throw new Error("failed mid-stream");
+      yield new Uint8Array(4800);
+    },
+  };
+  return {
+    input: {
+      userId,
+      text: "日本語",
+      regenerate: false,
+      provider,
+      lookup: provider,
+      store,
+      bucket,
+      cap,
+    },
+    jobs,
+    release,
+    calls: () => calls,
+    fail: () => {
+      fail = true;
+    },
+    keepAlive: (job: Promise<void>) => {
+      jobs.push(job);
+    },
+  };
+}
+
+test("streaming returns audio early, persists once and serves the same stored clip", async () => {
+  const f = streamingFixture();
+  const result = await resolveClipStream(f.input, f.keepAlive);
+  if (!result.ok) throw new Error(result.error);
+  const response = result.response;
+  expect(response.headers.get("content-type")).toBe("audio/l16; rate=24000; channels=1");
+  expect(response.headers.get("x-tts-synthesized")).toBe("true");
+  expect(response.headers.get("cache-control")).toBe("no-store");
+  expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+  const reader = response.body!.getReader();
+  expect((await reader.read()).value?.byteLength).toBe(4800);
+  expect(f.input.store.usage).toHaveLength(0);
+  f.release();
+  await reader.read();
+  expect((await reader.read()).done).toBe(true);
+  expect(f.jobs).toHaveLength(1);
+  await Promise.all(f.jobs);
+  expect(f.input.store.usage).toHaveLength(1);
+  expect(f.input.store.clips).toHaveLength(1);
+  expect(f.input.bucket.objects.size).toBe(1);
+
+  const stored = await resolveClipStream(f.input, f.keepAlive);
+  if (!stored.ok) throw new Error(stored.error);
+  expect(stored.response.headers.get("x-tts-synthesized")).toBe("false");
+  expect(stored.response.headers.get("content-type")).toBe("audio/wav");
+  expect((await stored.response.arrayBuffer()).byteLength).toBe(9644);
+  f.input.bucket.objects.clear();
+  expect(await resolveClipStream(f.input, f.keepAlive)).toEqual({
+    ok: false,
+    error: "storage",
+  });
+  expect(f.calls()).toBe(1);
+});
+
+test("continues generation and persistence after the client cancels", async () => {
+  const f = streamingFixture();
+  const result = await resolveClipStream(f.input, f.keepAlive);
+  if (!result.ok) throw new Error(result.error);
+  await result.response.body!.cancel();
+  f.release();
+  await Promise.all(f.jobs);
+  expect(f.input.store.usage).toHaveLength(1);
+  expect(f.input.store.clips).toHaveLength(1);
+  expect(f.input.bucket.objects.size).toBe(1);
+});
+
+test("errors before audio and honors the cap", async () => {
+  const capped = streamingFixture(0);
+  expect(await resolveClipStream(capped.input, capped.keepAlive)).toEqual({
+    ok: false,
+    error: "limited",
+  });
+  expect(capped.calls()).toBe(0);
+  const failed = streamingFixture();
+  failed.fail();
+  expect(await resolveClipStream(failed.input, failed.keepAlive)).toEqual({
+    ok: false,
+    error: "provider",
+  });
+  expect(failed.input.store.usage).toHaveLength(0);
+});
+
+test("errors mid-stream, bills partial audio once and writes no clip", async () => {
+  const f = streamingFixture();
+  f.input.provider = { ...f.input.provider, id: "gemini" };
+  const result = await resolveClipStream(f.input, f.keepAlive);
+  if (!result.ok) throw new Error(result.error);
+  const reader = result.response.body!.getReader();
+  await reader.read();
+  f.fail();
+  f.release();
+  await expect(reader.read()).rejects.toThrow();
+  await Promise.all(f.jobs);
+  expect(f.input.store.usage).toEqual([expect.objectContaining({ outputTokens: 3 })]);
+  expect(f.input.store.clips).toHaveLength(0);
+  expect(f.input.bucket.objects.size).toBe(0);
+});
+
+test("streams unary-only provider bytes even if persistence fails", async () => {
+  const f = streamingFixture();
+  const bytes = Uint8Array.of(0x49, 0x44, 0x33, 0, 0);
+  f.input.provider = {
+    ...f.input.provider,
+    id: "chirp3",
+    synthesizeStream: undefined,
+    async synthesize() {
+      return { bytes, mimeType: "audio/mpeg" };
+    },
+  };
+  f.input.bucket.put = async () => {
+    throw new Error("storage offline");
+  };
+  const result = await resolveClipStream(f.input, f.keepAlive);
+  if (!result.ok) throw new Error(result.error);
+  expect(result.response.headers.get("content-type")).toBe("audio/mpeg");
+  expect(new Uint8Array(await result.response.arrayBuffer())).toEqual(bytes);
+  await Promise.all(f.jobs);
+  expect(f.input.store.usage).toHaveLength(1);
+  expect(f.input.store.clips).toHaveLength(0);
+});
+
+test("rejects another user's stored key without reading or generating audio", async () => {
+  const f = streamingFixture();
+  const first = await resolveClipStream(f.input, f.keepAlive);
+  if (!first.ok) throw new Error(first.error);
+  f.release();
+  await Promise.all(f.jobs);
+  f.input.store.clips[0].r2Key = "other-user/clip.wav";
+  f.input.bucket.get = async () => {
+    throw new Error("should not read");
+  };
+  expect(await resolveClipStream(f.input, f.keepAlive)).toEqual({
+    ok: false,
+    error: "storage",
+  });
+  expect(f.calls()).toBe(1);
+});

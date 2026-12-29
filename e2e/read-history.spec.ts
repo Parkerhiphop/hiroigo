@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { signIn } from "./helpers/sign-in";
+import { waitForStoredSpeech } from "./helpers/tts";
 
 test("saves a passage, replays stored audio, then renames and confirms delete", async ({
   page,
@@ -29,6 +30,8 @@ test("saves a passage, replays stored audio, then renames and confirms delete", 
   await expect(history.getByText(/上次播放/)).toBeVisible();
   await expect.poll(() => synthesized).toEqual([true]);
 
+  await waitForStoredSpeech(page, passage);
+  await page.reload();
   await page.getByLabel("朗讀文字").fill("別の文章です。");
   await history.getByRole("button", { name: "重播" }).click();
   await expect(page.getByLabel("朗讀文字")).toHaveValue(passage);
@@ -165,6 +168,7 @@ test("expands cards independently and edits the passage in place", async ({ page
   await morning.getByRole("button", { name: "重播" }).click();
   await expect(morning.locator("[data-reading-body]")).toBeVisible();
   await stopPlayback(page);
+  await waitForStoredSpeech(page, "おはようございます。");
   await morning.getByRole("button", { name: "編輯標題：朝" }).click();
   await expect(morning.locator("[data-reading-body]")).toBeVisible();
   await morning.getByLabel("朗讀標題").press("Escape");
@@ -292,6 +296,7 @@ test("keeps an edited passage when the daily voice cap is spent", async ({ page 
   const card = history.getByRole("listitem").filter({ hasText: "上限" });
   await expect.poll(() => synthesized).toEqual([true]);
 
+  await waitForStoredSpeech(page, "おはようございます。");
   await card.locator("button[aria-expanded]").click();
   await card.getByRole("button", { name: "編輯", exact: true }).click();
   await page.getByLabel("編輯話稿").fill("おはようございます。追記です。");

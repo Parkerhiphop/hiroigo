@@ -1,3 +1,6 @@
+import { Buffer } from "node:buffer";
+
+import { streamGeminiAudio } from "@/lib/tts/providers/gemini-stream";
 import type { CloudTtsProvider, SynthesizedAudio } from "@/lib/tts/providers/types";
 
 /**
@@ -73,27 +76,36 @@ export function createGeminiTtsProvider(input: {
   const voice = geminiVoice(input.voice);
   const model = geminiClipModel(input.model);
   const fetchImpl = input.fetchImpl ?? fetch;
+  function request(text: string, signal: AbortSignal, stream = false) {
+    return fetchImpl(GEMINI_TTS_URL, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-goog-api-key": input.apiKey,
+      },
+      body: JSON.stringify({
+        ...geminiTtsRequest(text, voice, model),
+        ...(stream ? { stream: true } : {}),
+      }),
+      signal,
+    });
+  }
   return {
     id: "gemini",
     model,
     voice,
     async synthesize(text: string): Promise<SynthesizedAudio> {
-      const response = await fetchImpl(GEMINI_TTS_URL, {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-goog-api-key": input.apiKey,
-        },
-        body: JSON.stringify(geminiTtsRequest(text, voice, model)),
-        signal: AbortSignal.timeout(30_000),
-      });
+      const response = await request(text, AbortSignal.timeout(30_000));
       if (!response.ok) {
         throw new Error(`Gemini TTS failed: ${response.status}`);
       }
       const payload: unknown = await response.json();
       const audio = extractGeminiAudio(payload);
       if (!audio) throw new Error("Gemini TTS returned no audio");
-      return { bytes: decodeBase64(audio.data), mimeType: audio.mimeType };
+      return { bytes: Buffer.from(audio.data, "base64"), mimeType: audio.mimeType };
+    },
+    synthesizeStream(text) {
+      return streamGeminiAudio((signal) => request(text, signal, true));
     },
   };
 }
@@ -121,13 +133,4 @@ function collectAudio(value: unknown, found: { data: string; mimeType: string }[
     });
   }
   for (const nested of Object.values(record)) collectAudio(nested, found);
-}
-
-function decodeBase64(value: string): Uint8Array {
-  const binary = atob(value);
-  const bytes = new Uint8Array(binary.length);
-  for (let index = 0; index < binary.length; index += 1) {
-    bytes[index] = binary.charCodeAt(index);
-  }
-  return bytes;
 }

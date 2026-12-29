@@ -1,4 +1,6 @@
 export const PCM_SAMPLE_RATE = 24_000;
+export const PCM_BYTES_PER_SECOND = PCM_SAMPLE_RATE * 2;
+export const PCM_CONTENT_TYPE = "audio/l16; rate=24000; channels=1";
 
 export function isWav(bytes: Uint8Array): boolean {
   return (
@@ -37,12 +39,22 @@ export function wrapPcmAsWav(
   channels = 1,
   bitsPerSample = 16,
 ): Uint8Array {
+  return wrapPcmChunksAsWav([pcm], pcm.byteLength, sampleRate, channels, bitsPerSample);
+}
+
+export function wrapPcmChunksAsWav(
+  chunks: readonly Uint8Array[],
+  length: number,
+  sampleRate = PCM_SAMPLE_RATE,
+  channels = 1,
+  bitsPerSample = 16,
+): Uint8Array<ArrayBuffer> {
   const blockAlign = channels * (bitsPerSample / 8);
   const byteRate = sampleRate * blockAlign;
-  const buffer = new ArrayBuffer(44 + pcm.byteLength);
+  const buffer = new ArrayBuffer(44 + length);
   const view = new DataView(buffer);
   writeAscii(view, 0, "RIFF");
-  view.setUint32(4, 36 + pcm.byteLength, true);
+  view.setUint32(4, 36 + length, true);
   writeAscii(view, 8, "WAVE");
   writeAscii(view, 12, "fmt ");
   view.setUint32(16, 16, true);
@@ -53,9 +65,14 @@ export function wrapPcmAsWav(
   view.setUint16(32, blockAlign, true);
   view.setUint16(34, bitsPerSample, true);
   writeAscii(view, 36, "data");
-  view.setUint32(40, pcm.byteLength, true);
-  new Uint8Array(buffer, 44).set(pcm);
-  return new Uint8Array(buffer);
+  view.setUint32(40, length, true);
+  const wav = new Uint8Array(buffer);
+  let offset = 44;
+  for (const chunk of chunks) {
+    wav.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return wav;
 }
 
 export function wavDurationMs(bytes: Uint8Array): number | null {

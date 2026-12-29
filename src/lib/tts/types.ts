@@ -18,6 +18,8 @@ export type TtsSpeakOptions = {
   regenerate?: boolean;
   /** When false, play a stored clip or fall back to the browser. Do not synthesize. */
   synthesize?: boolean;
+  /** Fires once when AI audio starts playing. */
+  onstart?: () => void;
   onend?: () => void;
   onerror?: (message: string) => void;
   onfallback?: (reason: TtsFallbackReason) => void;
@@ -35,10 +37,11 @@ export type TtsVoice = {
  */
 export interface TtsProvider {
   speak(text: string, options?: TtsSpeakOptions): void;
+  preload?(text: string): void;
   pause(): void;
   resume(): void;
   cancel(): void;
-  /** AI audio applies this immediately. Browser speech picks it up on the next utterance. */
+  /** Progressive playback applies a new rate once the clip has downloaded. */
   setPlaybackRate?(rate: number): void;
   getVoices(): TtsVoice[];
   onVoicesChanged(listener: () => void): () => void;
