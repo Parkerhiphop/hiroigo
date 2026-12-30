@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>R21 線稿：Android App 與選字直接查</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      body {
+        margin: 0;
+        background: #fafafa;
+        color: #2b2b2b;
+        font:
+          16px/1.5 system-ui,
+          "Noto Sans TC",
+          sans-serif;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 20px;
+      }
+      h2 {
+        font-size: 24px;
+      }
+      header {
+        padding: 12px;
+        display: grid;
+        gap: 8px;
+        background: #fff;
+        border-bottom: 1px solid #b5b5b5;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      button {
+        font: inherit;
+        font-size: 14px;
+        min-height: 44px;
+        padding: 6px 12px;
+        border: 1px solid #999;
+        border-radius: 10px;
+        background: #fff;
+        color: inherit;
+        cursor: pointer;
+      }
+      button[aria-pressed="true"],
+      .main {
+        background: #2b2b2b;
+        color: #fff;
+      }
+      .sub {
+        color: #666;
+        font-size: 14px;
+      }
+      .stage {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 24px;
+        padding: 12px;
+      }
+      .stage section {
+        max-width: 100%;
+      }
+      .dev {
+        max-width: 100%;
+        height: 660px;
+        border: 2px solid #555;
+        border-radius: 14px;
+        background: #fff;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .phone {
+        width: 390px;
+      }
+      .desk {
+        width: 860px;
+      }
+      .scr {
+        flex: 1;
+        overflow: auto;
+        padding: 16px;
+        display: grid;
+        gap: 12px;
+        align-content: start;
+        position: relative;
+      }
+      .desk .scr {
+        width: 576px;
+        max-width: 100%;
+        margin: 0 auto;
+      }
+      .box {
+        border: 1px solid #b5b5b5;
+        border-radius: 12px;
+        padding: 12px;
+      }
+      .fill {
+        background: #f1f1f1;
+      }
+      .between {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        align-items: center;
+      }
+      .menu {
+        display: flex;
+        justify-self: start;
+        max-width: 100%;
+        border: 1px solid #555;
+        border-radius: 22px;
+        box-shadow: 0 2px 8px #0003;
+        overflow: hidden;
+      }
+      .menu > * {
+        border: 0;
+        border-radius: 0;
+        padding: 10px 11px;
+        font-size: 14px;
+      }
+      mark {
+        background: #cfcfcf;
+        color: inherit;
+      }
+      .splash {
+        flex: 1;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 12px;
+        background: #f1f1f1;
+      }
+      .icon {
+        width: 88px;
+        height: 88px;
+        border-radius: 22px;
+        background: #2b2b2b;
+        color: #fff;
+        display: grid;
+        place-items: center;
+        font-size: 40px;
+      }
+      .toast {
+        background: #2b2b2b;
+        color: #fff;
+        border-radius: 20px;
+        padding: 8px 16px;
+        font-size: 14px;
+        justify-self: center;
+      }
+      .nav {
+        display: flex;
+        justify-content: space-around;
+        border-top: 1px solid #b5b5b5;
+        padding: 10px;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>R21 線稿：選字直接查</h1>
+      <p class="sub">在手機畫面裡按「拾い語」，或直接切換狀態。假資料。</p>
+      <div class="row" id="tabs"></div>
+      <p id="note" class="sub" role="status"></p>
+    </header>
+    <main class="stage">
+      <section>
+        <p class="sub">手機 390px（Android App）</p>
+        <div class="dev phone" id="phone"></div>
+      </section>
+      <section>
+        <p class="sub">桌機（網站，沒有選字入口；同一個網址的樣子）</p>
+        <div class="dev desk" id="desk"></div>
+      </section>
+    </main>
+    <script>
+      const nav =
+        '<div class="nav"><b>輸入</b><span>複習</span><span>跟讀</span><span>卡片</span><span>就活</span></div>';
+      const home = (text, body, before = "") =>
+        `<div class="scr">${before}<h2>今天想查什麼？</h2><div class="row"><button class="main">解析日文</button><button>日文怎麼說</button><button>對話</button></div><div class="box">${text}</div>${body}</div>${nav}`;
+      const sentence =
+        '<div class="box"><b>翻譯</b><p>請改成明天的班次。</p></div><div class="box"><div class="between"><span lang="ja"><b>振り替える</b> ふりかえる</span><button aria-label="收藏">＋</button></div><p class="sub">改成、調換</p></div><button>用 AI 解析整句</button>';
+      const states = [
+        [
+          "其他 App 選字",
+          "系統的選字選單多一個「拾い語」。項目多時會收在「⋮」裡。",
+          () =>
+            '<div class="scr"><p class="sub">其他 App（例：新聞、郵件）</p><div class="menu"><span>複製</span><span>全選</span><button class="main" data-go="1">拾い語</button><span>⋮</span></div><p lang="ja" style="font-size:19px;line-height:2">台風のため、明日の便に<mark>振り替える</mark>ことになりました。</p></div>',
+        ],
+        [
+          "啟動畫面",
+          "只在拾い語還沒開時出現。按圖示繼續。",
+          () =>
+            '<div class="splash"><button class="icon" data-go="2" aria-label="繼續">拾</button><p>拾い語</p></div>',
+        ],
+        [
+          "單字結果",
+          "文字已填好，自動查卡片，沒有再查字典。",
+          () =>
+            home(
+              '<span lang="ja">振り替える</span>',
+              '<div class="box"><p class="sub">沒有符合的卡片 · 字典 JMdict</p><div class="between"><span lang="ja"><b>振り替える</b> ふりかえる</span><button aria-label="收藏">＋</button></div><p class="sub">to change; to switch</p></div><button>用 AI 解析（會呼叫 AI，計入用量）</button>',
+            ),
+        ],
+        [
+          "句子結果",
+          "自動做本機句子解析。AI 解析要按按鈕才會用。",
+          () => home('<span lang="ja">明日の便に振り替えてください。</span>', sentence),
+        ],
+        [
+          "中文",
+          "只填好文字，不自動送出。",
+          () => home("這個怎麼說？", '<button class="main">解析</button>'),
+        ],
+        [
+          "超過 500 字",
+          "Android 的短暫提示，幾秒後消失。",
+          () =>
+            home(
+              '<span lang="ja">台風のため、明日の便に振り替えることになりました。空港では…</span>',
+              sentence,
+              '<p class="toast" role="status">只帶入前 500 字</p>',
+            ),
+        ],
+        [
+          "未登入",
+          "沿用現在的登入頁。登入後要再選一次。",
+          () =>
+            '<div class="scr"><h2>拾い語</h2><div class="box">電子郵件</div><button class="main">寄送登入連結</button><button>使用 Google 繼續</button><button>使用 Passkey 登入</button></div>',
+        ],
+        [
+          "離線",
+          "App 開著時離線，沿用現在的提示。沒開過頁面時，會是 Chrome 的離線畫面。",
+          () =>
+            home(
+              '<span lang="ja">振り替える</span>',
+              "",
+              '<p class="box fill" role="status">目前離線，連線後才能查詢</p>',
+            ),
+        ],
+        [
+          "沒有 Chrome",
+          "只在手機沒有 Chrome 或 Chrome 被停用時出現。",
+          () =>
+            '<div class="splash" style="padding:24px"><b>需要 Chrome 才能開啟拾い語</b><p class="sub">請安裝或啟用 Chrome，再打開一次。</p><button class="main">關閉</button></div>',
+        ],
+      ];
+      const tabs = document.getElementById("tabs");
+      tabs.innerHTML = states
+        .map((s, i) => `<button data-go="${i}">${i + 1} ${s[0]}</button>`)
+        .join("");
+      function show(i) {
+        document.getElementById("note").textContent = states[i][1];
+        document.getElementById("phone").innerHTML = states[i][2]();
+        document.getElementById("desk").innerHTML = [0, 1, 5, 8].includes(i)
+          ? '<div class="scr"><p class="sub">這個狀態只在 Android App 出現。</p></div>'
+          : states[i][2]();
+        [...tabs.children].forEach((b, n) => b.setAttribute("aria-pressed", n === i));
+      }
+      document.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-go]");
+        if (b) show(Number(b.dataset.go));
+      });
+      show(0);
+    </script>
+  </body>
+</html>
