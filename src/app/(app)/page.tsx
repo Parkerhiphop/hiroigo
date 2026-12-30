@@ -13,10 +13,16 @@ import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "輸入" };
 
+type HomeSearchParams = {
+  mode?: string | string[];
+  q?: string | string[];
+  from?: string | string[];
+};
+
 export default function InputPage({
   searchParams,
 }: {
-  searchParams: Promise<{ mode?: string | string[]; q?: string | string[] }>;
+  searchParams: Promise<HomeSearchParams>;
 }) {
   return (
     <Suspense
@@ -34,10 +40,10 @@ export default function InputPage({
 async function InputContent({
   searchParams,
 }: {
-  searchParams: Promise<{ mode?: string | string[]; q?: string | string[] }>;
+  searchParams: Promise<HomeSearchParams>;
 }) {
   await connection();
-  const { mode, q } = await searchParams;
+  const { mode, q, from } = await searchParams;
   const initialMode = parseInputMode(mode);
   const initialInput = (Array.isArray(q) ? q[0] : q)?.slice(0, 8000) ?? "";
   const supabase = await createClient();
@@ -49,6 +55,7 @@ async function InputContent({
       userId={userId}
       initialMode={initialMode}
       initialInput={initialInput}
+      fromSelection={from === "select"}
       recentLookups={recentLookups}
     >
       <Suspense

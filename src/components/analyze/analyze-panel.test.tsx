@@ -690,6 +690,49 @@ test("replays lookup queries from recent history and clears the stored result on
   expect(readStoredAnalysis).toHaveBeenCalledTimes(1);
 });
 
+async function renderSelected(text: string) {
+  window.history.replaceState(null, "", `/?q=${encodeURIComponent(text)}&from=select`);
+  render(<AnalyzePanel initialInput={text} fromSelection />);
+  await finishDebounce();
+}
+
+test("a selected sentence is a counted lookup that never calls AI", async () => {
+  vi.mocked(matchLocalSentence).mockResolvedValue({
+    ok: true,
+    analysis: { text: replayText, matches: [], unmatched: [], skip: [] },
+  });
+  vi.mocked(readStoredAnalysis).mockResolvedValue({
+    view: storedView,
+    createdAt: storedTime,
+  });
+  await renderSelected(replayText);
+  expect(matchLocalSentence).toHaveBeenCalledTimes(1);
+  expect(matchLocalSentence).toHaveBeenCalledWith(
+    expect.objectContaining({ text: replayText, replay: false }),
+  );
+  expect(screen.getByText("上次的內容")).toBeTruthy();
+  expect(analyzeInput).not.toHaveBeenCalled();
+  // A reload is a replay, so it is not counted again.
+  expect(window.location.search).toBe(`?q=${encodeURIComponent(replayText)}`);
+});
+
+test("a selected word opens the lookup results", async () => {
+  vi.mocked(searchLookup).mockResolvedValue({ matches: [savedMatch], dictionary: [] });
+  await renderSelected("諦める");
+  expect(screen.getByRole("option", { name: /諦める/ })).toBeTruthy();
+  expect(matchLocalSentence).not.toHaveBeenCalled();
+  expect(analyzeInput).not.toHaveBeenCalled();
+});
+
+test("selected Chinese only fills the input", async () => {
+  await renderSelected("這個怎麼說？");
+  expect(screen.getByDisplayValue("這個怎麼說？")).toBeTruthy();
+  expect(matchLocalSentence).not.toHaveBeenCalled();
+  expect(searchLookup).not.toHaveBeenCalled();
+  expect(translateToJapanese).not.toHaveBeenCalled();
+  expect(analyzeInput).not.toHaveBeenCalled();
+});
+
 async function submitSentence(text = replayText) {
   vi.mocked(matchLocalSentence).mockResolvedValue({
     ok: true,

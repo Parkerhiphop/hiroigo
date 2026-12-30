@@ -39,3 +39,13 @@ test("PWA assets are served and not redirected to sign-in", async ({ request }) 
   expect(icon.status()).toBe(200);
   expect(icon.headers()["content-type"] ?? "").toContain("image/png");
 });
+
+test("the Android app association file is public JSON", async ({ request }) => {
+  const response = await request.get("/.well-known/assetlinks.json", {
+    maxRedirects: 0,
+  });
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"] ?? "").toContain("application/json");
+  const [statement] = await response.json();
+  expect(statement.target.package_name).toBe("io.github.parkerhiphop.hiroigo");
+});

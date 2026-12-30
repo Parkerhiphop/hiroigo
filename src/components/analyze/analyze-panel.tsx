@@ -89,12 +89,15 @@ export function AnalyzePanel({
   userId = null,
   initialInput = "",
   initialMode = "analyze",
+  fromSelection = false,
   recentLookups,
   children,
 }: {
   userId?: string | null;
   initialInput?: string;
   initialMode?: InputMode;
+  /** Text selected in another Android app: a new lookup, not a replay. */
+  fromSelection?: boolean;
   recentLookups?: Promise<RecentLookup[]>;
   children?: ReactNode;
 }) {
@@ -296,14 +299,21 @@ export function AnalyzePanel({
     }
   }
 
-  const replayInitialSentence = useEffectEvent((text: string) => {
-    void replayLookup(text);
+  const startInitialLookup = useEffectEvent((text: string) => {
+    if (fromSelection) {
+      // Reloading or coming back is a replay, so it is not counted again.
+      const url = new URL(window.location.href);
+      url.searchParams.delete("from");
+      // Passing null, not history.state, is what makes the Next.js router adopt the URL.
+      window.history.replaceState(null, "", url);
+    }
+    void openLookup(text, !fromSelection);
   });
 
   useEffect(() => {
     const text = initialInput.trim();
     if (initialMode !== "analyze" || !text || looksLikeChinese(text)) return;
-    const handle = window.setTimeout(() => replayInitialSentence(text), 0);
+    const handle = window.setTimeout(() => startInitialLookup(text), 0);
     return () => window.clearTimeout(handle);
   }, [initialInput, initialMode]);
 
@@ -322,19 +332,19 @@ export function AnalyzePanel({
     setHideAi(true);
   }
 
-  async function replayLookup(text: string) {
+  async function openLookup(text: string, replay: boolean) {
     if (!online || busy) return;
     setMode("analyze");
     resetInput(text);
     if (looksLikeChinese(text)) return;
-    setReplaying(true);
+    setReplaying(replay);
     setReadingStored(true);
     try {
       if (isLookupQuery(text)) {
         setLookupResult(null);
         setLookupAttempt((attempt) => attempt + 1);
       } else {
-        await runLocal(text, true);
+        await runLocal(text, replay);
       }
       setStored((await readStoredAnalysis(text)) ?? null);
     } catch {
@@ -800,7 +810,7 @@ export function AnalyzePanel({
           <RecentLookups
             lookups={recentLookups}
             disabled={!online || busy}
-            onReplay={replayLookup}
+            onReplay={(text) => void openLookup(text, true)}
           />
         </Suspense>
       )}

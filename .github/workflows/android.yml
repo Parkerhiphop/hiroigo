@@ -1,0 +1,56 @@
+name: Android APK
+
+# Run by hand from the Actions tab. See docs/android.md.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+
+jobs:
+  release:
+    name: Build, sign, and publish the APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_NUMBER: ${{ github.run_number }}
+      KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Restore the signing key
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ]; then
+            echo "::error::Signing secrets are missing. Run scripts/android-signing-setup.sh."
+            exit 1
+          fi
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/hiroigo.p12"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/hiroigo.p12" >> "$GITHUB_ENV"
+      - name: Test and build
+        working-directory: android
+        run: ./gradlew --no-daemon testReleaseUnitTest assembleRelease "-PreleaseNumber=$RELEASE_NUMBER"
+      - name: Check the certificate against assetlinks.json
+        # A mismatch would install fine and then show the address bar.
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          apksigner="$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)"
+          actual="$("$apksigner" verify --print-certs "$apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)"
+          expected="$(jq -r '.[0].target.sha256_cert_fingerprints[]' public/.well-known/assetlinks.json | tr -d ':' | tr 'A-F' 'a-f')"
+          if [ -z "$actual" ] || ! grep -qx "$actual" <<< "$expected"; then
+            echo "::error::The APK certificate ($actual) is not in public/.well-known/assetlinks.json."
+            exit 1
+          fi
+          mv "$apk" "hiroigo-1.0.$RELEASE_NUMBER.apk"
+      - name: Publish
+        run: |
+          gh release create "android-v1.0.$RELEASE_NUMBER" "hiroigo-1.0.$RELEASE_NUMBER.apk" \
+            --target "$GITHUB_SHA" --title "拾い語 Android 1.0.$RELEASE_NUMBER" \
+            --notes "Android 8 以上，需要 Chrome。下載 APK 後直接安裝，可蓋過舊版。"

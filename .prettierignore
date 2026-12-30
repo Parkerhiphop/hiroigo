@@ -3,6 +3,7 @@ dist
 .vinext
 .wrangler
 .cloudflare
+android
 node_modules
 pnpm-lock.yaml
 coverage

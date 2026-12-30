@@ -21,6 +21,7 @@ const eslintConfig = defineConfig([
     ".vinext/**",
     ".wrangler/**",
     ".cloudflare/**",
+    "android/**",
   ]),
 ]);
 

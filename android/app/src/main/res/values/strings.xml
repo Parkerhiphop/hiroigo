@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">拾い語</string>
+    <string name="selection_truncated">只帶入前 500 字</string>
+    <string name="chrome_required_title">需要 Chrome 才能開啟拾い語</string>
+    <string name="chrome_required_message">請安裝或啟用 Chrome，再打開一次。</string>
+    <string name="close">關閉</string>
+</resources>
